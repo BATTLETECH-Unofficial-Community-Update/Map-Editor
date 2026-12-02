@@ -89,7 +89,7 @@ of the windows and buttons. Nobody has followed these documents by hand from sta
 | You need | Notes |
 |---|---|
 | **Windows** | Only Windows has been tried. |
-| **Unity Hub and Unity Editor 6000.6.9f1** | The exact version UCU is built with. Free from [unity.com](https://unity.com/download). No extra install module: Build Mod builds the map for Windows 64-bit (`BuildTarget.StandaloneWindows64`), and the Windows Editor carries that build support itself. |
+| **Unity Hub and Unity Editor 6000.6.11f1** | The exact version UCU is built with. Free from [unity.com](https://unity.com/download). No extra install module: Build Mod builds the map for Windows 64-bit (`BuildTarget.StandaloneWindows64`), and the Windows Editor carries that build support itself. |
 | **A UCU install, with mod support on and ModTek in it** | Setup reads the game code from it, and you test your map in it. Your map arrives as a mod, so the install needs two things. (1) The installer's *Mod support* box, on by default: it puts Doorstop and UCU's bootstrap beside the game, which let a mod loader start; it does not install ModTek. (2) **ModTek v4**, the mod loader itself: download a release from [github.com/BattletechModders/ModTek/releases](https://github.com/BattletechModders/ModTek/releases) (the kit was tested with 4.4.10) and put its `ModTek` folder in your UCU folder's `Mods`, so that `<UCU>\Mods\ModTek\lib\0Harmony.dll` exists. Leave out ModTek's own Doorstop files (its `winhttp.dll` and `doorstop_config.ini`): *Mod support* already installed UCU's, and ModTek's `winhttp.dll` crashes UCU's Direct3D 12 start. Setup and **Test Map in UCU** refuse a UCU folder without `Mods\ModTek` and say what is missing. A UCU install takes about 40 GB. Lowest UCU version the kit supports: 2.3.1-4B. |
 | **Your retail BATTLETECH install** (Steam or GOG) | The kit copies art from it into your project, on your machine. Tested with GOG and with a Steam install on a second drive. |
 | **.NET 10 SDK, .NET 8 runtime and `ilspycmd` 9.0.0.7889** | Install both .NET versions: `ilspycmd` runs only on .NET 8, Mapkit Asset Manager only on .NET 10, and a newer version alone does not replace either. `dotnet tool install -g ilspycmd --version 9.0.0.7889`. Setup uses `ilspycmd` to turn UCU's game code into source the Editor compiles, and refuses another version. Setup and Test Map in UCU also use the SDK to build `MapKitLoader`, and Mapkit Asset Manager is built for `net10.0` (`assetripper-patches/README.md`). Tested with SDK 11.0.100. |
@@ -104,12 +104,12 @@ You do not need the UCU source code, its `tools/` folder, or any UCU developer s
 ## Setup
 
 1. Install Unity Hub, sign in and activate a licence first (Unity's own instructions: [Managing licenses](https://docs.unity.com/en-us/hub/manage-license)), then
-   install Unity Editor 6000.6.9f1 from the Hub.
-2. Create a new, empty project with Unity 6000.6.9f1 from the command line (Unity makes the project and quits). Name the
+   install Unity Editor 6000.6.11f1 from the Hub.
+2. Create a new, empty project with Unity 6000.6.11f1 from the command line (Unity makes the project and quits). Name the
    project folder after your map mod, for example `<some folder>\mapKit_myMap`, not `Project`:
 
    ```
-   & "$env:ProgramFiles\Unity\Hub\Editor\6000.6.9f1\Editor\Unity.exe" -batchmode -quit -createProject "<your project folder>"
+   & "$env:ProgramFiles\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe" -batchmode -quit -createProject "<your project folder>"
    ```
 
    That is the PowerShell form, with Unity Hub's default install folder; use yours if the Editor is elsewhere. The kit was tested with a project
@@ -127,7 +127,7 @@ You do not need the UCU source code, its `tools/` folder, or any UCU developer s
 
    Setup names the project after its folder: Unity Hub lists it under that name, and it is the project's product name.
    Add `-Name "<name>"` to choose another name, and `-Company "<name>"` for the company name (default `UCU Map Kit`).
-   Add `-Unity "<path to Unity.exe>"` if Unity 6000.6.9f1 is not in Unity Hub's default folder. Setup writes its logs and
+   Add `-Unity "<path to Unity.exe>"` if Unity 6000.6.11f1 is not in Unity Hub's default folder. Setup writes its logs and
    the decompiler's output to `mapkit-work` beside your project (`-Work "<folder>"` to choose another). It runs two batch
    Unity sessions and takes a while; it ends with `SETUP OK`, or names the step that failed and stops there.
 5. Open the project in Unity. The first open took at most 16 minutes on the one machine where it was timed. The Console

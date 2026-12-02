@@ -1,4 +1,4 @@
-# UCU Map Kit 0.1.0 published by setup/publish-kit.ps1 from commit 42659443125efb331f4f98a31e7b77d309d28135, tree 6077927f3db2cc0afff7173de235c87566077c95 (tools/map-kit at that commit)
+# UCU Map Kit 0.1.0 published by setup/publish-kit.ps1 from commit f402e03ced640eb64fbdc5a7ab5b308cf2c8bbac, tree 28bee9d061f540754bd801400a8d02907b8c6de6 (tools/map-kit at that commit)
 # left out: setup/batch-unity.ps1 (dot-sources tools/UcuPaths.ps1)
 # left out: setup/hx.ps1 (calls tools/hera-call.ps1)
 # left out: setup/kr-chain.ps1 (dot-sources tools/UcuPaths.ps1 and calls tools/hera-call.ps1)
@@ -17,7 +17,7 @@ assetripper-patches/0004-shader-export-yaml.patch	1174	af477f59ff6ba45b29216bf82
 assetripper-patches/0005-deterministic-guids.patch	9699	4cfc4ed3469d73c1ab75ff8d29692a1d9c4cf20885ffcae9a24d944b987fa8f2
 assetripper-patches/build.ps1	1546	60ae495c7413b36c653733720e0fce36cbe0eceadcef71f497f1867fc86031b4
 assetripper-patches/README.md	2804	d7a075ee0a2ac353b4085485aafed66c340ad420a0fef968f407a3934d877956
-DEVELOPING.md	7979	26f0f708761b36d53b95960c6a520fedc7fdc44e49ceff6bfdde31e24a3271dd
+DEVELOPING.md	7980	972b84bba391a8dfa47e9684dac426a1654d42301cbd5b8c48714d5c15ed3c92
 Documentation~/atlas.html	583523	2b0cca295e5da2f1a97c66aeb11583e4fed57a71e94b7c2e934780bd25475ad2
 Documentation~/images/02-console-created.png	27822	e0eff1a07ca5863a77d50392b5e681cf694e516e900a692128c27cbd078537f6
 Documentation~/images/02-hierarchy.png	35036	214566353eb7e66644d561c442127a57ad10243bd082ac50804fc61450f363b6
@@ -31,7 +31,7 @@ Documentation~/images/r1-preview-low.jpg	207245	98c34532d3437bfe42d2499809f06578
 Documentation~/images/r1-preview-window.png	44521	a122544ebcb81dfc3ccd1c346d5884c7654b89bf45f070ac6abf1280057cbfd8
 Documentation~/images/r2-extract-retail-maps.png	390840	998140bb3e7a658436cb401b5b87375b585423b50adc334424bc6f2c55fb52f1
 Documentation~/images/terrain-types-overlay.png	323994	d62a0a5bf871eb4d46b5a5950d238f98a1348bee8f39ed69288643b6e92c7045
-Documentation~/walkthrough.md	53247	d49dafb22291954bebef551b223dd8ac0d5398e0c6b7bdb27322bdb6db829987
+Documentation~/walkthrough.md	53253	d30327419d8bce70315a8ed8a2f4c55d837e814a1ae7803571911a2006edab4b
 Editor/AddContractLayerWindow.cs	6373	f9dd8403dad94cd9c01fc56df66e446e465ef8fd1f5631fbf05221907b353936
 Editor/BuildMod.cs	19216	d33130f45bfb9c2699108bf55ddec0eae5890f31048875cdddd21cec08975217
 Editor/ContractLayers.cs	42287	b7228d83465e6ac5d6a28d13326be591f947d662c161334c2e3b912283063585
@@ -148,8 +148,8 @@ previews/mapStory_storyEncounter7_vLow.png	344698	f268ed6d96e96209d0ed23aa09435d
 previews/MapStory_StoryEncounter8_vHigh.png	323208	5158dfd372712901b2214cd693f9d5f938e52a9e3daf14de059eb66cfcf7ebf3
 previews/mapStory_StoryEncounter9_vHigh.png	319881	744c20e1138b2abae93b69da6396c2c32a043284353d64ce32528dd0cdcba56b
 previews/README.md	2351	a6924f7b9fa64bc33cef4d10923f5526ade41c1896a62abf0e67170858daf791
-README.md	48261	6d55ae88948388893970ec2abf6e863f18d5f1741442d6b6eecc6e05c60b6bc3
-setup/add_packages.py	1872	bb913bd18211f1cba1f7652ae1e803f912eb3c14ee1ea619d21fc00d6e3ab227
+README.md	48266	af05882046480867b5258aa11b3eb5578d44de33525b18d97d829f72c46dd501
+setup/add_packages.py	1874	2e395d0ada3395db32a8af38713eb2abfa2b036394d7908fc26159da08f47857
 setup/batch_ranges.py	23392	22cdd3eac318e3af12ebc34c42d5456b3e991de9868200cb5a31b91a86756151
 setup/block-ns.py	1515	3fabbe95cb5fa930ff3fdf76020632c06ae9589ac56f63927ae54dae6b4b4beb
 setup/build-only-variants.tsv	1188288	6fa2a61bdaa56bd1c3f0a4a92c788a57a446d994d63854a536fabdaef24a8d56
@@ -173,7 +173,7 @@ setup/repair_videoclips.py	7596	13fdc24f3ffdb10d56e8af1d69c47558fb321ff150681fb2
 setup/retail_moods.py	12213	084650624570df46bee3465409d2ed2a2b258b89a9316cc09ceb21c75687c3f1
 setup/retail-closure-size.py	8477	7e5e2185be06464f4636cd0849d0cd2c5c828ea81b50f29120b12454f0049538
 setup/retail-null-meshes.py	2259	7ceee439dceda1084cae5522a6630792b857f5383887952bc762627d1844270a
-setup/setup-project.ps1	8902	3ca2499f0941c4e4e50a99fcf4ed44786501e296972d7bb9f76f6ba0f5503844
+setup/setup-project.ps1	8909	5288c07ad4347043a85d0b64a0b077a8e6d33aeceba7d564c934b97907bc6f93
 setup/shader-map.tsv	7891	e3c8a29e1d8e6ccc22aeb38369dbe69e63855a6313c56c9752cd92d3df6477be
 setup/shader-set.tsv	14059	5a6ea31095be410c8d2d5b8edd197372976daae7ba04ce15f003e0f904bdf830
 setup/stage-ar-input.ps1	3479	ffb8298564c7156791b12ad0fe6763a99c54e22f3a8686ab7e3456e0c95d03f8
