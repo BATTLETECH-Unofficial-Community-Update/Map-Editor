@@ -1,38 +1,30 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- MapKitLoader: the shared ModTek mod that registers every installed kit map (README → Build the mod).
-       Build against a UCU player and its ModTek, with the output outside the repo:
-       dotnet build -c Release -p:ManagedDir=<UCU>\BattleTech_Data\Managed -p:HarmonyDll=<UCU>\Mods\ModTek\lib\0Harmony.dll -o <out>\MapKitLoader
+       Build against a UCU Unity 7 player (CoreCLR, .NET 10) and its ModTek, with the output outside the repo:
+       dotnet build -c Release -p:ManagedDir=<UCU>\Managed -p:HarmonyDll=<UCU>\Mods\ModTek\lib\0Harmony.dll -o <out>\MapKitLoader
        The output folder (MapKitLoader.dll and mod.json) is the mod: copy it to <UCU>\Mods\MapKitLoader. -->
   <PropertyGroup>
-    <TargetFramework>net472</TargetFramework>
+    <!-- The player's game code references System.Runtime 10.0.0.0, so the framework references are the .NET SDK's own
+         net10.0 reference pack: no Developer Pack, and no reference to the player's runtime facades. -->
+    <TargetFramework>net10.0</TargetFramework>
     <OutputType>Library</OutputType>
     <AssemblyName>MapKitLoader</AssemblyName>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <NoStdLib>true</NoStdLib>
-    <NoCompilerStandardLib>true</NoCompilerStandardLib>
-    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
-    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <ImplicitUsings>disable</ImplicitUsings>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <GenerateTargetFrameworkAttribute>false</GenerateTargetFrameworkAttribute>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-    <!-- The framework references are UCU's own (above), so no .NET Framework 4.7.2 Developer Pack is needed: without
-         these two, MSBuild stops with MSB3644 on a PC that lacks the pack. -->
-    <_TargetFrameworkDirectories>$(ManagedDir)</_TargetFrameworkDirectories>
-    <_FullFrameworkReferenceAssemblyPaths>$(ManagedDir)</_FullFrameworkReferenceAssemblyPaths>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
   <Target Name="CheckInputs" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')" Text="pass -p:ManagedDir=&lt;UCU&gt;\BattleTech_Data\Managed (no Assembly-CSharp.dll in '$(ManagedDir)')" />
+    <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')" Text="pass -p:ManagedDir=&lt;UCU&gt;\Managed (no Assembly-CSharp.dll in '$(ManagedDir)')" />
+    <Error Condition="!Exists('$(ManagedDir)\System.Private.CoreLib.dll')" Text="'$(ManagedDir)' is not a Unity 7 (CoreCLR) UCU player's Managed folder: this MapKitLoader is built for UCU 3.0 and later" />
     <Error Condition="!Exists('$(HarmonyDll)')" Text="pass -p:HarmonyDll=&lt;UCU&gt;\Mods\ModTek\lib\0Harmony.dll (not found: '$(HarmonyDll)')" />
   </Target>
   <ItemGroup>
     <None Include="mod.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="mscorlib"><HintPath>$(ManagedDir)\mscorlib.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="System"><HintPath>$(ManagedDir)\System.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="System.Core"><HintPath>$(ManagedDir)\System.Core.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="netstandard"><HintPath>$(ManagedDir)\netstandard.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Assembly-CSharp"><HintPath>$(ManagedDir)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.CoreModule"><HintPath>$(ManagedDir)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.AssetBundleModule"><HintPath>$(ManagedDir)\UnityEngine.AssetBundleModule.dll</HintPath><Private>false</Private></Reference>

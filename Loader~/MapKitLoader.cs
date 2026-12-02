@@ -83,6 +83,7 @@ namespace MapKitLoader
                     continue;
                 found++;
                 if (!ModEnabled(dir)) { Log("MAPKIT_SKIP " + file + ": the map's mod is disabled"); continue; }
+                if (!BuiltForUnity7(dir)) continue;
                 // A bad file is logged and skipped; it never stops the other maps.
                 try { Install(mdd, file); installed++; }
                 catch (Exception e) { Log("MAPKIT_SKIP " + file + ": " + e.Message); }
@@ -106,6 +107,25 @@ namespace MapKitLoader
                 catch (Exception e) { Log("MAPKIT_STATE_ERROR " + path + ": " + e.Message); }
             }
             return true;
+        }
+
+        public const int UnityLine = 7;
+
+        // A map built with the Unity 6 kit carries Unity 6 bundles, which a Unity 7 player cannot use: Build Mod on the Unity 7
+        // kit writes "MapKitUnity": 7 in the map's mod.json, and a map without it gets no rows (and so never reaches a list).
+        internal static bool BuiltForUnity7(string dir)
+        {
+            var path = Path.Combine(dir, "mod.json");
+            int line = 0;
+            try
+            {
+                var token = File.Exists(path) ? Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path))["MapKitUnity"] : null;
+                if (token != null) line = (int)token;
+            }
+            catch (Exception e) { Log("MAPKIT_STATE_ERROR " + path + ": " + e.Message); }
+            if (line >= UnityLine) return true;
+            Log("MAPKIT_SKIP " + dir + ": built with the Unity 6 kit (mod.json has no \"MapKitUnity\": " + UnityLine + "); rebuild it with the Unity 7 kit");
+            return false;
         }
 
         static void Install(MetadataDatabase mdd, string file)

@@ -60,6 +60,7 @@ namespace MapKitLoader
                     continue;
                 files++;
                 if (!Entry.ModEnabled(dir)) { Log("MOOD_SKIP " + file + ": the map's mod is disabled"); continue; }
+                if (!Entry.BuiltForUnity7(dir)) continue;
                 MapKitMoodFile data;
                 try { data = JsonConvert.DeserializeObject<MapKitMoodFile>(File.ReadAllText(file)); }
                 catch (Exception e) { Log("MOOD_SKIP " + file + ": " + e.Message); continue; }

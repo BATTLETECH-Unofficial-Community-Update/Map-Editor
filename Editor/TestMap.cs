@@ -195,7 +195,8 @@ namespace UCU.MapKit
             var srcCopy = Path.Combine(work, "src");
             CopyFolder(src, srcCopy);
             var outDir = Path.Combine(work, BuildMod.LoaderMod);
-            var managed = Path.Combine(install, "BattleTech_Data", "Managed");
+            // A Unity 7 (CoreCLR) player keeps its managed assemblies beside BattleTech.exe, not under BattleTech_Data.
+            var managed = Path.Combine(install, "Managed");
             var harmony = Path.Combine(install, "Mods", "ModTek", "lib", "0Harmony.dll");
             var args = $"build \"{Path.Combine(srcCopy, BuildMod.LoaderMod + ".csproj")}\" -c Release -nologo \"-p:ManagedDir={managed}\" \"-p:HarmonyDll={harmony}\" -o \"{outDir}\"";
             string output;
