@@ -176,7 +176,9 @@ don't do any of them by hand. Nothing is written to your UCU or retail install.
    every quality level, standalone static batching off, raw mesh buffers, and the Windows graphics APIs Direct3D 12 then
    Direct3D 11. It also stores your retail folder for **Extract Retail Maps…**, and sets the project's name and company
    (`productName`, `companyName`, and `ProjectSettings/ProjectName.txt`, which is the name Unity Hub shows).
-7. **The kit** is copied into `Packages/com.ucu.mapkit`.
+7. **The kit** is copied into `Packages/com.ucu.mapkit`, and its Editor code (`Editor~`) into `Assets/MapKit/Editor`
+   (`setup/install_editor_code.py`): Unity 7 compiles no script of a package without an assembly definition, and the kit's
+   code, which uses the game code in `Assembly-CSharp`, cannot have one. That folder is a copy: do not edit it there.
 8. **`MapKitLoader`**, the loader mod every kit map needs ([Test in UCU](#test-in-ucu)). It builds the kit's `Loader~`
    source with the .NET SDK against your UCU install into `MapKitOutput/_loader/MapKitLoader` in your project.
 9. **First compile.** Setup checks that Unity exits cleanly with no compile error.
@@ -189,8 +191,10 @@ call it in the Editor.
 
 Setup runs once per project. To move a project to a newer kit folder, close Unity, delete
 `<your project>\Packages\com.ucu.mapkit`, and copy the new kit folder there in its place (leave out any `__pycache__`,
-`obj` or `.git` folder, as setup does). Open the project; the Console should show no red lines. Your maps, extracted maps
-and `MapKitOutput` are not touched.
+`obj` or `.git` folder, as setup does). Then, still with Unity closed, run
+`py -3 "<your project>\Packages\com.ucu.mapkit\setup\install_editor_code.py" "<your project>"`: it replaces the kit's Editor
+code in `Assets/MapKit/Editor` with the new kit's. Open the project; the Console should show no red lines. Your maps,
+extracted maps and `MapKitOutput` are not touched.
 
 ## Your first map
 
@@ -203,9 +207,8 @@ The [walkthrough](Documentation~/walkthrough.md) has the steps with screenshots.
 2. **Shape the ground** with the terrain brushes, Terrain Tools' noise, erosion and stamp brushes included.
 3. Mark the terrain types, place objects, move the spawns and objectives: [The editing tools](#the-editing-tools).
 4. **UCU Map Kit → Map Check** lists what is wrong. Any error stops the build; a new template map shows 0 entries.
-5. Bake the lighting: **UCU Map Kit → Bake Lighting and Test Map** opens the Map Kit window's *Build* tab, and its **Bake
-   lighting** button bakes ([Build Mod](#build-mod) does not bake). **Test map in UCU** bakes for you when the lighting data is
-   missing or older than the terrain.
+5. There is no lighting bake. The game lights a kit map at runtime from its mood (the sun, the sky's ambient light and
+   reflections), as UCU lights every map; **UCU Map Kit → Preview → Open Game-View Preview** shows it in the Editor.
 6. **UCU Map Kit → Build Mod…** ([Build Mod](#build-mod)), then [test it in UCU](#test-in-ucu). The first Build Mod in a new
    project is long: 53 minutes for a template map with no dropship (one run on one machine). It compiles
    the game's shaders for the bundle and keeps them in the project's `Library` folder, and the Editor is busy until it ends.
@@ -225,7 +228,9 @@ supply the art (biomes, terrain textures, moods, objects) your own maps use.
 2. **UCU Map Kit → Setup → Extract Retail Maps…**: check the retail BATTLETECH folder (setup filled it in; **Find my
    install** or **Browse** to change it), choose `<tool folder>\AssetRipper.CLI.dll`, press **List the retail maps**, tick
    the maps you want (each shows its peak disk need), press **Extract**. The maps are done one at a time; each scene
-   lands in `Assets/Level Design/Maps/<map>/<map>.unity`, and the working files are deleted after each map. The window
+   lands in `Assets/Level Design/Maps/<map>/<map>.unity`, split out of the game's combined (static-batched) meshes by
+   **Build Object Library** (each object gets a mesh of its own, and the Objects palette its prefabs), and the working files
+   are deleted after each map. Save or close the open scene first: the extraction opens each map it brings in. The window
    remembers the retail folder and the tool for your Windows user, not for one project: a new project opens with the
    ones the last kit project used, so check both fields before you press Extract. Tested on Taiga River, Terrace Plaza,
    Raw Cliffsides and Split River.
@@ -239,8 +244,9 @@ supply the art (biomes, terrain textures, moods, objects) your own maps use.
    instead, with the Editor closed: it puts back each clip's media under the clip's own GUID, repoints the urban scenes
    at it, converts it, and writes what it did to the report. It leaves no `__pycache__` in the kit.
    Tested on the three urban maps; an urban billboard plays its video in UCU.
-3. **UCU Map Kit → Preview → Open Game-View Preview** shows the open map through the game's camera and lighting. On some
-   maps a Foggy mood shows an almost black view, and distant ground may draw darker than in the game.
+3. **UCU Map Kit → Preview → Open Game-View Preview** shows the open map through the game's camera and lighting. The
+   camera comes with the first map you extract. On some maps a Foggy mood shows an almost black view, and distant ground
+   may draw darker than in the game.
 4. To make a map of your own from a retail map, see [Edit a retail map](#edit-a-retail-map). **Add Contract Layer…**
    and the Objects palette also take what they need from the maps you extracted.
 
@@ -262,55 +268,36 @@ then build it as a mod like any kit map. The retail map in your project stays as
    already had: type your own in the Map Kit window's *Map* tab (**UCU Map Kit → Map Settings**). Map Check warns only when
    the name is empty or the same as the map id.
 
-   Then, with the copy open, run **UCU Map Kit → Setup → Build Object Library…** and save the copy. Straight from the
-   extraction, the map's rocks and buildings draw pieces of the game's combined (static-batched) meshes, which can't be
-   moved and which the lighting bake can't size; this gives each object a mesh of its own (and fills the Objects palette).
-   Step 3 refuses a copy that skipped it.
+   The copy's rocks and buildings already have meshes of their own: in the game's files they draw pieces of combined
+   (static-batched) meshes, which can't be moved and which Unity 7's lighting refuses, so the extraction runs **Build
+   Object Library** on every map it brings in (which also fills the Objects palette).
 2. Edit the copy with [the editing tools](#the-editing-tools). To list it in **Skirmish** it needs an *ArenaSkirmish*
    layer; most retail maps have none (Taiga River has none), so extract a retail arena map that has one, such as Split
    River (`mapArena_splitRiver_iTnd`, the same tundra biome as Taiga River), and add its layer with **Add Contract Layer…**
    (**Contract type** *ArenaSkirmish*, **Copy from** Split River, **Add layer**). The kit moves the copied layer to your
    map's play area and keeps its lances inside the terrain's edge band, so they are already placed; look at them in
    Encounter mode (pick the new layer in its **Layer** drop-down) and drag them where you want them. Leave terrain-type
-   painting until after step 4, which rewrites the masks.
-3. **UCU Map Kit → Setup → Prepare Lighting from Retail.** A shipped map loses its lighting data when it is extracted,
-   so the kit sets the copy up to bake the way retail's own map was baked: it reads retail's lighting layout from your
-   retail install and from the extraction, gives baked lighting only to the objects retail lit and to the terrain, and
-   sizes each part to retail's. A map extracted before this step existed has to be extracted again, because the step
-   needs the retail lighting file the extraction now keeps.
-4. **UCU Map Kit → Setup → Rebuild Terrain-Type Masks from Retail.** A shipped map also loses the masks that say where
-   water, forest, rough ground and roads are; this rebuilds them from the map's own shipped data. Then paint your own
-   changes with **Paint Terrain Type**.
-5. **UCU Map Kit → Bake Lighting and Test Map** opens the Map Kit window's *Build* tab; its **Bake lighting** button bakes
-   the lighting. The bake stops if its size is more than twice retail's ([Build Mod](#build-mod)). If step 3 was skipped,
-   the size check refuses to start and names **Prepare Lighting from Retail**.
-6. **Map Check**, then **Build Mod…**, then [test it in UCU](#test-in-ucu). On the Taiga River copy that was tested, Map
-   Check listed no errors and 8 warnings after steps 1 to 4: a play area reaching into the 50 m edge band (3), spawn points in
+   painting until after step 3, which rewrites the masks.
+3. **UCU Map Kit → Setup → Rebuild Terrain-Type Masks from Retail.** A shipped map loses the masks that say where
+   water, forest, rough ground and roads are when it is extracted; this rebuilds them from the map's own shipped data.
+   Then paint your own changes with **Paint Terrain Type**.
+4. **Map Check**, then **Build Mod…**, then [test it in UCU](#test-in-ucu). Nothing is baked: the copy keeps the retail
+   map's own lighting data, and the game lights it at runtime from its mood. On the Taiga River copy that was tested
+   (Unity 6 kit), Map Check listed no errors and 8 warnings after steps 1 to 3: a play area reaching into the 50 m edge band (3), spawn points in
    water (2), a link to the source map (1), an ambush that refers to nothing (1) and trees outside
    forest (1). Warnings do not stop Build Mod. The trees entry's **Fix** paints forest under every tree, which on a copy
    repaints retail's forest: leave it unless you want that.
 
-State of proof, on Taiga River:
+State of proof, on Taiga River, from the Unity 6 kit (which also baked the copy's lighting; the Unity 7 kit bakes nothing
+and has not yet been taken through these steps):
 - The rebuilt masks give back retail's terrain types exactly: an unedited copy exported the same flags in all 262,144 of
   the map's cells.
-- A copy taken through steps 1 to 6 by agents (scripts that called the kit's functions directly, not its windows), in the
-  project the first README run made on a second machine, was prepared on all 228 retail-lit objects (estimate 1.03 times retail) and baked to 20 lighting systems, 1.76 times retail's size (15.0 MB
-  against 8.5 MB). It built a mod of about 605 MB, was listed in Skirmish with Split River's arena layer, and was played
-  in UCU from the drop through moves and an attack back to the main menu. An ambush added with **Add Ambush** spawned
-  its 4 units when the lance entered its region in a career contract.
-- A second copy, from a fresh extraction, went through steps 1 to 6 with the menus and windows (the **Add layer** button
-  included), except Save As, typing the display name, the Build Object Library and Prepare Lighting dialogs and the **Extract** and
-  **Bake lighting** buttons, whose code was called directly. It baked to 20 lighting systems, 1.76 times retail's size, gave
-  the same 8 warnings, and built a mod of the same size (605 MB). That copy was not played.
+- A copy taken through the steps by agents (scripts that called the kit's functions directly, not its windows) built a mod
+  of about 605 MB, was listed in Skirmish with Split River's arena layer, and was played in UCU from the drop through moves
+  and an attack back to the main menu. An ambush added with **Add Ambush** spawned its 4 units when the lance entered its
+  region in a career contract.
 - An earlier edited copy (a 25 m mound, a spawn moved 87 m) was played from the first turn to withdraw, with the lance
-  at the moved spawn. No one has judged the in-game lighting yet, and no other retail map has been tried.
-
-Limits:
-- The bake's sizing was calibrated on Taiga River only. Another map may bake larger, and the 2x stop then refuses it.
-- Unity 6 gives an object's lower detail levels no baked lighting of their own; the light probes light them instead.
-  Some full-detail objects are also left out of the bake, cause not known.
-- A copy built without **Prepare Lighting from Retail** and a bake has sun, shadows and reflections, but none of the
-  game's bounced light.
+  at the moved spawn. No other retail map has been tried.
 
 ## The editing tools
 
@@ -329,14 +316,14 @@ The shortcuts can be changed in **Edit → Shortcuts…** under `UCU Map Kit`.
 | **Paint Terrain Type** | **Alt+Shift+T**, or the terrain inspector's paint tools: paints those types with Unity's brushes. **Shift+1** to **Shift+8** choose Water, Deep water, Forest, Rough, Road, Impassable, Custom, Clear. |
 | **Terrain Tools** | Unity's noise, erosion and stamp brushes, added by setup. Erosion strokes do not repeat exactly; noise and stamp do. |
 | **Map Settings** | The Map Kit window's *Map* tab: display name, biome, weight and map tags (kept on the scene's own game objects), and the preview picture, a PNG beside the scene that Build Mod uses as the Skirmish icon. |
-| **Objects…** | A palette of the game's objects from **Setup → Build Object Library…** (run it once after extracting maps): rocks, structures, water, decals, lights, with search. Drag into the Scene view or click to place; random rotation and scale are options. Placed buildings count as buildings in the game. |
+| **Objects…** | A palette of the game's objects from **Build Object Library**, which the extraction runs on every map it brings in: rocks, structures, water, decals, lights, with search. Drag into the Scene view or click to place; random rotation and scale are options. Placed buildings count as buildings in the game. |
 | **Add Contract Layer…** | Copies another contract type's encounter layer from an extracted retail map into your map, recentred on your play area and snapped to your ground; Map Check lists anything that pointed at the source map. It refuses a layer whose name the map already has, because Export names a layer's files after it: the template already has `encGeneral_Battle` and `encArena_Skirmish`, so delete the template's own layer before you copy one of that name. The refusal also writes one red Console line. |
 | **Plot variants** | On an urban map, a plot's inspector has a *Variant* dropdown; the export follows the active variant. On a layer with no plot override (every layer **Add Contract Layer…** copies in) the dropdown adds one, keeping the other plots as they are, so the choice survives Map Check and Export. One Undo step. |
 | **Roads…** | Add a road, shape it with Unity's spline tool, then **Bake**: a textured road mesh on the ground, the biome's dirt-road terrain texture painted under it (as on retail maps, this texture is what shows the road; the mesh blends into it), and the Road terrain type, as one Undo step. A new template map's ground is that same dirt texture (terrain layer 0, the biome's dirt-road layer), so first paint the ground with another layer using the terrain inspector's *Paint Texture* tool (on `tundraFrozen`, layer 2, `grassA`), or the road will not show. Like retail's roads, it also counts as a building in the game's line-of-sight data. Map Check warns about a road narrower than 4 m or one that leaves the map. Played in UCU: the road shows in combat, and its cells are Road cells with the road's move costs. |
 | **New Mood…** | Copies a mood from the source list next to your map as a new mood under your own name, and tags it for a biome so every map of that biome can use it. Tune its fog, light and sky in its inspector. Build Mod packs the map's moods into a second bundle, `<map id>_moods`, and lists them in `mapkit-moods.json`; `MapKitLoader` adds them to the game's mood list at start and loads them from that bundle. Retail moods are untouched. The source list is the moods in the project: the retail moods that came with the maps you extracted, grouped by whether they belong to this map's biome, then `DefaultMood` and any other mood asset in the project. A mood you made with New Mood is not offered as a source. Extracting a map brings the retail moods the game uses on that map's biome (into `Assets/MapKitRetailMoods`). A copy of a mood with weather packs that weather's effects and textures into your mod's moods bundle (adding one took a tested bundle from 0.7 MB to 3.7 MB). A map you extracted before the kit brought moods has none: they come with the next map of that biome you extract. If the moods bundle is missing, `MapKitLoader` logs one line and the game picks one of its own moods. Played in UCU: the map shows its new mood. |
 | **Add Ambush** | Copies one of the game's ambushes (a trigger region, a lance and its bonus objective) into the active layer, with new ids, where you point. It needs an extracted retail map with a *DestroyBase* layer, the only retail layers with a working ambush: Taiga River has one. The lance and its spawn points keep the source's distance from the trigger region where your play area holds them; where it does not, they are drawn in toward the region so each stays a hex inside the play area, and if that would put two points on one hex it refuses and asks you to point nearer the middle. If the copied trigger region would hold the player lance's spawn, it is shrunk so the spawn stays a hex outside it; closer than 48 m to the spawn it refuses. One Undo step. Map Check warns about an ambush that refers to nothing and about a trigger region that holds the player lance's spawn (the ambush would spring at the drop), and gives an error when no player lance spawner gives its units the tag the ambush needs (`player_unit`, which every retail player spawner carries; a map made before the kit set it on the template needs it added in the spawner's Encounter tags). See Contracts under [Build Mod](#build-mod). |
 | **Add Dialogue** | Fills the mission start, success or failure dialogue with your lines, or adds a dialogue played when the selected objective succeeds or fails. |
-| **Bake lighting** and **Test map in UCU** | The Map Kit window's *Build* tab (**UCU Map Kit → Bake Lighting and Test Map** opens it): [Build Mod](#build-mod) and [Test in UCU](#test-in-ucu). |
+| **Test map in UCU** | The Map Kit window's *Build* tab (**UCU Map Kit → Test Map Settings** opens it): [Build Mod](#build-mod) and [Test in UCU](#test-in-ucu). |
 
 ## Build Mod
 
@@ -375,13 +362,8 @@ map and refused it on all 56 retail maps of its type. A map with neither gets no
 the mission-start dialogue plays, entering the trigger region spawns the ambush lance
 once, and the drop does not set it off.
 
-**Build Mod does not bake.** Baking is a separate step: **UCU Map Kit → Bake Lighting and Test Map** opens the Map Kit
-window's *Build* tab, and its **Bake lighting** button bakes the map's lighting with settings sized to the game's own maps.
-Do it before Build Mod if you copy the mod by hand; **Test map in UCU** bakes for you when the lighting data is missing or
-older than the terrain. The kit estimates the bake's size first and does not start a bake more than twice retail's; it
-measures again afterwards and says so in red if the result is more than twice. For an extracted retail map, or a copy
-saved from one, that has not been through **Prepare Lighting from Retail**, the size check refuses to start the bake
-and names that step: its estimate would count only the terrain.
+**Nothing is baked.** The game lights a kit map at runtime from its mood, as UCU's Unity 7 player lights every map, and a
+retail map keeps its own lighting data.
 
 ## Test in UCU
 
@@ -435,8 +417,8 @@ You don't need this section to use the kit, but it explains what the menu items 
 - **Encounter layers.** The game does not keep missions in a separate file. Each map carries *encounter layers* inside
   its scene, one per contract type: where each lance spawns, the objectives, and the regions that trigger events. They are
   objects in the scene with the game's own components.
-- **Moods and the lighting bake.** A *mood* is the time of day and weather: sun angle, sky, fog. The game's lighting
-  uses a *bake*, a step where Unity works out how light bounces around your map and saves it to files.
+- **Moods and lighting.** A *mood* is the time of day and weather: sun angle, sky, fog. UCU lights a map at runtime
+  from its mood: the sun, the sky's ambient light and reflections. Nothing is baked into files.
 - **Export.** The game's own exporter reads the scene and writes the map data the game needs in combat: the terrain
   grid and each encounter layer.
 - **The mod.** Build Mod packs the scene into an *asset bundle* (a file the game can load) and writes a mod folder: the

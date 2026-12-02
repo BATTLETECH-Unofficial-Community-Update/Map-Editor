@@ -13,7 +13,7 @@
 # 6 project settings in batch mode (MapKitSetup.cs: Linear, .NET Framework API level, unsafe code, the URP pipeline asset on
 # GraphicsSettings and every quality level, standalone static batching off, raw mesh buffers, Windows graphics APIs D3D12 then
 # D3D11, the retail folder for Extract Retail Maps, the project's name and company), 7 the kit itself into
-# Packages/com.ucu.mapkit, 8 the loader mod MapKitLoader built from Loader~ with dotnet into
+# Packages/com.ucu.mapkit and its Editor code (Editor~) into Assets/MapKit/Editor, 8 the loader mod MapKitLoader built from Loader~ with dotnet into
 # <project>\MapKitOutput\_loader\MapKitLoader (where Test Map in UCU builds it), 9 the first compile (gate: Unity exit 0 and no
 # `error CS`). Ends with SETUP OK or exit 1.
 param([Parameter(Mandatory)][string]$Ucu, [Parameter(Mandatory)][string]$Retail, [Parameter(Mandatory)][string]$Project,
@@ -78,10 +78,13 @@ $out | Select-Object -SkipLast 1
 $line = Select-String -Path $log -Pattern '^MAPKIT_SETUP ' | Select-Object -Last 1
 if ($out[-1] -ne 0 -or -not $line -or $line.Line -notmatch 'pipeline=UCU_URP_Asset .*batching=off .*meshBufferTarget=Raw .*apis=Direct3D12,Direct3D11 .*hubName=\S') { throw "Project settings failed (Unity exit $($out[-1])); see $log." }
 $line.Line
-"== 7/9 the kit into Packages/com.ucu.mapkit"
+"== 7/9 the kit into Packages/com.ucu.mapkit, its Editor code into Assets/MapKit/Editor"
 robocopy $kit "$Project\Packages\com.ucu.mapkit" /E /XD __pycache__ obj .git /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "Copying the kit failed (robocopy $LASTEXITCODE)." }
 "kit files=$((Get-ChildItem "$Project\Packages\com.ucu.mapkit" -Recurse -File).Count)"
+# Unity 7 compiles no package script outside an assembly definition, and the kit's code (which uses the game code in the
+# predefined Assembly-CSharp) cannot have one: its C# ships in Editor~ and is copied where Unity compiles it.
+Invoke-Py (Join-Path $PSScriptRoot 'install_editor_code.py') $Project "$Project\Packages\com.ucu.mapkit"
 "== 8/9 MapKitLoader (the loader mod every kit map needs; built from Loader~ against this UCU install)"
 $lw = "$Project\MapKitOutput\_loader"
 if (Test-Path $lw) { Remove-Item -Recurse -Force $lw }
@@ -100,4 +103,7 @@ $errors = @(Select-String -Path $log -Pattern 'error CS\d+')
 "errorCS=$($errors.Count)"
 $errors | Select-Object -First 10 | ForEach-Object { $_.Line }
 if ($out[-1] -ne 0 -or $errors.Count) { "SETUP FAILED at the first compile; see $log."; exit 1 }
+# The kit's code compiles into Assembly-CSharp-Editor; without that assembly the kit's menus do not exist (Unity 7 compiled
+# nothing of the kit while its code sat in the package).
+if (-not (Test-Path "$Project\Library\ScriptAssemblies\Assembly-CSharp-Editor.dll")) { "SETUP FAILED: the first compile built no Assembly-CSharp-Editor.dll (the kit's code); see $log."; exit 1 }
 "SETUP OK: $Project (log $log)"

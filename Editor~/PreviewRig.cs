@@ -1,15 +1,24 @@
-// UCU Map Kit: Game-view preview. Runs HBS's own edit-mode render setup on the open map:
+// UCU Map Kit: Game-view preview. Runs the game's own render setup on the open map, as UCU's Unity 7 (URP) player runs it:
 // the player's camera (Resources/Internal/GameCamera) with HBS's camera components, the map's own MoodController and
-// TerrainMaterialSetup. Call list: .hermes/reports/map-kit-p1-20261120/setup-calls.md §4.2 (steps 1, 3, 4, 5, 6/6b, 7, 8,
-// 10-12, 15); steps 13 (HBS vegetation) and 14 (TerrainTextures) are not safe in edit mode and are not run.
+// TerrainMaterialSetup. Call list: .hermes/reports/map-kit-p1-20261120/setup-calls.md §4.2 (steps 1, 3, 4, 5, 8, 10-12, 15);
+// steps 13 (HBS vegetation) and 14 (TerrainTextures) are not run in edit mode.
+// Under URP the built-in camera events HBS's components use (OnPreCull, OnPreRender, OnRenderImage) are never raised. The player
+// drives them from UCU's own code, compiled into the game (and into this project's decompile): BTUrpCameraBridge hooks
+// RenderPipelineManager (exposure, bloom, colour grading, sky globals through SkyScattering.ApplyUrpGlobals, the renderer per
+// camera), the renderer features in the URP asset do the lighting, fog and final composite, and BTUrpScgiHelper sets Surface
+// Cache GI per map (off on terrain maps). Those hooks subscribe at Play start only, so the preview subscribes the same
+// methods while it is open and takes them off again on Close. The mood is the game's MoodController.ApplyMood, which under
+// URP refreshes the sky ambient (DynamicGI.UpdateEnvironment from the mood skybox) and re-renders the reflection probe there
+// and then (UCU patch 903). Nothing is baked (map-kit-u7 D1).
 // Nothing the rig adds is saved: every object it creates is HideFlags.DontSave and is destroyed on Close, on a scene
 // change and before a domain reload. HBS's mood code also writes the open scene in memory without dirtying it (sun,
 // probe and weather objects under the MoodController, its current mood, terrain distances, RenderSettings), so the
 // preview opens only on a saved scene with no unsaved edits, and Close reopens that scene from disk. EditorJsonUtility
-// is not a safe snapshot: on 6000.6 it writes every object reference as instanceID 0, so a write-back nulls them.
+// is not a safe snapshot (on 6000.6 it wrote every object reference as instanceID 0, so a write-back nulled them).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -20,6 +29,8 @@ using HBS.Collections;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace UCU.MapKit
 {
@@ -56,7 +67,6 @@ namespace UCU.MapKit
         const string RigName = "UCU Map Kit Preview (not saved)";
         // Camera-prefab components that are input, audio, screenshots or HBS vegetation (§4.2 step 13): off in the preview.
         static readonly HashSet<string> Disabled = new HashSet<string> { "CameraControl", "DebugFlyCameraControl", "PhysicsRaycaster", "CameraShake", "AkAudioListener", "BTScreenShot", "RenderTrees" };
-        const BindingFlags Priv = BindingFlags.Instance | BindingFlags.NonPublic;
 
         static GameObject rig;
         static Camera camera;
@@ -66,8 +76,15 @@ namespace UCU.MapKit
 
         public static bool IsOpen => rig != null;
         public static Camera Camera => camera;
-        /// <summary>"compute" when the player's compute shaders were injected (§4.2 step 6); "legacy" for the 6b fallback.</summary>
+        /// <summary>What lights the preview: the pipeline, the mood, and Surface Cache GI as the game set it for this map.</summary>
         public static string LightingPath { get; private set; }
+
+        // The player's URP hooks (UCU.URP.BTUrpCameraBridge), subscribed only while the preview is open.
+        static readonly Type Bridge = typeof(UCU.URP.BTUrpCameraBridge);
+        const BindingFlags PrivStatic = BindingFlags.Static | BindingFlags.NonPublic;
+        static bool hooked;
+        // Surface Cache GI's feature state before the preview set it for the map (restored on Close; the URP asset is shared).
+        static readonly Dictionary<UnityEngine.Rendering.Universal.ScriptableRendererFeature, bool> scgiBefore = new Dictionary<UnityEngine.Rendering.Universal.ScriptableRendererFeature, bool>();
 
         static PreviewRig()
         {
@@ -85,8 +102,22 @@ namespace UCU.MapKit
             EditorSceneManager.sceneClosing += (s, removing) => { if (!reopening) Close(reopen: false); };
             EditorSceneManager.activeSceneChangedInEditMode += (a, b) => { if (!reopening) Close(); };
             if (!EditorApplication.isPlayingOrWillChangePlaymode) EditorApplication.delayCall += ReopenPending;
-            EditorApplication.update += PrebakeTerrain;
+            // The player's per-map Surface Cache GI rule (BTUrpScgiHelper.SyncScgiForActiveScene, which the player runs at every scene
+            // load) for the Scene view too: off on a terrain map. Left on, its surface-cache world takes in BTDecal's index-less
+            // "Decal Mesh" and the Scene view's first render of the map logs a Render Graph error. Applied before the first render of
+            // each newly active scene, as the player's own beginContextRendering handler does (sceneOpened misses the scene the Editor
+            // restores at startup); in Play the player's handlers do it.
+            RenderPipelineManager.beginContextRendering += (context, cameras) =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode) { scgiScene = default; return; }
+                var active = SceneManager.GetActiveScene();
+                if (active == scgiScene) return;
+                scgiScene = active;
+                UCU.URP.BTUrpScgiHelper.SyncScgiForActiveScene();
+            };
         }
+
+        static Scene scgiScene;
 
         [MenuItem("UCU Map Kit/Preview/Open Game-View Preview")]
         static void OpenMenu() => EditorWindow.GetWindow<PreviewWindow>(false, "Map Preview");
@@ -117,6 +148,8 @@ namespace UCU.MapKit
             var mood = UnityEngine.Object.FindAnyObjectByType<MoodController>()
                 ?? throw new InvalidOperationException("The map has no MoodController (§4.2 step 9 creates one, which would change the scene).");
             var prefab = Resources.Load<GameObject>(CameraPrefab) ?? throw new InvalidOperationException($"Resources/{CameraPrefab} is not in this project.");
+            if (!(UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset))
+                throw new InvalidOperationException("The project renders with no URP pipeline asset; the preview needs UCU_URP_Asset on Graphics and Quality (kit setup).");
 
             scenePath = scene.path;
 
@@ -136,40 +169,83 @@ namespace UCU.MapKit
                 b.enabled = false;
             camera = cam.GetComponentsInChildren<Camera>(true).First(c => c.CompareTag("MainCamera"));
 
-            // §4.2 step 6, with 6b only as the reported fallback.
-            var renderer = camera.GetComponent<BTCustomRenderer>();
-            var fog = camera.GetComponent<FogScattering>();
-            LightingPath = InjectCompute(renderer, fog) ? "compute" : "legacy";
-            if (LightingPath == "legacy")
-            {
-                renderer.useClusteredEditor = false;
-                fog.useComputeShader = false;
-                Debug.LogWarning("UCU Map Kit preview: the player's compute shaders are not in this project; lights and fog use HBS's legacy/2D path (approximate).");
-            }
-
+            // §4.2 step 6 (the compute shaders the built-in path took from the DataManager) has no URP counterpart here: the
+            // clustered-lights and volumetric-fog renderer features carry their own compute shaders in the URP renderer asset.
             SetPose(pose);
             rig.SetActive(true);
-            // §4.2 step 7: BTCustomRenderer sets UIMSAA back to 4 in its first OnPreCull; 2 keeps BTPostProcess off the
-            // UI render texture, which is null outside Play (BTPostProcess.cs:1212-1217).
-            Camera.onPreRender += KeepUiMsaa;
+            Hook(true);
+            // The game's per-map Surface Cache GI: off on a terrain map (BTUrpScgiHelper.TerrainScgi), on elsewhere, with the
+            // decal meshes and terrain clip quads it must not see taken out of its rendering layers (in memory only).
+            scgiBefore.Clear();
+            foreach (var f in Resources.FindObjectsOfTypeAll<UnityEngine.Rendering.Universal.ScriptableRendererFeature>().Where(f => f != null && f.GetType().Name == "SurfaceCacheGIRendererFeature"))
+                scgiBefore[f] = f.isActive;
+            UCU.URP.BTUrpScgiHelper.SweepScene(scene);
+            var scgi = UCU.URP.BTUrpScgiHelper.SyncScgiForActiveScene();
+            UCU.URP.BTUrpCameraBridge.InvalidateMoodCache();
             // §4.2 steps 8 and 10: the map's own MoodController applies the mood to the camera stack.
             SetMood(moodName);
+            LightingPath = $"URP ({UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.name}); Surface Cache GI {(scgi ? "on" : "off")}; terrain ambient: URP SampleSH of the mood's sky";
         }
+
+        // BTUrpCameraBridge.Init is the player's [RuntimeInitializeOnLoadMethod]: it subscribes the bridge's RenderPipelineManager and
+        // sceneLoaded handlers (each removed first, so it is safe to call twice). Close takes the same handlers off.
+        static void Hook(bool on)
+        {
+            if (on == hooked) return;
+            if (on) Bridge.GetMethod("Init", PrivStatic).Invoke(null, null);
+            else
+            {
+                RenderPipelineManager.beginCameraRendering -= Handler<Action<ScriptableRenderContext, Camera>>("OnBeginCameraRendering");
+                RenderPipelineManager.endCameraRendering -= Handler<Action<ScriptableRenderContext, Camera>>("OnEndCameraRendering");
+                RenderPipelineManager.beginContextRendering -= Handler<Action<ScriptableRenderContext, List<Camera>>>("OnBeginContextRendering");
+                SceneManager.sceneLoaded -= Handler<UnityEngine.Events.UnityAction<Scene, LoadSceneMode>>("OnSceneLoaded");
+            }
+            hooked = on;
+        }
+
+        static T Handler<T>(string method) where T : Delegate =>
+            (T)Delegate.CreateDelegate(typeof(T), Bridge.GetMethod(method, PrivStatic) ?? throw new MissingMethodException(Bridge.Name, method));
 
         public static void SetMood(string moodName)
         {
             if (!IsOpen) return;
             var mood = UnityEngine.Object.FindAnyObjectByType<MoodController>();
-            mood.SetMoodByName(moodName);
-            // In edit mode ApplyMood only arms a countdown (MoodController.cs:465-468); its own Update runs RefreshGI
-            // (DynamicGI.UpdateEnvironment, SetSHCoefficients, RefreshReflection) about 11 Editor ticks later
-            // (MoodController.cs:963-979), and a background Editor may not tick. Run HBS's RefreshGI now.
-            mood.RefreshGI();
-            PrebakeTerrain();
+            // With a pipeline active, ApplyMood does the whole refresh at once in edit mode too (no Update countdown): sun, sky LUTs,
+            // fog, post settings, then the URP tail of patch 903 (sky ambient with the sun disk off, reflection probe re-render). A
+            // second RefreshGI here would redo the ambient with the sun disk in it, which the player never does.
+            // The game finds a mood in Resources/Moods (SetMoodByName) or, for a kit map, in its mood bundle; the extraction keeps the
+            // retail moods in Assets/MapKitRetailMoods instead (never a Resources folder), so a mood not in Resources is taken from
+            // the project and given to the same ApplyMood SetMoodByName calls.
+            var settings = Resources.Load<MoodSettings>("Moods/" + moodName) != null ? null
+                : FindMood(moodName) ?? throw new InvalidOperationException($"Mood [{moodName}] is neither in Resources/Moods nor a mood asset in this project (extract a retail map of its biome).");
+            void Apply()
+            {
+                if (settings == null) { mood.SetMoodByName(moodName); return; }
+                mood.currentMood = settings;
+                settings.CheckVersion();
+                mood.ApplyMood(refreshSky: true, refreshMusic: false);
+            }
+            // ApplyMood's DynamicGI.UpdateEnvironment reads BT-Sky as the camera hooks last set it up, which happens only when a camera
+            // renders: applied once, the ambient came from the previous sky (the first preview of an Editor session: one that never
+            // rendered, SH all 0; a mood switch: the previous mood's). So: apply, render the preview camera once with the new mood,
+            // apply again (mapkit-urp P2 X7-X9).
+            Apply();
+            var warm = RenderTexture.GetTemporary(64, 64, 24);
+            var target = camera.targetTexture;
+            camera.targetTexture = warm;
+            camera.Render();
+            camera.targetTexture = target;
+            RenderTexture.ReleaseTemporary(warm);
+            Apply();
             if (mood.currentMood == null || mood.currentMood.name != moodName)
-                throw new InvalidOperationException($"Mood [{moodName}] is not in Resources/Moods.");
+                throw new InvalidOperationException($"Mood [{moodName}] did not apply.");
             SceneView.RepaintAll();
         }
+
+        /// <summary>A MoodSettings asset of this name in the project: the retail moods' folder first, then anywhere.</summary>
+        static MoodSettings FindMood(string name) => AssetDatabase.FindAssets($"{name} t:MoodSettings")
+            .Select(AssetDatabase.GUIDToAssetPath).Where(p => Path.GetFileNameWithoutExtension(p) == name)
+            .OrderBy(p => p.StartsWith(Moods.RetailFolder + "/") ? 0 : 1).Select(AssetDatabase.LoadAssetAtPath<MoodSettings>).FirstOrDefault(m => m != null);
 
         public static void SetPose(PreviewPose pose)
         {
@@ -190,7 +266,9 @@ namespace UCU.MapKit
 
         static void Close(bool reopen = true, bool defer = false)
         {
-            Camera.onPreRender -= KeepUiMsaa;
+            Hook(false);
+            foreach (var kv in scgiBefore) if (kv.Key != null && kv.Key.isActive != kv.Value) kv.Key.SetActive(kv.Value);
+            scgiBefore.Clear();
             if (rig != null) UnityEngine.Object.DestroyImmediate(rig);
             rig = null;
             camera = null;
@@ -221,60 +299,6 @@ namespace UCU.MapKit
             reopening = true;
             try { EditorSceneManager.OpenScene(path, OpenSceneMode.Single); }
             finally { reopening = false; }
-        }
-
-        // The far terrain pass reads _BT_TerrainHeight/Albedo/Normal (and _BT_TerrainAmbient), which
-        // EnvironmentOverlays.OnPreRender renders with a nested terrainCamera.Render() when heightDirty/ambientDirty is set
-        // (EnvironmentOverlays.cs:331-347). Unity 6 rejects a render nested in another camera's OnPreRender ("Unable to add
-        // Renderer to the Scene after Culling") and the textures stay black. HBS's own OnPreRender is run here instead, from
-        // EditorApplication.update and right after Open/SetMood, outside any camera render; the in-render call then finds
-        // nothing dirty and only sets the globals. Covers the preview camera and the Scene view's copy of the component.
-        static bool prebakeTerrain = true; // a control leg turns it off by reflection
-        static readonly FieldInfo HeightDirty = typeof(EnvironmentOverlays).GetField("heightDirty", Priv);
-        static readonly MethodInfo OverlaysPreRender = typeof(EnvironmentOverlays).GetMethod("OnPreRender", Priv);
-
-        static void PrebakeTerrain()
-        {
-            if (!prebakeTerrain || camera == null || Terrain.activeTerrain == null) return;
-            foreach (var c in SceneView.sceneViews.Cast<SceneView>().Select(v => v.camera).Append(camera))
-            {
-                var eo = c ? c.GetComponent<EnvironmentOverlays>() : null;
-                if (eo != null && eo.isActiveAndEnabled && ((bool)HeightDirty.GetValue(eo) || eo.ambientDirty))
-                    OverlaysPreRender.Invoke(eo, null);
-            }
-        }
-
-        static void KeepUiMsaa(Camera c)
-        {
-            if (c == camera) BTCustomRenderer.UIMSAA = 2;
-        }
-
-        // The player's DataManager supplies these at runtime (BTCustomRenderer.cs:768-794, FogScattering.cs:447-467);
-        // the recovered sources are loaded from the project instead.
-        static bool InjectCompute(BTCustomRenderer renderer, FogScattering fog)
-        {
-            var cluster = FindCompute("ClusteredLighting");
-            var tile = FindCompute("MaterialIDTile");
-            var integration = FindCompute("VolumetricIntegration");
-            if (cluster == null || tile == null || integration == null) return false;
-            Set(renderer, "_clusterCompute", cluster);
-            Set(renderer, "clusterKernel", cluster.FindKernel("LightClusters"));
-            Set(renderer, "depthKernel", cluster.FindKernel("DepthDownsample"));
-            Set(renderer, "_tileIDCompute", tile);
-            Set(renderer, "idKernel", tile.FindKernel("MatIDTile"));
-            Set(renderer, "combatIDKernel", tile.FindKernel("MatIDTileCombat"));
-            Set(fog, "_integrationShader", integration);
-            Set(fog, "_kernel", integration.FindKernel("LightIntegration"));
-            return true;
-        }
-
-        static ComputeShader FindCompute(string name) => AssetDatabase.FindAssets($"{name} t:ComputeShader")
-            .Select(g => AssetDatabase.LoadAssetAtPath<ComputeShader>(AssetDatabase.GUIDToAssetPath(g))).FirstOrDefault(c => c != null && c.name == name);
-
-        static void Set(object target, string field, object value)
-        {
-            var f = target.GetType().GetField(field, Priv) ?? throw new MissingFieldException(target.GetType().Name, field);
-            f.SetValue(target, value);
         }
     }
 }

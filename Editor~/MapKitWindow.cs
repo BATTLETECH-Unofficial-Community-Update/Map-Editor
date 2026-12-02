@@ -3,7 +3,8 @@
 // - Check: runs MapCheck on the open map and lists each entry with a severity icon and word, a plain sentence, the object,
 //   a Select button and, where the kit can repair it, a Fix button (one Undo step, then the check runs again); HBS's own
 //   message is the tooltip. The summary says when the scene has unsaved changes (a Fix makes some), which Build Mod refuses.
-// - Build: the UCU install folder (per machine), Bake lighting (MapBake.cs) and Test map in UCU (TestMap.cs).
+// - Build: the UCU install folder (per machine) and Test map in UCU (TestMap.cs). The kit bakes no lighting: the game lights
+//   a map at runtime from its mood (map-kit-u7 D1), and a retail map keeps its own lighting data.
 // The window holds no map state: it reads and writes the open scene. Buttons take keyboard focus (Tab) and activate with
 // Enter or Space; the window and each action have a menu item, which the Shortcut Manager lists for a key binding.
 using System.Collections.Generic;
@@ -39,7 +40,7 @@ namespace UCU.MapKit
         [MenuItem("UCU Map Kit/Map Settings")]
         static void OpenMapMenu() => OpenTab(Tab.Map);
 
-        [MenuItem("UCU Map Kit/Bake Lighting and Test Map")]
+        [MenuItem("UCU Map Kit/Test Map Settings")]
         static void OpenBuildMenu() => OpenTab(Tab.Build);
 
         public static MapKitWindow OpenCheck()
@@ -80,10 +81,10 @@ namespace UCU.MapKit
         void OnEnable() => EditorApplication.update += RepaintWhileBusy;
         void OnDisable() => EditorApplication.update -= RepaintWhileBusy;
 
-        // The bake and Test map run in the background; the Build tab shows their state as it changes.
+        // Test map runs in the background; the Build tab shows its state as it changes.
         void RepaintWhileBusy()
         {
-            if (tab == Tab.Build && (MapBake.State == BakeState.Running || (TestMap.Current != null && TestMap.Current.running)))
+            if (tab == Tab.Build && TestMap.Current != null && TestMap.Current.running)
                 Repaint();
         }
 
@@ -96,7 +97,7 @@ namespace UCU.MapKit
             var tabs = new VisualElement { style = { flexDirection = FlexDirection.Row, marginBottom = 4 } };
             foreach (var (t, tip) in new[] { (Tab.Map, "The map's settings: name, biome, how often it is picked, tags, preview picture."),
                 (Tab.Check, "Map Check: problems that stop the map from exporting or playing."),
-                (Tab.Build, "Bake the lighting and test the map in UCU.") })
+                (Tab.Build, "Test the map in UCU.") })
             {
                 var b = new Button(() => ShowTab(t)) { text = t.ToString(), tooltip = tip, name = "tab-" + t.ToString().ToLowerInvariant() };
                 b.style.borderBottomColor = new Color(0.24f, 0.49f, 0.9f);
@@ -129,7 +130,6 @@ namespace UCU.MapKit
 
         void BuildGUI()
         {
-            var scene = SceneManager.GetActiveScene();
             buildScroll = EditorGUILayout.BeginScrollView(buildScroll);
             EditorGUIUtility.labelWidth = 150f;
 
@@ -147,31 +147,10 @@ namespace UCU.MapKit
             EditorGUILayout.LabelField(" ", string.IsNullOrEmpty(TestMap.InstallFolder) ? "Not set." : exeFound ? $"{TestMap.Exe} found." : $"No {TestMap.Exe} in this folder.", EditorStyles.miniLabel);
 
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Lighting", EditorStyles.boldLabel);
-            var terrain = Terrain.activeTerrain;
-            if (terrain == null)
-                EditorGUILayout.HelpBox(MapPreconditions.NoTerrain, MessageType.Info);
-            else
-            {
-                var est = MapBake.Estimate(terrain);
-                EditorGUILayout.LabelField(new GUIContent("Estimate", "Texels from the terrain size at the kit's realtime resolution (0.0625), bytes from the kit's measured bake. Retail: taigaRiver's terrain lighting, scaled by area."),
-                    new GUIContent($"{est.texels:N0} texels, about {est.estimateBytes / 1e6:F2} MB; retail {est.retailBytes / 1e6:F2} MB ({est.Ratio:F2}x)"));
-                if (est.unprepared != null) EditorGUILayout.HelpBox(est.unprepared, MessageType.Warning);
-                string why = "";
-                bool stale = !string.IsNullOrEmpty(scene.path) && MapBake.IsStale(scene, out why);
-                EditorGUILayout.LabelField("Lighting data", string.IsNullOrEmpty(scene.path) ? "Save the scene first." : (stale ? "Needs a bake: " : "Up to date: ") + why, EditorStyles.wordWrappedLabel);
-                using (new EditorGUI.DisabledScope(MapBake.State == BakeState.Running || string.IsNullOrEmpty(scene.path)))
-                    if (GUILayout.Button(new GUIContent("Bake lighting", "Bakes the map's realtime lighting with retail-sized settings, then saves the scene once. Refuses to start past 2x retail's size.")))
-                        TryRun(() => MapBake.Start());
-                if (MapBake.State != BakeState.Idle)
-                    EditorGUILayout.HelpBox($"{MapBake.State}: {MapBake.Message}", MapBake.State == BakeState.Failed || MapBake.State == BakeState.TooLarge ? MessageType.Error : MapBake.State == BakeState.NotPrepared ? MessageType.Warning : MessageType.Info);
-            }
-
-            EditorGUILayout.Space();
             EditorGUILayout.LabelField("Test map", EditorStyles.boldLabel);
-            EditorGUILayout.LabelField("Checks, exports, bakes if needed, builds the mod, installs it and the MapKitLoader mod into the UCU install, and starts UCU.", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("Checks, exports, builds the mod, installs it and the MapKitLoader mod into the UCU install, and starts UCU.", EditorStyles.wordWrappedMiniLabel);
             var r = TestMap.Current;
-            using (new EditorGUI.DisabledScope((r != null && r.running) || MapBake.State == BakeState.Running))
+            using (new EditorGUI.DisabledScope(r != null && r.running))
                 if (GUILayout.Button("Test map in UCU"))
                     TryRun(() => TestMap.Run());
             if (r != null)

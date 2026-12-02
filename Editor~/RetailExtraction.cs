@@ -1,23 +1,32 @@
 // UCU Map Kit: "Extract Retail Maps…", the chain. For each picked map, in order, each step named; the first failure stops the
 // whole run and names its step and why (the log of that step is in MapKitOutput/retail-maps/<map>/). Checks first (retail
 // install and the game's Wwise runtime copied from it, tools, free disk), then per map:
-//   1/6 Stage input        setup/closure-list.py + setup/stage-ar-input.ps1: the map's level file, its external files and the
+//   1/7 Stage input        setup/closure-list.py + setup/stage-ar-input.ps1: the map's level file, its external files and the
 //                          game's managed code, copied from the retail install (read-only on the install); setup/retail-null-meshes.py
 //                          lists the renderers retail itself ships with no mesh (retail-null-meshes.tsv, for the open counts)
-//   2/6 Export             setup/export-map.ps1: Mapkit Asset Manager (AssetRipper with stable GUIDs) under the 5 s size watch
-//   3/6 Embed scene logic  setup/embed_scene_logic.py: the encounter logic goes back into the scene file, as retail has it; then
+//   2/7 Export             setup/export-map.ps1: Mapkit Asset Manager (AssetRipper with stable GUIDs) under the 5 s size watch
+//   3/7 Embed scene logic  setup/embed_scene_logic.py: the encounter logic goes back into the scene file, as retail has it; then
 //                          setup/strip_null_scripts.py removes the components retail shipped with no script (UCU's retail fix E11) and
 //                          setup/drop_tree_prototypes.py the tree prototypes retail shipped with no prefab (UCU's retail fix E09)
-//   4/6 Cut the closure    setup/closure.py (every asset the scene reaches, by GUID; 0 unresolved) and the size gate
+//   4/7 Cut the closure    setup/closure.py (every asset the scene reaches, by GUID; 0 unresolved) and the size gate
 //                          (setup/retail-closure-size.py: the closure against the map's retail data, 2x stops it); then
 //                          setup/retail_moods.py: the moods the game draws for the map's biome (the biome's required mood tags) and
-//                          their closure, with its own size gate against retail's objects (nothing is copied yet)
-//   5/6 Import             setup/import_closure.py copy (the closure into Assets; an asset whose GUID the project has is not copied
+//                          their closure, with its own size gate against retail's objects (nothing is copied yet); and, once per
+//                          project, the closure of the player's camera prefab (Resources/internal/GameCamera), which the Game-view
+//                          preview renders through
+//   5/7 Import             setup/import_closure.py copy (the closure into Assets; an asset whose GUID the project has is not copied
 //                          again; then the moods into Assets/MapKitRetailMoods, never a Resources folder) and bind (the export's script GUIDs onto the game code in the project); then
 //                          setup/to_webm.py turns the VideoClips it copied (the urban maps' billboards, H.264 .m4v) into VP8 .webm
 //                          under the same GUIDs, as UCU holds them (needs ffmpeg with libvpx and libvorbis)
-//   6/6 Delete the export  the staged input and the export (12 to 24 GB), then the next map
-// Unity's auto refresh and script reload are held for the whole run, and Unity imports what was copied when the run ends.
+//   6/7 Split static batches  Unity imports what step 5 copied, opens the map and runs Build Object Library on it
+//                          (ObjectLibrary.Run): every static-batched renderer gets its own mesh (and the Objects palette its
+//                          prefabs), and the scene is saved with no renderer left carrying m_StaticBatchInfo, through the Editor
+//                          API (no scene-file rewrite, Sam 2026-11-29). Unity 7's Surface Cache GI refuses static batching, and a
+//                          split map is what the library workflow starts from anyway.
+//   7/7 Delete the export  the staged input and the export (12 to 24 GB), then the next map
+// Unity's auto refresh and script reload are held for the whole run (step 6 imports explicitly; the reload waits for the end).
+// The run opens each extracted map, so it refuses to start while an open scene has unsaved changes, and reopens the scene that
+// was open when it ends. A retail map keeps its own LightingData (the closure carries it); the kit bakes nothing (map-kit-u7 D1).
 // The tools are external programs; Mapkit Asset Manager is GPL-3.0 and is run, never linked. No network is used.
 using System;
 using System.Collections.Generic;
@@ -26,7 +35,9 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace UCU.MapKit
 {
@@ -58,6 +69,18 @@ namespace UCU.MapKit
                 p.BeginErrorReadLine();
             }
             catch (Exception e) { j.Finish(1, $"{exe} could not be started: {e.Message}"); }
+            return j;
+        }
+
+        /// <summary>An action that must run on Unity's main thread (the AssetDatabase, scenes): run at once, its result in the log.</summary>
+        public static Job Now(string name, Func<string> action, string logPath)
+        {
+            var j = new Job { Log = logPath };
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath));
+            j.log = new StreamWriter(logPath, true) { AutoFlush = true };
+            j.log.WriteLine($"> {name}");
+            try { j.log.WriteLine(action()); j.log.WriteLine("done"); j.Finish(0, null); }
+            catch (Exception e) { j.log?.WriteLine(e.ToString()); j.Finish(1, e.Message); }
             return j;
         }
 
@@ -110,7 +133,7 @@ namespace UCU.MapKit
         public bool Succeeded => !running && failedStep == null && mapIndex >= maps.Count;
     }
 
-    [Serializable] class DoneRecord { public string map, finished; public int closureFiles; public long closureBytes; public string[] steps; }
+    [Serializable] class DoneRecord { public string map, finished; public int closureFiles; public long closureBytes; public int staticBatchedBefore, staticBatchedAfter; public string[] steps; }
 
     public static class RetailExtraction
     {
@@ -130,8 +153,12 @@ namespace UCU.MapKit
         static bool touchedProject, locked;
         static (string exe, string prefix) py;
         static string tool, install;
-        static int closureFiles;
+        static int closureFiles, batchedBefore, batchedAfter;
         static long closureBytes;
+        static string sceneAtStart;
+        static bool cameraWanted;
+        /// <summary>The player's camera prefab in an export (and, imported, in the project), which the Game-view preview loads as Resources/Internal/GameCamera.</summary>
+        const string CameraPrefab = "Resources/internal/GameCamera.prefab";
 
         static void Say(string text)
         {
@@ -165,6 +192,10 @@ namespace UCU.MapKit
             EditorApplication.update -= Tick;
             if (locked) { AssetDatabase.AllowAutoRefresh(); EditorApplication.UnlockReloadAssemblies(); locked = false; }
             if (touchedProject) AssetDatabase.Refresh();
+            // Step 6 opened the extracted maps; put back the scene that was open when the run started.
+            if (!string.IsNullOrEmpty(sceneAtStart) && File.Exists(sceneAtStart) && SceneManager.GetActiveScene().path != sceneAtStart)
+                try { EditorSceneManager.OpenScene(sceneAtStart, OpenSceneMode.Single); } catch (Exception e) { UnityEngine.Debug.LogWarning($"UCU Map Kit: could not reopen {sceneAtStart}: {e.Message}"); }
+            sceneAtStart = null;
             Current.running = false;
             Changed?.Invoke();
             Ended?.Invoke(Current);
@@ -177,6 +208,10 @@ namespace UCU.MapKit
             var r = Current = new ExtractionRun { maps = picked.ToList(), running = true };
             touchedProject = false;
             Say($"{r.maps.Count} map(s): {string.Join(", ", r.maps.Select(m => m.name))}");
+            // Step 6 opens each extracted map in place of the open scene.
+            var dirty = Enumerable.Range(0, SceneManager.sceneCount).Select(SceneManager.GetSceneAt).Where(sc => sc.isDirty).Select(sc => string.IsNullOrEmpty(sc.path) ? "an unsaved scene" : sc.path).ToList();
+            if (dirty.Count > 0) { Fail("Check", $"Save or close {string.Join(", ", dirty)} first: the extraction opens each extracted map to split its static batches."); return r; }
+            sceneAtStart = SceneManager.GetActiveScene().path;
             install = RetailMaps.RetailInstall; tool = RetailMaps.AssetManager;
             try
             {
@@ -257,11 +292,12 @@ namespace UCU.MapKit
             string input = Path.Combine(w, "ar-input"), export = Path.Combine(w, "export");
             string project = Path.Combine(export, "ExportedProject"), assets = Path.Combine(project, "Assets");
             string list = Path.Combine(w, "closure-files.txt"), closure = Path.Combine(w, "closure.tsv"), moodsClosure = Path.Combine(w, "moods-closure.tsv");
+            string cameraClosure = Path.Combine(w, "camera-closure.tsv");
             string L(string n) => Path.Combine(w, n + ".log");
             var data = Path.Combine(install, "BattleTech_Data");
             steps = new List<Step>();
 
-            var s1 = new Step { name = "1/6 Stage input" };
+            var s1 = new Step { name = "1/7 Stage input" };
             s1.jobs.Add(() => Job.Do("clear this map's work folder", () => { if (Directory.Exists(w)) Directory.Delete(w, true); Directory.CreateDirectory(w); }, Path.Combine(RetailMaps.OutputRoot, m.id + ".clear.log")));
             s1.jobs.Add(() => Py(L("stage"), "closure-list.py", $"{Q(data)} {m.level}", list));
             s1.jobs.Add(() => Ps(L("stage"), "stage-ar-input.ps1", $"-Install {Q(install)} -Out {Q(input)} -List {Q(list)}"));
@@ -269,7 +305,7 @@ namespace UCU.MapKit
             s1.verify = (i, j) => i == 1 && !File.ReadLines(list).Any(l => l.Trim() == m.level) ? $"the file closure of {m.level} is empty ({j.Tail()})" : null;
             steps.Add(s1);
 
-            var s2 = new Step { name = "2/6 Export (Mapkit Asset Manager)" };
+            var s2 = new Step { name = "2/7 Export (Mapkit Asset Manager)" };
             s2.jobs.Add(() => Ps(L("export"), "export-map.ps1", $"-In {Q(input)} -Out {Q(export)} -Ar {Q(tool)} -ArLog {Q(Path.Combine(w, "ar.log"))} -WatchLog {Q(Path.Combine(w, "watch.log"))} -LimitBytes {m.ExportBytesCap} -DriveFreeMinGB {RetailMaps.DriveFreeMinGB}"));
             s2.verify = (i, j) =>
             {
@@ -280,7 +316,7 @@ namespace UCU.MapKit
             };
             steps.Add(s2);
 
-            var s3 = new Step { name = "3/6 Embed scene logic" };
+            var s3 = new Step { name = "3/7 Embed scene logic" };
             s3.jobs.Add(() => Directory.Exists(Path.Combine(assets, "MonoBehaviour"))
                 ? Py(L("embed"), "embed_scene_logic.py", $"--project {Q(project)} --apply")
                 : Job.Do("this export has no logic assets: nothing to embed", () => { }, L("embed")));
@@ -288,13 +324,29 @@ namespace UCU.MapKit
             s3.jobs.Add(() => Py(L("embed"), "drop_tree_prototypes.py", $"--project {Q(project)} --apply --manifest {Q(Path.Combine(w, "tree-prototypes.tsv"))}"));
             steps.Add(s3);
 
-            var s4 = new Step { name = "4/6 Cut the closure" };
+            var s4 = new Step { name = "4/7 Cut the closure" };
             s4.jobs.Add(() => Py(L("closure"), "closure.py", $"{Q(assets)} {Q($"Level Design/Maps/{m.id}/{m.id}.unity")} {Q(closure)}"));
             s4.jobs.Add(() => Py(L("gate"), "retail-closure-size.py", $"{Q(data)} {Q(Path.Combine(export, "AuxiliaryFiles", "path_id_map.json"))} {Q(closure)} {Q(assets)} {m.level} {GateRatio:F1}"));
             // The map's retail moods (the game's rule: the biome's required tags): their closure and its size gate, before anything is copied.
             s4.jobs.Add(() => Py(L("moods"), "retail_moods.py", $"{Q(assets)} {Q(install)} {m.id} {Q(moodsClosure)} {Q(list)}"));
+            // The player's camera (Resources/internal/GameCamera, in the export's Resources): what the Game-view preview renders through
+            // (PreviewRig). Its closure, once per project; the import skips every GUID the project already has.
+            cameraWanted = false;
+            s4.jobs.Add(() => File.Exists(Path.Combine(Application.dataPath, CameraPrefab)) || !File.Exists(Path.Combine(assets, CameraPrefab))
+                ? Job.Do($"the preview camera: {(File.Exists(Path.Combine(Application.dataPath, CameraPrefab)) ? "already in the project" : "not in this export")}", () => { }, L("camera"))
+                : Py(L("camera"), "closure.py", $"{Q(assets)} {Q(CameraPrefab)} {Q(cameraClosure)}"));
             s4.verify = (i, j) =>
             {
+                if (i == 3)
+                {
+                    if (j.Failed || !File.Exists(cameraClosure)) return null;
+                    var text = File.ReadAllText(L("camera"));
+                    var un = System.Text.RegularExpressions.Regex.Match(text, @"unresolved non-builtin guids: (\d+) distinct");
+                    var size = System.Text.RegularExpressions.Regex.Match(text, @"closure files=(\d+) bytes=(\d+)");
+                    cameraWanted = un.Success && un.Groups[1].Value == "0";
+                    Say($"{m.name}: preview camera closure {(size.Success ? size.Value : "?")}, {(un.Success ? un.Value : "unresolved count not found")}{(cameraWanted ? "" : ": not imported, the Game-view preview will not open")}");
+                    return null;
+                }
                 if (i == 2)
                 {
                     var text = File.Exists(L("moods")) ? File.ReadAllText(L("moods")) : "";
@@ -321,34 +373,65 @@ namespace UCU.MapKit
             };
             steps.Add(s4);
 
-            var s5 = new Step { name = "5/6 Import" };
+            var s5 = new Step { name = "5/7 Import" };
             s5.jobs.Add(() => { touchedProject = true; return Py(L("import"), "import_closure.py", $"copy {Q(assets)} {Q(closure)} {Q(Application.dataPath)}"); });
             // The retail moods, into Assets/MapKitRetailMoods (never a Resources folder): an asset whose GUID the project has is not copied again.
             s5.jobs.Add(() => Py(L("import"), "import_closure.py", $"copy {Q(assets)} {Q(moodsClosure)} {Q(Application.dataPath)}"));
+            s5.jobs.Add(() => cameraWanted
+                ? Py(L("import"), "import_closure.py", $"copy {Q(assets)} {Q(cameraClosure)} {Q(Application.dataPath)}")
+                : Job.Do("the preview camera: nothing to import", () => { }, L("import")));
             s5.jobs.Add(() => Py(L("import"), "import_closure.py", $"bind {Q(assets)} {Q(Application.dataPath)} {Q(Path.Combine(w, "bind.tsv"))}"));
             s5.jobs.Add(() => Directory.Exists(Path.Combine(Application.dataPath, "VideoClip"))
                 ? Py(L("import"), "to_webm.py", Q(Path.Combine(Application.dataPath, "VideoClip")))
                 : Job.Do("this project has no VideoClip folder: nothing to convert", () => { }, L("import")));
             steps.Add(s5);
 
-            var s6 = new Step { name = "6/6 Delete the export" };
-            s6.jobs.Add(() => Job.Do("keep retail's LightingData (Prepare Lighting from Retail reads it)", () =>
-            {
-                var src = Path.Combine(assets, "Level Design", "Maps", m.id, m.id, "LightingData.asset");
-                if (File.Exists(src)) File.Copy(src, RetailLighting.RetailLightingDataFile(m.id), true);
-            }, L("delete")));
-            s6.jobs.Add(() => Job.Do("delete the staged input and the export", () => { foreach (var d in new[] { input, export }) if (Directory.Exists(d)) Directory.Delete(d, true); }, L("delete")));
-            s6.after = () =>
+            var s6 = new Step { name = "6/7 Split static batches" };
+            s6.jobs.Add(() => Job.Now("import, open the map, Build Object Library, save", () => SplitStaticBatches(m), L("split")));
+            s6.verify = (i, j) => { if (!j.Failed) Say($"{m.name}: static-batched renderers {batchedBefore} before, {batchedAfter} after"); return null; };
+            steps.Add(s6);
+
+            var s7 = new Step { name = "7/7 Delete the export" };
+            s7.jobs.Add(() => Job.Do("delete the staged input and the export", () => { foreach (var d in new[] { input, export }) if (Directory.Exists(d)) Directory.Delete(d, true); }, L("delete")));
+            s7.after = () =>
             {
                 var rec = new DoneRecord { map = m.id, finished = DateTime.Now.ToString("o"), closureFiles = closureFiles, closureBytes = closureBytes,
+                    staticBatchedBefore = batchedBefore, staticBatchedAfter = batchedAfter,
                     steps = Current.seconds.Where(kv => kv.Key.StartsWith(m.id + " ")).Select(kv => $"{kv.Key}: {kv.Value:F0} s").ToArray() };
                 File.WriteAllText(RetailMaps.DoneFile(m.id), JsonUtility.ToJson(rec, true));
             };
-            steps.Add(s6);
+            steps.Add(s7);
 
             stepIndex = jobIndex = 0; job = null;
             Say($"{m.name} ({m.id}, {m.level}): input {RetailMaps.Gb(m.inputBytes)}, estimate {RetailMaps.Minutes(m.ExportMinutes)}, peak disk {RetailMaps.Gb(m.PeakDiskBytes)}");
         }
+
+        /// <summary>Step 6: import what step 5 copied (auto refresh is held for the run, the script reload stays locked), open the map,
+        /// cut its static batches into meshes of their own with Build Object Library, save it, and count again from the saved scene.
+        /// A map with nothing batched is only counted.</summary>
+        static string SplitStaticBatches(RetailMap m)
+        {
+            batchedBefore = batchedAfter = -1;
+            AssetDatabase.Refresh();
+            if (!File.Exists(RetailMaps.SceneFile(m.id))) throw new InvalidOperationException($"{m.SceneRelative} is not in the project after the import.");
+            var scene = EditorSceneManager.OpenScene(m.SceneRelative, OpenSceneMode.Single);
+            batchedBefore = StaticBatched(scene);
+            var summary = "nothing to split";
+            if (batchedBefore > 0)
+            {
+                summary = ObjectLibrary.Run(scene);
+                if (summary.StartsWith("NOT ")) throw new InvalidOperationException("Build Object Library: " + summary);
+                if (!EditorSceneManager.SaveScene(scene)) throw new InvalidOperationException($"Saving {m.SceneRelative} failed.");
+                scene = EditorSceneManager.OpenScene(m.SceneRelative, OpenSceneMode.Single);   // the count is read from what was saved
+            }
+            batchedAfter = StaticBatched(scene);
+            if (batchedAfter != 0) throw new InvalidOperationException($"{batchedAfter} renderers still carry m_StaticBatchInfo after the split.");
+            return $"static-batched renderers before={batchedBefore} after={batchedAfter}; {summary}";
+        }
+
+        /// <summary>Renderers in the scene whose m_StaticBatchInfo names any sub-mesh.</summary>
+        public static int StaticBatched(Scene scene) => scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<MeshRenderer>(true))
+            .Count(r => new SerializedObject(r).FindProperty("m_StaticBatchInfo.subMeshCount").intValue > 0);
 
         static void Tick()
         {

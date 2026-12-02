@@ -312,7 +312,7 @@ namespace UCU.MapKit
 
             if (material == null)
             {
-                var shader = Shader.Find("Hidden/UCU Map Kit/Terrain Types"); // TerrainTypesOverlay.shader, beside this file
+                var shader = Shader.Find("Hidden/UCU Map Kit/Terrain Types"); // the package's Editor/TerrainTypesOverlay.shader
                 if (shader == null) { error = "The kit's shader Hidden/UCU Map Kit/Terrain Types is missing: reinstall the map kit package."; return; }
                 material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
             }

@@ -73,10 +73,11 @@ namespace UCU.MapKit
                 }
                 GUI.enabled = true;
             }
-            if (PreviewRig.IsOpen) EditorGUILayout.LabelField("Lighting path", PreviewRig.LightingPath);
+            if (PreviewRig.IsOpen) EditorGUILayout.LabelField("Lighting", PreviewRig.LightingPath, EditorStyles.wordWrappedLabel);
             if (!string.IsNullOrEmpty(status)) EditorGUILayout.HelpBox(status, MessageType.Warning);
-            EditorGUILayout.HelpBox("The preview camera renders to the Game view. Not shown: HBS vegetation, TerrainTextures, " +
-                "weather effects, UI, TAA.", MessageType.Info);
+            EditorGUILayout.HelpBox("The preview camera renders to the Game view through UCU's URP pipeline, lit by the mood at runtime " +
+                "as the game lights it (nothing is baked). Not shown: HBS vegetation, the game's combat terrain (TerrainTextures, so " +
+                "no retail baked terrain radiance: the terrain takes the mood's sky ambient), weather effects, UI.", MessageType.Info);
         }
 
         void Try(Action a)
@@ -95,10 +96,8 @@ namespace UCU.MapKit
             try
             {
                 cam.targetTexture = rt;
-                // The Game view renders this camera at its own size between captures, and the camera's previous-frame
-                // matrices advance once per Editor frame, not per Render: DefaultPostProcessing's motion blur (shutter 30)
-                // then reads the size change as motion and smears a radial blur (map-kit-preview-20261120: four renders
-                // in one call stayed blurred). Re-enabling the camera clears that history, as a still frame should be.
+                // The Game view renders this camera at its own size between captures; re-enabling the camera clears its
+                // previous-frame history, as a still frame should be (map-kit-preview-20261120).
                 cam.enabled = false;
                 cam.enabled = true;
                 cam.Render();

@@ -1,7 +1,7 @@
 // UCU Map Kit: "Test map in UCU". One chain, each step named; the first failure stops it and says which step and why:
-// install folder → Map Check → Export → Bake lighting if stale → Build Mod → copy the mod into <UCU>/Mods/<map> (delete,
-// then copy) → install the shared MapKitLoader if it is missing → start UCU. The bake is asynchronous, so the chain
-// resumes when it ends. The UCU install folder is per machine (EditorPrefs), never in the project.
+// install folder → Map Check → Export → Build Mod → copy the mod into <UCU>/Mods/<map> (delete, then copy) → install the
+// shared MapKitLoader if it is missing → start UCU. The kit bakes no lighting (map-kit-u7 D1): the game lights the map at
+// runtime from its mood. The UCU install folder is per machine (EditorPrefs), never in the project.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -28,7 +28,7 @@ namespace UCU.MapKit
     public static class TestMap
     {
         public const string InstallPref = "UCU.MapKit.InstallFolder";
-        public const int StepCount = 8;
+        public const int StepCount = 7;
         public const string Exe = "BattleTech.exe";
 
         public static string InstallFolder
@@ -64,57 +64,40 @@ namespace UCU.MapKit
             w.Repaint();
         }
 
-        /// <summary>Runs the chain on the open map. It returns while the bake (if one is needed) runs; Current and Ended report the end.</summary>
+        /// <summary>Runs the chain on the open map; Current and Ended report the end.</summary>
         public static TestMapRun Run(string install = null)
         {
             if (Current != null && Current.running) throw new InvalidOperationException("Test map is already running.");
             var r = Current = new TestMapRun { install = install ?? InstallFolder, running = true, map = SceneManager.GetActiveScene().name };
-            if (!Step(r, "1/8 Install folder", () => CheckInstall(r.install))) return r;
-            if (!Step(r, "2/8 Map Check", () =>
+            if (!Step(r, "1/7 Install folder", () => CheckInstall(r.install))) return r;
+            if (!Step(r, "2/7 Map Check", () =>
             {
                 var errors = MapCheck.Run().Where(e => e.severity == MapCheckSeverity.Error).ToList();
                 if (errors.Count > 0) throw new InvalidOperationException($"{errors.Count} error(s); open the Check tab to fix them. {string.Join(" ", errors.Select(e => e.ToString()))}");
                 return "0 errors";
             })) return r;
-            if (!Step(r, "3/8 Export", () =>
+            if (!Step(r, "3/7 Export", () =>
             {
                 if (SceneManager.GetActiveScene().isDirty) throw new InvalidOperationException("The scene has unsaved changes. Save it first.");
                 var x = MapExport.Export(validate: true);
                 if (x.validation.Count > 0) throw new InvalidOperationException($"{x.validation.Count} validation error(s): {string.Join("; ", x.validation)}");
                 return $"{x.files.Count} files";
             })) return r;
-            const string bake = "4/8 Bake lighting";
-            if (MapBake.IsStale(SceneManager.GetActiveScene(), out var why))
-            {
-                if (!Step(r, bake + " (started)", () => $"{why}; {MapBake.Start()}", record: false)) return r;
-                MapBake.Finished += Resume;
-                return r;
-            }
-            r.steps.Add($"{bake}: not needed ({why})");
             return Continue(r);
-        }
-
-        static void Resume(BakeState s)
-        {
-            MapBake.Finished -= Resume;
-            var r = Current;
-            if (r == null || !r.running) return;
-            if (!Step(r, "4/8 Bake lighting", () => s == BakeState.Done ? MapBake.Message : throw new InvalidOperationException(MapBake.Message))) return;
-            Continue(r);
         }
 
         static TestMapRun Continue(TestMapRun r)
         {
             BuildModResult built = null;
-            if (!Step(r, "5/8 Build Mod", () =>
+            if (!Step(r, "4/7 Build Mod", () =>
             {
                 built = BuildMod.Build();
                 if (built.failedStep != null) throw new InvalidOperationException($"Build Mod stopped at its step {built.failedStep}: {built.error}");
                 return $"{built.files.Count} files in {built.outputDir}";
             })) return r;
-            if (!Step(r, "6/8 Install the map", () => CopyFolder(built.outputDir, Path.Combine(r.install, "Mods", built.map)))) return r;
-            if (!Step(r, "7/8 MapKitLoader", () => InstallLoader(r.install))) return r;
-            if (!Step(r, "8/8 Start UCU", () => Starter(Path.Combine(r.install, Exe), "-ucuMap " + built.map, r.install))) return r;
+            if (!Step(r, "5/7 Install the map", () => CopyFolder(built.outputDir, Path.Combine(r.install, "Mods", built.map)))) return r;
+            if (!Step(r, "6/7 MapKitLoader", () => InstallLoader(r.install))) return r;
+            if (!Step(r, "7/7 Start UCU", () => Starter(Path.Combine(r.install, Exe), "-ucuMap " + built.map, r.install))) return r;
             r.running = false;
             Debug.Log($"UCU Map Kit: Test map: {r.map} is installed in {r.install}\\Mods and UCU was started with -ucuMap {built.map}: the map starts by itself (MapKitLoader presses Skirmish, selects the map, then Play and BEGIN MISSION). The same argument works by hand: BattleTech.exe -ucuMap {built.map}.");
             Ended?.Invoke(r);
@@ -179,12 +162,9 @@ namespace UCU.MapKit
             var target = Path.Combine(install, "Mods", BuildMod.LoaderMod);
             // An older loader has no -ucuMap, so the same version in source and install is the test, not the DLL alone.
             var installedVersion = LoaderVersion(Path.Combine(target, "mod.json"));
-            // The kit's scripts compile into the project's Editor assembly (the package has no asmdef), so the package is
-            // found from this script's own path.
-            var script = AssetDatabase.FindAssets("TestMap t:MonoScript").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(p => p.EndsWith("/Editor/TestMap.cs"))
-                ?? throw new InvalidOperationException("The kit's TestMap.cs was not found, so its Loader~ source cannot be located.");
-            var pkg = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(script);
-            var root = pkg != null ? pkg.resolvedPath : Path.GetFullPath(Path.GetDirectoryName(Path.GetDirectoryName(script)));
+            // The kit's scripts run from the copy in Assets/MapKit/Editor (map-kit-u7 D2), so Loader~ is found in the installed
+            // package, not beside this script.
+            var root = RetailMaps.PackageRoot();
             var src = Path.Combine(root, "Loader~");
             if (!File.Exists(Path.Combine(src, BuildMod.LoaderMod + ".csproj")))
                 throw new InvalidOperationException($"The kit's loader source is not at {src}.");

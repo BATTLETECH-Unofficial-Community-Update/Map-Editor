@@ -60,12 +60,16 @@ namespace UCU.MapKit
         public static string DoneFile(string id) => Path.Combine(WorkDir(id), "done.json");
         public static string SceneFile(string id) => Path.Combine(Application.dataPath, "Level Design", "Maps", id, id + ".unity");
 
-        /// <summary>The kit package's folder, found from this script's own path (the kit has no asmdef).</summary>
+        /// <summary>The kit package's folder: the installed com.ucu.mapkit package, else found from this script's own path (the kit has no asmdef).</summary>
         static string packageRoot;
 
         public static string PackageRoot()
         {
             if (packageRoot != null && Directory.Exists(packageRoot)) return packageRoot;
+            // The installed package by name first: Unity 7 compiles no package script outside an assembly definition, so the kit's
+            // scripts can run from a copy outside the package (mapkit-urp P2) while setup, Loader~ and Wwise~ stay in it.
+            var installed = UnityEditor.PackageManager.PackageInfo.FindForPackageName("com.ucu.mapkit");
+            if (installed != null && Directory.Exists(installed.resolvedPath)) return packageRoot = installed.resolvedPath;
             var script = AssetDatabase.FindAssets("RetailMaps t:MonoScript").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(p => p.EndsWith("/Editor/RetailMaps.cs"))
                 ?? throw new InvalidOperationException("The kit's RetailMaps.cs was not found, so its setup folder cannot be located.");
             var pkg = UnityEditor.PackageManager.PackageInfo.FindForAssetPath(script);
@@ -109,7 +113,7 @@ namespace UCU.MapKit
             return ContractLayers.CopiedFrom(scenePath);
         }
 
-        /// <summary>The line Prepare Lighting from Retail, Rebuild Terrain-Type Masks and the bake's size check give for a scene with no source.</summary>
+        /// <summary>The line Rebuild Terrain-Type Masks gives for a scene with no source.</summary>
         public static string NoSource(string map) =>
             $"{map} is not a map extracted from retail, and it records no retail map it was saved from. This step works on an extracted retail map, or on a copy saved from one with File > Save As.";
 

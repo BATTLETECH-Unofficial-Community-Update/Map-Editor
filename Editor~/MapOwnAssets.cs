@@ -6,8 +6,7 @@
 // scene uses it too, this copies the asset beside the saved scene (AssetDatabase.CopyAsset keeps the alphamap sub-assets),
 // repoints the scene and saves it again. The other scene is never opened or changed.
 // Everything else the kit keeps per map is named for the scene, so a copy starts without it: the preview, moods (a Moods folder
-// beside the scene), the retail GI reference, the layer-links and dialogue files, and the lighting data a bake writes under the
-// scene's own name (MapBake.IsStale). The terrain material is only re-filled from the biome by HBS's TerrainMaterialSetup and
+// beside the scene), the layer-links and dialogue files. The terrain material is only re-filled from the biome by HBS's TerrainMaterialSetup and
 // the kit never saves it; it stays shared. What the copy does take is the id of the retail map it came from, written into its
 // new layer-links file (Split), because the scene's own name is no longer a retail id (map-kit A1 D17).
 // shortcut: "another scene uses it" is asked of one scene, the map the asset is named for (<map>_terrain..., <map>_mask_...),
@@ -125,7 +124,7 @@ namespace UCU.MapKit
         }
 
         /// <summary>Copies each asset beside the scene and points the scene at the copy, and records the retail map the copy comes from
-        /// (the source scene's own retail map, RetailMaps.SourceMap) in its layer-links file, for Prepare Lighting from Retail and
+        /// (the source scene's own retail map, RetailMaps.SourceMap) in its layer-links file, for
         /// Rebuild Terrain-Type Masks (map-kit A1 D17). Leaves the scene dirty; returns the new paths.</summary>
         public static List<string> Split(Scene scene, List<SharedMapAsset> shared)
         {

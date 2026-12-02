@@ -12,9 +12,9 @@ There are two ways to get a map, and a part of this guide for each:
   and edit the copy. The shipped map stays as it is.
 
 Both start with [Part 1](#part-1-set-up-once), which you do once, and both end with
-[Part 2](#part-2-check-bake-build-and-play), which turns the map into a mod and plays it.
+[Part 2](#part-2-check-build-and-play), which turns the map into a mod and plays it.
 
-This guide only says what to do. To learn what terrain, encounter layers or the lighting bake are, read
+This guide only says what to do. To learn what terrain, encounter layers or moods are, read
 [How it works](../README.md#how-it-works). The README also describes the tools this guide does not walk through (roads,
 moods, ambushes, dialogue, extra contract layers): [The editing tools](../README.md#the-editing-tools).
 
@@ -154,13 +154,16 @@ The extraction uses a program called **Mapkit Asset Manager**. You build it once
    picture`. The few that have neither show a grey box marked **no preview yet**. A line under the list counts each kind.
 6. Tick **Taiga River**. For Guide B, also tick Split River (its id is `mapArena_splitRiver_iTnd`), which you will need there.
    Each ticked map shows the disk it needs at the peak, and the window checks that the disk has room before it starts.
-7. Press the button at the bottom, which reads **Extract 1 map** (it counts the maps you ticked). The maps are done one after the other, each in six steps:
-   **Stage input**, **Export (Mapkit Asset Manager)**, **Embed scene logic**, **Cut the closure**, **Import** and **Delete the
-   export**. The window shows the step it is on. If a step fails, the run stops and names the step and the reason. Keep Unity
-   open while it runs. When the last map ends, Unity imports the new files.
+7. Save or close the open scene first: the extraction opens each map it brings in. Press the button at the bottom, which reads
+   **Extract 1 map** (it counts the maps you ticked). The maps are done one after the other, each in seven steps:
+   **Stage input**, **Export (Mapkit Asset Manager)**, **Embed scene logic**, **Cut the closure**, **Import**, **Split static
+   batches** (Unity imports the map, and **Build Object Library** gives each of its objects a mesh of its own and fills the
+   Objects palette; the map is saved that way) and **Delete the export**. The window shows the step it is on. If a step
+   fails, the run stops and names the step and the reason. Keep Unity open while it runs.
 
    The size check compares the map's extracted assets with the same assets in the game, and stops a map whose total is more
-   than twice the game's. The moods that come with the map (below) are checked the same way. One kind of asset alone may be over twice (meshes, texture arrays and the scene are, because Unity
+   than twice the game's. The moods that come with the map (below) are checked the same way. The first map you extract also brings the game's
+   camera (`Resources/internal/GameCamera`), which the Game-View Preview renders through. One kind of asset alone may be over twice (meshes, texture arrays and the scene are, because Unity
    stores them as text where the game stores them packed); the log lists those for every map and they do not stop it.
 8. Later you can come back to this window and tick more maps. A map added later fits beside the earlier ones.
 
@@ -173,8 +176,8 @@ window before the run; in it the two folder fields show placeholders instead of 
 
 Now choose a guide:
 
-- [Guide A: make a new map](#guide-a-make-a-new-map), then [Part 2](#part-2-check-bake-build-and-play).
-- [Guide B: clone a retail map](#guide-b-clone-a-retail-map), then [Part 2](#part-2-check-bake-build-and-play).
+- [Guide A: make a new map](#guide-a-make-a-new-map), then [Part 2](#part-2-check-build-and-play).
+- [Guide B: clone a retail map](#guide-b-clone-a-retail-map), then [Part 2](#part-2-check-build-and-play).
 
 ## Look at a retail map first (optional)
 
@@ -382,22 +385,16 @@ go and how much cover they get. A new map has none marked. The mode shows them; 
 
 ### Step A6: Place objects (optional)
 
-The **Objects** palette holds the game's rocks, buildings and other props. It is empty until you build the object library
-once from a retail map you extracted. The step changes the scene it runs on, so run it on a copy of the extracted map, not
-on the extracted scene itself.
+The **Objects** palette holds the game's rocks, buildings and other props. It fills from the object library, which the
+extraction builds for every retail map it brings in (step 1.7), in `Assets/MapKitLibrary`.
 
-1. Open the extracted map's scene (double-click `Assets/Level Design/Maps/mapGeneral_taigaRiver_iTnd/mapGeneral_taigaRiver_iTnd.unity`
-   in the **Project** window), and save a copy of it as in [step B1](#step-b1-save-a-copy-under-your-own-id), under any id.
-2. With the copy open, choose **UCU Map Kit → Setup → Build Object Library…**. A dialog titled **Build Object Library** describes
-   what it will do and asks `Write the library and point the scene's renderers at it?`. Press **Build**. The library is written to
-   `Assets/MapKitLibrary`. Save the copy (**File → Save**).
-3. Open your own map's scene again. Choose **UCU Map Kit → Objects…**. The **Objects** palette opens.
-4. Type in the search box to find an object, or press a kind button: **All**, **Rocks**, **Structures**, **Water**, **Decals** or
+1. With your own map's scene open, choose **UCU Map Kit → Objects…**. The **Objects** palette opens.
+2. Type in the search box to find an object, or press a kind button: **All**, **Rocks**, **Structures**, **Water**, **Decals** or
    **Lights**. Drag a tile into the Scene view, or select it and click in the Scene view. **Random rotation** and **Random
    scale** vary what you place.
 
 **You should see:** the object standing in the scene, and `Page 1 of N (M objects)` under the tiles. If the palette says `No objects in
-Assets/MapKitLibrary/Prefabs`, step 2 has not run on an extracted map yet.
+Assets/MapKitLibrary/Prefabs`, no retail map has been extracted into this project yet (step 1.7).
 
 ### Step A7: Name the map (optional)
 
@@ -409,7 +406,7 @@ Assets/MapKitLibrary/Prefabs`, step 2 has not run on an extracted map yet.
 
 **You should see:** the new name in the **Display name** field.
 
-Guide A continues in [Part 2](#part-2-check-bake-build-and-play).
+Guide A continues in [Part 2](#part-2-check-build-and-play).
 
 ## Guide B: Clone a retail map
 
@@ -436,18 +433,14 @@ copy made another way (Unity's *Save As Copy*, or duplicated in the Project wind
 Check lists each shared asset with a **Fix** button. If a map already has masks of its own (one that has been through step B6),
 Save As copies its seven `<your id>_mask_*.png` files too.
 
-### Step B2: Build the object library
+### Step B2: The object library (nothing to do)
 
-Straight from the extraction, the map's rocks and buildings draw pieces of the game's combined (static-batched) meshes. These
-can't be moved, and the lighting bake can't size them. This step gives each object a mesh of its own.
+In the game's files the map's rocks and buildings draw pieces of combined (static-batched) meshes, which can't be moved and
+which Unity 7's lighting refuses. The extraction already gave each object a mesh of its own (**Build Object Library**, step
+6/7 of the extraction) and saved the map that way, so your copy has them too.
 
-1. With your copy open, choose **UCU Map Kit → Setup → Build Object Library…**.
-2. The dialog titled **Build Object Library** asks `Write the library and point the scene's renderers at it?`. Press **Build**.
-3. Save the scene (**File → Save**).
-
-**You should see:** a Console line giving the number of new meshes and prefabs written (0 new, with the number already there, if you
-have built the library before). Step B5 refuses a copy that skipped this
-step. If the dialog shows an error instead, it says what is wrong: for example, `Open a saved map scene first.`
+**You should see:** nothing to do. **UCU Map Kit → Setup → Build Object Library…** on the copy says it has no static-batched
+renderers: nothing to split.
 
 ### Step B3: Add an ArenaSkirmish layer
 
@@ -475,25 +468,17 @@ The copied lances were placed inside your play area. Look at them, and move them
 
 1. Follow [step A4](#step-a4-move-the-lances-the-play-area-and-the-regions), choosing the new `encArena_Skirmish` layer in the
    **Layer** drop-down.
-2. Shape the ground ([step A3](#step-a3-shape-the-ground)) and place objects ([step A6](#step-a6-place-objects-optional), from
-   its step 3: step B2 already built the library) if you want to.
+2. Shape the ground ([step A3](#step-a3-shape-the-ground)) and place objects ([step A6](#step-a6-place-objects-optional)) if
+   you want to.
 3. Leave terrain-type painting until after step B6: step B6 rebuilds the masks.
 4. Save with **Ctrl+S**.
 
 **You should see:** the Skirmish lances inside the yellow play-area rectangle, on the ground.
 
-### Step B5: Prepare the lighting from retail
+### Step B5: Lighting (nothing to do)
 
-A shipped map loses its lighting data when it is extracted. This step sets the copy up to bake the way retail's own map was
-baked: it reads retail's lighting layout from your retail install and from the extraction, and gives baked lighting only to
-the objects retail lit and to the terrain.
-
-1. Choose **UCU Map Kit → Setup → Prepare Lighting from Retail**.
-2. A dialog reports what it did and ends `Save the scene, then Bake Lighting.`. Press **OK**.
-3. Save the scene (**File → Save**).
-
-**You should see:** that dialog. If instead a dialog says the retail map is not found, or that the map `is not a map
-extracted from retail, and it records no retail map it was saved from`, see [If a clone step refuses](#if-a-clone-step-refuses).
+The kit bakes no lighting. The copy keeps the retail map's own lighting data, and UCU lights the map at runtime from its
+mood: the sun, the sky's ambient light and reflections. **UCU Map Kit → Preview → Open Game-View Preview** shows it.
 
 ### Step B6: Rebuild the terrain-type masks
 
@@ -512,9 +497,9 @@ seven `<your id>_mask_*.png` files beside the scene. Map Check no longer shows t
 Follow [step A7](#step-a7-name-the-map-optional). The copy still carries the display name of the map it came from, so type
 your own **Display name** on the **Map** tab.
 
-Guide B continues in [Part 2](#part-2-check-bake-build-and-play).
+Guide B continues in [Part 2](#part-2-check-build-and-play).
 
-## Part 2: Check, bake, build and play
+## Part 2: Check, build and play
 
 You do these steps for either guide. The map must be the open scene, and saved.
 
@@ -557,27 +542,10 @@ wrong. Fix those and export again.
 
 ![The Console after Export Map Data](images/05-export-console.png)
 
-### Step 2.3: Bake the lighting
+### Step 2.3: Lighting (nothing to bake)
 
-A *bake* is the step where Unity works out how light bounces around your map and saves it to files. The kit's own button does
-it with settings sized to the game's own maps.
-
-1. Make sure the scene is saved.
-2. Choose **UCU Map Kit → Bake Lighting and Test Map**. The **Map Kit** window opens on its **Build** tab.
-3. Under **Lighting**, read **Estimate** (the size of the bake, against retail's) and **Lighting data**: `Needs a bake: the map
-   has no lighting data of its own`.
-4. Press **Bake lighting**. The window shows `Running: Baking <map name>: …` while it works. The bake saves the scene once when it
-   ends.
-
-The kit does not start a bake whose estimate is more than twice retail's size, and it measures the result afterwards and reports
-it in red if it is more than twice.
-
-**You should see:** under the button `Done: Baked and saved: N systems, … B of terrain GI (… x retail's …)`, and **Lighting
-data** reads `Up to date`. A clone that skipped step B5 is refused (see
-[If a clone step refuses](#if-a-clone-step-refuses)).
-
-Build Mod does not bake. If you copy the mod by hand (step 2.5), bake first. **Test map in UCU** (next step) bakes for you
-when the lighting data is missing or older than the terrain.
+The kit bakes no lighting. UCU lights your map at runtime from its mood: the sun, the sky's ambient light and reflections. To
+see it before you build, choose **UCU Map Kit → Preview → Open Game-View Preview**, pick a mood and press **Open**.
 
 ### Step 2.4: Build Mod and test the map
 
@@ -601,10 +569,9 @@ If a step fails, the Console's red line `UCU Map Kit: Build Mod stopped at step 
 
 1. In the **Map Kit** window's **Build** tab, under **UCU install**, type or **Browse…** to your `<UCU>` folder in
    **UCU install folder**. The line below it reads `BattleTech.exe found.`
-2. Press **Test map in UCU** (or choose **UCU Map Kit → Test Map in UCU**). It checks the map, exports it, bakes if the
-   lighting is out of date, builds the mod, copies it into `<UCU>\Mods\<map name>`, installs the **MapKitLoader** mod if it is
+2. Press **Test map in UCU** (or choose **UCU Map Kit → Test Map in UCU**). It checks the map, exports it, builds the mod, copies it into `<UCU>\Mods\<map name>`, installs the **MapKitLoader** mod if it is
    missing or older than the kit's copy, and starts UCU with `-ucuMap <map name>`. Each step shows in the window as `Done: …` and in the Console as
-   `UCU Map Kit: Test map step 1/8 …` to `8/8`.
+   `UCU Map Kit: Test map step 1/7 …` to `7/7`.
 3. UCU starts and plays the way in by itself: it skips the intro, opens Skirmish, picks your map, starts the mission, and
    presses BEGIN MISSION. You click nothing. The lances are the lobby's own, a random lance for each side, and the mood is
    the one the lobby picks.
@@ -696,32 +663,22 @@ After a **Fix**, the Check tab says the scene has unsaved changes. Save it befor
 
 - `… is not a map extracted from retail, and it records no retail map it was saved from.`: the copy has no record of its
   source. A copy saved with an older kit has none. Save a new copy from the retail map (step B1).
-- Prepare Lighting refuses and names **Build Object Library**: run step B2 first, save, and prepare again.
-- `No retail LightingData for …: extract the map again`: a map extracted before this step existed has to be extracted
-  again (step 1.7), because the extraction now keeps the retail lighting file.
-- The bake says `Not started: … whose lighting has not been prepared`: run step B5, save, and bake again.
-- The bake says `Not started: the estimate is …, more than 2x retail`, or `Baked and saved, but the lighting is …: more than 2x
-  retail`: the map's lighting inputs differ from retail's. The message says to stop and find what differs before using the map.
-  The bake's sizing was calibrated on Taiga River only, so another map may bake larger.
 - **Add Contract Layer** finds no ArenaSkirmish source: extract Split River (step 1.7) and press **Rebuild index**.
 - `The open map already has a layer named …`: Export names a layer's files after the layer, so two of one name would overwrite
   each other. Delete the map's own layer of that name in the Hierarchy, then add the copy.
 - Map Check's `Two encounter layers are named …`: the same problem in a map that already has both. Rename or delete one of them
   in the Hierarchy. Names that differ only in capitals, or in a space against an underscore, count as the same.
 
-### If the bake, Build Mod or Test map stops
+### If Build Mod or Test map stops
 
 - `Save the map scene first.` or `The scene has unsaved changes.`: save with **Ctrl+S** and run it again. Map Check does not
   change the scene, but a **Fix** does.
-- `Close the other open scenes first.`: the bake works on one scene.
-- `A bake is already running.`: wait for it to end.
 - `Map Check found N error(s)`: fix them in the **Check** tab (step 2.1), save, and build again.
 - `Map id [x] contains a space` or `contains "template"`: rename the scene file.
 - `No UCU install folder is set`, or `… has no BattleTech.exe`: set **UCU install folder** to the folder UCU is installed in.
 - `… has no Mods\ModTek`: install ModTek v4 (step 1.2).
 - `… is not installed and the .NET SDK (dotnet) is not on this machine`: Test map builds `MapKitLoader` with it. Install the
   .NET SDK, or build and install the loader by hand (step 2.5).
-- Test map stops at **4/8 Bake lighting**: read the bake line above it. A failed bake stops the chain.
 
 ### If the map does not start
 

@@ -56,3 +56,9 @@ for sub in ('HBS-Decompiled', 'Plugins/HBS-Decompiled-firstpass'):
                 print(f"removed {os.path.relpath(path, assets)} (Unity 7 build codegen; the build regenerates it)")
                 removed += 1
 print(f"codegen files removed={removed}")
+# 7. Enum-to-int cast dropped inside an interpolated string (Unity 7 player assembly only). That compiler lowers $"...{(int)e}"
+# to DefaultInterpolatedStringHandler.AppendFormatted<int>(e); ilspycmd prints {e}, which formats the enum's name. In the
+# MetadataDatabase tag-set query that gives "WHERE ts.TagSetTypeId = Mood" and SQLite fails ("no such column: Mood"), so the
+# preview's and the map settings' supported-mood lists throw (mapkit-urp P2). UCU's source and the Unity 6 decompile have the cast.
+edit(os.path.join('BattleTech.Data', 'Tags_MDDExtenstions.cs'),
+     r'(WHERE ts\.TagSetTypeId = \{)(tagSetType\})', r'\1(int)\2', 'enum interpolation -> (int) cast (SQL tag-set query)')
