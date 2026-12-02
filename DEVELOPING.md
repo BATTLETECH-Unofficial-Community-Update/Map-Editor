@@ -6,13 +6,14 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 
 | Path | What it is | Who runs it |
 |---|---|---|
-| `Editor/` | The kit's Editor scripts (no asmdef: they compile into the project's `Assembly-CSharp-Editor` after setup). | Unity |
+| `Editor~/` | The kit's Editor scripts, C# source. `setup/install_editor_code.py` copies them to `<project>/Assets/MapKit/Editor` on setup and on update, where they compile into the project's `Assembly-CSharp-Editor` (Unity 7 compiles no asmdef-less package script); never edit the copy. | setup, Unity |
+| `Editor/` | `TerrainTypesOverlay.shader` only. | Unity |
 | `setup/setup-project.ps1` | The setup step a modder runs: packages, layer table, `csc.rsp`, `decompile.ps1`, `fix-artefacts.py`, `block-ns.py`, `urp-assets.py`, `MapKitSetup.cs`, the kit copy, the `MapKitLoader` build, the first compile. | modder |
 | `setup/urp-assets.py` | Copies the synced URP assets (`setup/URP~/*.asset` + `.meta`: `UCU_URP_Asset`, the Deferred+ and portrait renderers, the default volume profile and URP's global settings) into the project's `Assets/URP`, then writes each decompiled `UCU.URP.*` script's `.meta` GUID from `setup/urp-script-guids.tsv`, so the renderer asset's feature list resolves. The data is synced from UCU's Unity 7 game project; the kit needs it synced. Stops when either file is missing. | setup |
 | `setup/MapKitSetup.cs` | Project settings, D3D12 first; the project's name and company (`-Name`, `-Company`; `ProjectSettings/ProjectName.txt` is the title Unity Hub shows). Wrapped in `#if MAPKIT_SETUP` so it never compiles inside the package; setup stages a copy with the define. | setup |
 | `setup/ProjectSettings~/TagManager.asset` | A copy of UCU's `Project/ProjectSettings/TagManager.asset`, kept current by the UCU sync (below). The `~` keeps Unity from importing it inside the package. | setup |
 | `setup/URP~/`, `setup/urp-script-guids.tsv` | UCU's URP pipeline asset, both renderers, `DefaultVolumeProfile` and the URP global settings, with their `.meta`; and the namespace, class and GUID of each UCU URP runtime script. Synced from UCU (below). | setup |
-| `setup/*.py`, `setup/*.ps1` called by `Editor/RetailExtraction.cs` | The extraction chain (stage, export, embed, cut, import, delete). | Extract Retail Maps |
+| `setup/*.py`, `setup/*.ps1` called by `Editor~/RetailExtraction.cs` | The extraction chain (stage, export, embed, cut, import, delete). | Extract Retail Maps |
 | `setup/to_webm.py`, `setup/repair_videoclips.py` | Old-project repairs a modder runs by hand with the Editor closed: `.m4v` billboard clips to VP8 `.webm` keeping each GUID; and clips extracted before the media-staging fix (KFIX5), whose media is put back under the clip's GUID, the urban scenes repointed, then converted. Both are idempotent. | modder |
 | `setup/shader-set.tsv` | The kit's HBS shader set (75 rows: path, size, sha256, GUID, shader name, reason). The set is the kit's; sizes, hashes and names are rewritten by the UCU sync. | kit developer |
 | `Shaders/Resources/hbs-shaders/`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/` | UCU's recovered HBS shaders (URP versions), the URP feature shaders and bundle shims, the `BTUrp*.hlsl` includes and the feature computes. Synced from UCU (below), includes pointing at `Packages/com.ucu.mapkit/Shaders/URP/`. | Unity |
