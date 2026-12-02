@@ -159,7 +159,10 @@ namespace UCU.MapKit
             output = "";
             try
             {
-                var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true });
+                var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+                    // Not the project folder: Unity 7 writes a global.json there that pins an SDK (10.0.303 on a23), and `dotnet --version` run in the project fails on a machine
+                    // that has another SDK (MIDWAY, mapkit-urp-p3m) although dotnet runs the extraction tool fine.
+                    WorkingDirectory = Path.GetTempPath() });
                 output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
                 p.WaitForExit();
                 return p.ExitCode == 0;
