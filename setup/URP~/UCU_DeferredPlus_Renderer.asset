@@ -86,7 +86,6 @@ MonoBehaviour:
   - {fileID: -9160589354273232470}
   - {fileID: 8648052409759948393}
   - {fileID: 6280623551294101319}
-  - {fileID: 6374770376871878525}
   m_RendererFeatureMap: 
   postProcessData: {fileID: 0}
   m_AssetVersion: 3
@@ -204,19 +203,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTSunlightShadowFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: 3dc97864945144f4ba682ae4229e6d20, type: 3}
---- !u!114 &6374770376871878525
-MonoBehaviour:
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 9bec2ef2415443d41a3cd8a41953612e, type: 3}
-  m_Name: BTElementUIFeature
-  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTElementUIFeature
-  m_Active: 1
 --- !u!114 &8243034382191083640
 MonoBehaviour:
   m_ObjectHideFlags: 1

@@ -2,7 +2,6 @@ class	guid
 UCU.URP.BTClusteredLightsFeature	cd7fde7368e213b44925cde4ea16eaa3
 UCU.URP.BTDecalFeature	0d38e7e129eadfc45983ec44f2e64ff7
 UCU.URP.BTDeferredLightsFeature	3023d4ef202b92342b8e23008cb56205
-UCU.URP.BTElementUIFeature	9bec2ef2415443d41a3cd8a41953612e
 UCU.URP.BTFinalCompositeFeature	f0c99b27185ab084ba71ea03a433a80c
 UCU.URP.BTFogScatteringFeature	2c9ac80208e0a45438198165407b5bd8
 UCU.URP.BTScreenBlurFeature	f5e7e74862414de4291369a39991fa9e

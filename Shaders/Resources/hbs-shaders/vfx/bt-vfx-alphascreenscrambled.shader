@@ -1068,11 +1068,9 @@ SAMPLER(sampler_FogIntegration3D);
 #define HBS_SLOT_UnityInstancing_MyProperties b10
 #endif
 #endif
-#if !UNITY_ANY_INSTANCING_ENABLED
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
-#endif
 CBUFFER_START(UnityInstancing_PerDraw0)
 	struct
 	{

@@ -381,49 +381,5 @@ Shader "BattleTech Mech Standard"
 			}
 			ENDHLSL
 		}
-
-		Pass
-		{
-			Name "OUTLINE"
-			Tags { "LightMode"="BTOutline" }
-			ZWrite On
-			ZTest LEqual
-			Cull Back
-
-			HLSLPROGRAM
-			#pragma target 4.0
-			#pragma vertex vertOutline
-			#pragma fragment fragOutline
-			#pragma multi_compile_instancing
-
-			float _SelectedID;
-			float _SelectedIntensity;
-			float4 _BT_EdgeSettings1;
-
-			struct OutlineVaryings
-			{
-				float4 positionCS : SV_POSITION;
-			};
-
-			OutlineVaryings vertOutline(BTAttributes input)
-			{
-				OutlineVaryings o;
-				UNITY_SETUP_INSTANCE_ID(input);
-				o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
-				return o;
-			}
-
-			half4 fragOutline(OutlineVaryings input) : SV_Target
-			{
-				float denom = max(1e-5, _BT_EdgeSettings1.w - _BT_EdgeSettings1.z);
-				float t = saturate((-_BT_EdgeSettings1.z) / denom);
-				float s = 0.5 * (t * t * (3.0 - 2.0 * t));
-				float intensity = max(_SelectedIntensity, s);
-				clip(intensity - 0.1);
-				float alpha = (_SelectedIntensity >= 0.0) ? 1.0 : 0.0;
-				return half4(_SelectedID, intensity, 1.0, alpha);
-			}
-			ENDHLSL
-		}
 	}
 }
