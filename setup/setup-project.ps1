@@ -1,6 +1,6 @@
-# UCU Map Kit setup: turn a new, empty Unity 6000.6.9f1 project into a kit project (README "Setup"). Run it with Unity closed:
+# UCU Map Kit setup: turn a new, empty Unity 6000.6.11f1 project into a kit project (README "Setup"). Run it with Unity closed:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File <kit folder>\setup\setup-project.ps1 -Ucu <UCU install> -Retail <retail BATTLETECH install> -Project <Unity project>
-#     [-Unity <Unity.exe>]   default: Unity Hub's 6000.6.9f1 under Program Files
+#     [-Unity <Unity.exe>]   default: Unity Hub's 6000.6.11f1 under Program Files
 #     [-Work <folder>]       default: <project>\..\mapkit-work (the decompiler's output and setup's logs; outside the project)
 #     [-Name <name>]         the project's name in Unity Hub, and its productName; default: the project folder's name
 #     [-Company <name>]      its companyName; default: UCU Map Kit
@@ -13,7 +13,7 @@
 # dotnet into <project>\MapKitOutput\_loader\MapKitLoader (where Test Map in UCU builds it), 9 the first compile with the API updater on
 # (gate: Unity exit 0 and no `error CS`). Ends with SETUP OK or exit 1.
 param([Parameter(Mandatory)][string]$Ucu, [Parameter(Mandatory)][string]$Retail, [Parameter(Mandatory)][string]$Project,
-      [string]$Unity = (Join-Path $env:ProgramFiles 'Unity\Hub\Editor\6000.6.9f1\Editor\Unity.exe'), [string]$Work = '',
+      [string]$Unity = (Join-Path $env:ProgramFiles 'Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe'), [string]$Work = '',
       [string]$Name = '', [string]$Company = '')
 $ErrorActionPreference = 'Stop'
 $kit = Split-Path $PSScriptRoot -Parent
@@ -27,12 +27,12 @@ if (-not (Test-Path "$Ucu\BattleTech_Data\Managed\Assembly-CSharp.dll")) { throw
 if (-not (Test-Path "$Ucu\Mods\ModTek\lib\0Harmony.dll")) { throw "$Ucu has no Mods\ModTek ($Ucu\Mods\ModTek\lib\0Harmony.dll is missing; MapKitLoader is built against it). Install ModTek v4 into $Ucu\Mods\ModTek (the kit README, Prerequisites, says where to get it): the Mod support box in UCU's installer installs only Doorstop and UCU's bootstrap, not ModTek." }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "The .NET SDK (dotnet) is not on PATH: setup builds MapKitLoader with it." }
 if (-not (Test-Path "$Retail\BattleTech_Data")) { throw "Not a BATTLETECH install: $Retail\BattleTech_Data is missing." }
-if (-not (Test-Path "$Project\Packages\manifest.json")) { throw "Not a Unity project: $Project\Packages\manifest.json is missing. Create the project with Unity 6000.6.9f1 first." }
-if (-not (Select-String -Quiet -SimpleMatch 'm_EditorVersion: 6000.6.9f1' "$Project\ProjectSettings\ProjectVersion.txt")) { throw "The project is not a Unity 6000.6.9f1 project ($Project\ProjectSettings\ProjectVersion.txt)." }
+if (-not (Test-Path "$Project\Packages\manifest.json")) { throw "Not a Unity project: $Project\Packages\manifest.json is missing. Create the project with Unity 6000.6.11f1 first." }
+if (-not (Select-String -Quiet -SimpleMatch 'm_EditorVersion: 6000.6.11f1' "$Project\ProjectSettings\ProjectVersion.txt")) { throw "The project is not a Unity 6000.6.11f1 project ($Project\ProjectSettings\ProjectVersion.txt)." }
 if ((Test-Path "$Project\Packages\com.ucu.mapkit") -or (Test-Path "$Project\Assets\HBS-Decompiled")) { throw "Setup runs once, on a new project: $Project already has the kit or the game code." }
 if ($kit.TrimEnd('\').StartsWith($Project + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Run setup from a kit folder outside the project, not from $kit." }
 if ((Get-Content -Raw "$kit\package.json") -notmatch '"name":\s*"com\.ucu\.mapkit"') { throw "$kit is not the UCU Map Kit (package.json)." }
-if (-not (Test-Path $Unity)) { throw "Unity 6000.6.9f1 is not at $Unity (pass -Unity <Unity.exe>)." }
+if (-not (Test-Path $Unity)) { throw "Unity 6000.6.11f1 is not at $Unity (pass -Unity <Unity.exe>)." }
 $rx = [regex]::Escape($Project) + '(["\s\\]|$)'
 function Test-ProjectOpen { @(Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/', '\') -match $rx }).Count -gt 0 }
 if (Test-ProjectOpen) { throw "Unity has $Project open. Close it and run setup again." }

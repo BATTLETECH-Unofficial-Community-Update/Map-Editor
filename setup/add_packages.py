@@ -18,10 +18,10 @@ PACKAGES = {
     # earlier kit projects got it only as a dependency of the agents' Hera connector, at this resolved version (map-kit P1b).
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     # Terrain Tools: noise, erosion and stamp brushes for "Shape the ground". 5.3.3 declares unity 6000.0 in the registry
-    # (packages.unity.com), published 2026-08-19; verified to compile and run on 6000.6.9f1.
+    # (packages.unity.com), published 2026-08-19; verified to compile and run on 6000.6.11f1.
     "com.unity.terrain-tools": "5.3.3",
     # Splines: the road tool draws a road as a Unity spline (Roads.cs, map-kit X4). 2.9.2 is the version bundled with the
-    # Editor 6000.6.9f1 (Data/Resources/PackageManager/Editor/com.unity.splines-2.9.2.tgz). Unity Companion License.
+    # Editor 6000.6.11f1 (Data/Resources/PackageManager/Editor/com.unity.splines-2.9.2.tgz). Unity Companion License.
     "com.unity.splines": "2.9.2",
 }
 

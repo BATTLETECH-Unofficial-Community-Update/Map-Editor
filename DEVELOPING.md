@@ -58,7 +58,7 @@ shipped shader set with sizes, hashes and GUIDs), and comments that cite `.herme
 ## Testing a package change
 
 The package is tested from a `publish-kit.ps1` folder alone, outside any checkout, so nothing can lean on the repo (for
-uncommitted work, commit it in a scratch clone and publish from there, never on main): a fresh 6000.6.9f1 project
+uncommitted work, commit it in a scratch clone and publish from there, never on main): a fresh 6000.6.11f1 project
 (`Unity.exe -batchmode -quit -createProject <folder>`), `setup/setup-project.ps1` against a UCU install with `Mods\ModTek`
 and a retail install, the batch compile (0 `error CS`, exit 0), the read-backs (graphics APIs D3D12 first; `ProjectName.txt`; the three
 deferred overrides in `GraphicsSettings.asset`), `MapKitLoader` built and its Init in a player's ModTek log, one extraction
