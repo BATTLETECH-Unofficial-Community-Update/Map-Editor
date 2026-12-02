@@ -14,8 +14,8 @@
 # GraphicsSettings and every quality level, standalone static batching off, raw mesh buffers, Windows graphics APIs D3D12 then
 # D3D11, the retail folder for Extract Retail Maps, the project's name and company), 7 the kit itself into
 # Packages/com.ucu.mapkit, 8 the loader mod MapKitLoader built from Loader~ with dotnet into
-# <project>\MapKitOutput\_loader\MapKitLoader (where Test Map in UCU builds it), 9 the first compile with the API updater on
-# (gate: Unity exit 0 and no `error CS`). Ends with SETUP OK or exit 1.
+# <project>\MapKitOutput\_loader\MapKitLoader (where Test Map in UCU builds it), 9 the first compile (gate: Unity exit 0 and no
+# `error CS`). Ends with SETUP OK or exit 1.
 param([Parameter(Mandatory)][string]$Ucu, [Parameter(Mandatory)][string]$Retail, [Parameter(Mandatory)][string]$Project,
       [string]$Unity = (Join-Path $env:ProgramFiles 'Unity\Hub\Editor\7000.0.0a23\Editor\Unity.exe'), [string]$Work = '',
       [string]$Name = '', [string]$Company = '')
@@ -72,7 +72,7 @@ New-Item -ItemType Directory -Force "$stage\Editor" | Out-Null
 [IO.File]::WriteAllText("$stage\Editor\MapKitSetup.cs", "#define MAPKIT_SETUP`n" + [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'MapKitSetup.cs')))
 $log = Join-Path $logs 'setup-6-settings.log'
 $named = $(if ($Name) { " -mapkitName `"$Name`"" }) + $(if ($Company) { " -mapkitCompany `"$Company`"" })
-try { $out = Invoke-Unity $log "-accept-apiupdate -executeMethod MapKitSetup.ApplySettings -mapkitRetail `"$Retail`"$named" }
+try { $out = Invoke-Unity $log "-executeMethod MapKitSetup.ApplySettings -mapkitRetail `"$Retail`"$named" }
 finally { Remove-Item -Recurse -Force $stage, "$stage.meta" -ErrorAction SilentlyContinue }
 $out | Select-Object -SkipLast 1
 $line = Select-String -Path $log -Pattern '^MAPKIT_SETUP ' | Select-Object -Last 1
@@ -92,9 +92,9 @@ $log = Join-Path $logs 'setup-8-loader.log'
     dotnet build "$lw\src\MapKitLoader.csproj" -c Release -nologo "-p:ManagedDir=$Ucu\Managed" "-p:HarmonyDll=$Ucu\Mods\ModTek\lib\0Harmony.dll" -o "$lw\MapKitLoader" *> $log }
 if ($LASTEXITCODE -or -not (Test-Path "$lw\MapKitLoader\MapKitLoader.dll")) { throw "Building MapKitLoader failed (dotnet exit $LASTEXITCODE); see $log." }
 "MapKitLoader: $lw\MapKitLoader (MapKitLoader.dll sha256 $((Get-FileHash "$lw\MapKitLoader\MapKitLoader.dll").Hash))"
-"== 9/9 first compile (API updater on: Addressables 3.1.0 calls two renamed functions)"
+"== 9/9 first compile"
 $log = Join-Path $logs 'setup-9-compile.log'
-$out = Invoke-Unity $log '-accept-apiupdate'
+$out = Invoke-Unity $log ''
 $out | Select-Object -SkipLast 1
 $errors = @(Select-String -Path $log -Pattern 'error CS\d+')
 "errorCS=$($errors.Count)"

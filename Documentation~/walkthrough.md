@@ -43,10 +43,10 @@ Go through the [prerequisites table](../README.md#prerequisites) and make sure e
 people miss:
 
 - Unity Hub: install it, sign in and activate a licence first (Unity's own instructions: [Managing licenses](https://docs.unity.com/en-us/hub/manage-license)).
-- Unity Editor **6000.6.11f1**, installed from Unity Hub. Any other version is refused.
+- Unity Editor **7000.0.0a23**, installed from Unity Hub. Any other version is refused.
 - A UCU install with ModTek in it (next step).
-- The .NET 10 SDK and the .NET 8 runtime, both. Mapkit Asset Manager (step 1.7) runs only on .NET 10, and `ilspycmd` only on
-  .NET 8. A newer .NET alone does not replace either. Setup also needs the SDK, to build `MapKitLoader`.
+- The .NET SDK (10 or later) and the .NET 8 runtime, both. Mapkit Asset Manager (step 1.7) targets .NET 10, and `ilspycmd` only on
+  .NET 8. A newer runtime alone does not replace .NET 8. Setup also needs the SDK, to build `MapKitLoader`.
 - `ilspycmd` version 9.0.0.7889. Install it with `dotnet tool install -g ilspycmd --version 9.0.0.7889`. Setup refuses another
   version.
 - `git`, once, to fetch AssetRipper's source when you build Mapkit Asset Manager (step 1.7). The kit was tested with git 2.54.0.
@@ -80,7 +80,7 @@ Your map reaches the game as a mod, and ModTek is the program that loads mods. U
 2. In PowerShell, run this, with your own folder at the end. Unity makes the project and quits:
 
    ```
-   & "$env:ProgramFiles\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe" -batchmode -quit -createProject "<some folder>\mapKit_myMap"
+   & "$env:ProgramFiles\Unity\Hub\Editor\7000.0.0a23\Editor\Unity.exe" -batchmode -quit -createProject "<some folder>\mapKit_myMap"
    ```
 
    If Unity Hub put the Editor somewhere else, use that path to `Unity.exe`.
@@ -106,7 +106,7 @@ Copy the kit folder to a place outside `<project>`, for example next to it. Down
    powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\setup-project.ps1" -Ucu "<UCU>" -Retail "<retail>" -Project "<project>"
    ```
 
-   Add `-Unity "<path to Unity.exe>"` if Unity 6000.6.11f1 is not in Unity Hub's default folder. Setup is a script you run
+   Add `-Unity "<path to Unity.exe>"` if Unity 7000.0.0a23 is not in Unity Hub's default folder. Setup is a script you run
    before the kit is in the project, not a menu item in Unity.
 3. Wait. Setup decompiles the game's code and compiles the project, so it takes a while.
 
@@ -647,10 +647,10 @@ folder and Unity. Later steps can still stop it: Python at step 1 and `ilspycmd`
 | `The .NET SDK (dotnet) is not on PATH` | Install the .NET 10 SDK (step 1.1) and open a new PowerShell window. |
 | `Not a BATTLETECH install: …` | `-Retail` must be your retail folder, the one with `BattleTech_Data`. Not the UCU folder. |
 | `Not a Unity project: …Packages\manifest.json is missing.` | Create the project first (step 1.3). |
-| `The project is not a Unity 6000.6.11f1 project` | Create it again with Unity 6000.6.11f1. |
+| `The project is not a Unity 7000.0.0a23 project` | Create it again with Unity 7000.0.0a23. |
 | `Setup runs once, on a new project: … already has the kit or the game code.` | Make a new project (step 1.3). To move a project to a newer kit, see [Updating the kit in a project](../README.md#updating-the-kit-in-a-project). |
 | `Run setup from a kit folder outside the project` | Move the kit folder out of `<project>` (step 1.4). |
-| `Unity 6000.6.11f1 is not at …` | Pass `-Unity "<path to Unity.exe>"`. |
+| `Unity 7000.0.0a23 is not at …` | Pass `-Unity "<path to Unity.exe>"`. |
 | `Unity has … open. Close it and run setup again.` | Close Unity (step 1.5). |
 | an error from PowerShell naming `py` or `python`, at step 1 | Install Python 3 (step 1.1). |
 | `ilspycmd is not installed: …` or `ilspycmd 9.0.0.7889 is needed (found: …)` (step 5) | Run the `dotnet tool` command it prints, then see the next paragraph. |

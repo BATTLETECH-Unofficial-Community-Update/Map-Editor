@@ -32,3 +32,27 @@ edit(os.path.join('UIWidgets', 'ListViewCustomHeight.cs'),
 edit(os.path.join('UIWidgets', 'ListViewBase.cs'),
      r'\(from x in selectedIndicies\n\t+where x != index\n\t+select \(x > index\) \? x-- : x\)\.ToList\(\)',
      'selectedIndicies.Where(x => x != index).Select(x => (x <= index) ? x : x--).ToList()', 'query syntax -> method syntax (CS1947)')
+# 6. Unity 7 build codegen, removed rather than edited. A Unity 7 player assembly carries two types the build pipeline itself
+# generates: the serialization factory `Assembly_<assembly>__SFR` and the module initializer `__UnityModuleInitialization`. ilspycmd
+# prints them as ordinary source, and the Unity 7 pipeline generates the same types again when the kit project compiles:
+# CS0101 (duplicate type) and CS0111 (duplicate member) on a23 — 1,008 errors in the first compile, all in the generated copies.
+# The marker is Unity's own: [RequiredByAssembly] appears only on the generated factory methods and the generated Initialize().
+# Removed by type-name pattern plus those attribute markers, not by a file list; the build regenerates both types.
+codegen_type = re.compile(r'\[CompilerGenerated\]\s*(?:\r?\n\s*\[[^\]\r\n]+\]\s*)*'
+                          r'(?:internal|public)?\s*static class (?:Assembly_[A-Za-z0-9_]+__SFR|__UnityModuleInitialization)\b')
+assets = os.path.dirname(root.rstrip('/\\'))
+removed = 0
+for sub in ('HBS-Decompiled', 'Plugins/HBS-Decompiled-firstpass'):
+    for folder, _, files in os.walk(os.path.join(assets, sub)):
+        for name in files:
+            if not name.endswith('.cs'):
+                continue
+            path = os.path.join(folder, name)
+            text = open(path, encoding='utf-8').read()
+            if '[RequiredByAssembly]' in text and codegen_type.search(text):
+                os.remove(path)
+                if os.path.exists(path + '.meta'):
+                    os.remove(path + '.meta')
+                print(f"removed {os.path.relpath(path, assets)} (Unity 7 build codegen; the build regenerates it)")
+                removed += 1
+print(f"codegen files removed={removed}")

@@ -89,10 +89,10 @@ of the windows and buttons. Nobody has followed these documents by hand from sta
 | You need | Notes |
 |---|---|
 | **Windows** | Only Windows has been tried. |
-| **Unity Hub and Unity Editor 6000.6.11f1** | The exact version UCU is built with. Free from [unity.com](https://unity.com/download). No extra install module: Build Mod builds the map for Windows 64-bit (`BuildTarget.StandaloneWindows64`), and the Windows Editor carries that build support itself. |
+| **Unity Hub and Unity Editor 7000.0.0a23** | The exact version UCU's Unity 7 line is built with. Free from [unity.com](https://unity.com/download). No extra install module: Build Mod builds the map for Windows 64-bit (`BuildTarget.StandaloneWindows64`), and the Windows Editor carries that build support itself. |
 | **A UCU install, with mod support on and ModTek in it** | Setup reads the game code from it, and you test your map in it. Your map arrives as a mod, so the install needs two things. (1) The installer's *Mod support* box, on by default: it puts Doorstop and UCU's bootstrap beside the game, which let a mod loader start; it does not install ModTek. (2) **ModTek v4**, the mod loader itself: download a release from [github.com/BattletechModders/ModTek/releases](https://github.com/BattletechModders/ModTek/releases) (the kit was tested with 4.4.10) and put its `ModTek` folder in your UCU folder's `Mods`, so that `<UCU>\Mods\ModTek\lib\0Harmony.dll` exists. Leave out ModTek's own Doorstop files (its `winhttp.dll` and `doorstop_config.ini`): *Mod support* already installed UCU's, and ModTek's `winhttp.dll` crashes UCU's Direct3D 12 start. Setup and **Test Map in UCU** refuse a UCU folder without `Mods\ModTek` and say what is missing. A UCU install takes about 40 GB. Lowest UCU version the kit supports: 2.3.1-4B. |
 | **Your retail BATTLETECH install** (Steam or GOG) | The kit copies art from it into your project, on your machine. Tested with GOG and with a Steam install on a second drive. |
-| **.NET 10 SDK, .NET 8 runtime and `ilspycmd` 9.0.0.7889** | Install both .NET versions: `ilspycmd` runs only on .NET 8, Mapkit Asset Manager only on .NET 10, and a newer version alone does not replace either. `dotnet tool install -g ilspycmd --version 9.0.0.7889`. Setup uses `ilspycmd` to turn UCU's game code into source the Editor compiles, and refuses another version. Setup and Test Map in UCU also use the SDK to build `MapKitLoader`, and Mapkit Asset Manager is built for `net10.0` (`assetripper-patches/README.md`). Tested with SDK 11.0.100. |
+| **.NET SDK 10 or later, .NET 8 runtime and `ilspycmd` 9.0.0.7889** | Install a .NET SDK (10 or later) and the .NET 8 runtime: `ilspycmd` runs only on .NET 8, Mapkit Asset Manager is built for `net10.0`, and a newer runtime alone does not replace .NET 8. `dotnet tool install -g ilspycmd --version 9.0.0.7889`. Setup uses `ilspycmd` to turn UCU's game code into source the Editor compiles, and refuses another version. Setup and Test Map in UCU also use the SDK to build `MapKitLoader` (`assetripper-patches/README.md`). Tested with SDK 11.0.100. |
 | **git** | Only to build Mapkit Asset Manager: the build fetches AssetRipper's source with it (`assetripper-patches/README.md`). Tested with git 2.54.0. |
 | **Python 3** | Tested with 3.12 and 3.13. Setup does not check for it, and its first step needs it. Setup's own steps need only Python; extracting retail maps also needs `pip install UnityPy==1.25.0 numpy imagecodecs OpenEXR Pillow`. |
 | **ffmpeg** with libvpx and libvorbis | Only for urban maps, whose billboard screens carry video. A full build (`winget install Gyan.FFmpeg`, or gyan.dev) with `ffmpeg` and `ffprobe` on PATH before you start the Editor. The kit converts retail's H.264 clips to VP8 `.webm`, as UCU does, because H.264 plays as colour bars under Proton. Without ffmpeg the conversion refuses and changes nothing. |
@@ -104,12 +104,12 @@ You do not need the UCU source code, its `tools/` folder, or any UCU developer s
 ## Setup
 
 1. Install Unity Hub, sign in and activate a licence first (Unity's own instructions: [Managing licenses](https://docs.unity.com/en-us/hub/manage-license)), then
-   install Unity Editor 6000.6.11f1 from the Hub.
-2. Create a new, empty project with Unity 6000.6.11f1 from the command line (Unity makes the project and quits). Name the
+   install Unity Editor 7000.0.0a23 from the Hub.
+2. Create a new, empty project with Unity 7000.0.0a23 from the command line (Unity makes the project and quits). Name the
    project folder after your map mod, for example `<some folder>\mapKit_myMap`, not `Project`:
 
    ```
-   & "$env:ProgramFiles\Unity\Hub\Editor\6000.6.11f1\Editor\Unity.exe" -batchmode -quit -createProject "<your project folder>"
+   & "$env:ProgramFiles\Unity\Hub\Editor\7000.0.0a23\Editor\Unity.exe" -batchmode -quit -createProject "<your project folder>"
    ```
 
    That is the PowerShell form, with Unity Hub's default install folder; use yours if the Editor is elsewhere. The kit was tested with a project
@@ -127,7 +127,7 @@ You do not need the UCU source code, its `tools/` folder, or any UCU developer s
 
    Setup names the project after its folder: Unity Hub lists it under that name, and it is the project's product name.
    Add `-Name "<name>"` to choose another name, and `-Company "<name>"` for the company name (default `UCU Map Kit`).
-   Add `-Unity "<path to Unity.exe>"` if Unity 6000.6.11f1 is not in Unity Hub's default folder. Setup writes its logs and
+   Add `-Unity "<path to Unity.exe>"` if Unity 7000.0.0a23 is not in Unity Hub's default folder. Setup writes its logs and
    the decompiler's output to `mapkit-work` beside your project (`-Work "<folder>"` to choose another). It runs two batch
    Unity sessions and takes a while; it ends with `SETUP OK`, or names the step that failed and stops there.
 5. Open the project in Unity. The first open took at most 16 minutes on the one machine where it was timed. The Console
@@ -144,36 +144,42 @@ code in the project. That is also why setup is a script you run before the kit i
 Setup makes these changes, in this order. They are listed so you can tell what changed if something goes wrong; you
 don't do any of them by hand. Nothing is written to your UCU or retail install.
 
-1. **Packages.** It adds `com.unity.ugui` 2.6.0, `com.unity.addressables` 3.1.0, `com.unity.mathematics` 1.4.0,
-   `com.unity.nuget.newtonsoft-json` 3.2.2 (the game code's JSON library), `com.unity.terrain-tools` 5.3.3 and
-   `com.unity.splines` 2.9.2 (`setup/add_packages.py`). Terrain Tools gives the terrain inspector its noise, erosion and
-   stamp brushes; Splines is what **Roads…** draws a road with. Unity's packages keep their own licences (Splines: the
-   Unity Companion License); the Package Manager installs them and the kit includes none of their files.
+1. **Packages.** It adds `com.unity.ugui` 7.0.0, `com.unity.mathematics` 1.4.0,
+   `com.unity.nuget.newtonsoft-json` 3.2.2 (the game code's JSON library), `com.unity.render-pipelines.universal` 17.7.0
+   (the render pipeline UCU's Unity 7 line runs), `com.unity.terrain-tools` 5.3.4 and `com.unity.splines` 2.9.2
+   (`setup/add_packages.py`). It adds no Addressables: the game code does not use it and its 3.x Editor code does not
+   compile on this Unity version. Terrain Tools gives the terrain inspector its noise, erosion and stamp brushes; Splines
+   is what **Roads…** draws a road with. Unity's packages keep their own licences (Splines: the Unity Companion License);
+   the Package Manager installs them and the kit includes none of their files.
 2. **Layers and tags.** It copies UCU's layer and tag table (`setup/ProjectSettings~/TagManager.asset`) into
    `ProjectSettings`: the game's prefabs and the template use the game's own layers.
 3. **Compiler options.** It writes `Assets/csc.rsp` with `-langversion:12.0` and `-warnaserror-:0619`.
-4. **Project settings** (`setup/MapKitSetup.cs`, run once in batch mode and then removed from `Assets`): linear colour
-   space, .NET Framework API level, unsafe code allowed, deferred rendering, and the Windows graphics APIs Direct3D 12 then
+4. **Game code** (`setup/decompile.ps1`, `setup/fix-artefacts.py`, `setup/block-ns.py`). It decompiles
+   `Assembly-CSharp.dll` into `Assets/HBS-Decompiled` and `Assembly-CSharp-firstpass.dll` into
+   `Assets/Plugins/HBS-Decompiled-firstpass`, from your UCU install's `Managed` folder (a Unity 7 CoreCLR player keeps its
+   managed assemblies beside `BattleTech.exe`, not under `BattleTech_Data`). It moves the folder `BattleTech.Framework/` to
+   `BattleTech/Framework/` (Unity skips any folder whose name ends in `.Framework`) and corrects eight lines the decompiler
+   gets wrong, found by their content, not their line numbers. It rewrites each file's `namespace X;` line into the older
+   `namespace X { … }` form: without that, Unity attaches none of the game's components to the objects in a scene, even
+   though it reports no missing scripts. It copies the third-party DLLs the game code needs from your UCU install's
+   `Managed` folder (Harmony, DOTween, Steamworks.NET, protobuf-net, Mono.Data.Sqlite and others; not
+   `Newtonsoft.Json.dll`, which would clash with the Newtonsoft package, and none of that folder's .NET framework or Unity
+   engine assemblies, which Unity 7 supplies), UCU's native `sqlite3.dll` into `Assets/Plugins/x86_64`, and UCU's game
+   database (`MetadataDatabase.db`) into `Assets/StreamingAssets/MDD`: the game's own map checks read contract types from it.
+5. **URP assets** (`setup/urp-assets.py`). It copies the pipeline assets that ship in the kit's `setup/URP~` into
+   `Assets/URP`: `UCU_URP_Asset.asset`, the Deferred+ and portrait renderers, the default volume profile and URP's global
+   settings, with their GUIDs. It then writes the `.meta` of every decompiled renderer-feature script (`UCU.URP.*`) with the
+   GUID from `setup/urp-script-guids.tsv`, so the Deferred+ renderer's feature list resolves instead of showing missing
+   scripts.
+6. **Project settings** (`setup/MapKitSetup.cs`, run once in batch mode and then removed from `Assets`): linear colour
+   space, the .NET Framework API level, unsafe code allowed, the URP pipeline asset assigned as the default pipeline and on
+   every quality level, standalone static batching off, raw mesh buffers, and the Windows graphics APIs Direct3D 12 then
    Direct3D 11. It also stores your retail folder for **Extract Retail Maps…**, and sets the project's name and company
    (`productName`, `companyName`, and `ProjectSettings/ProjectName.txt`, which is the name Unity Hub shows).
-5. **Game code** (`setup/decompile.ps1`, `setup/fix-artefacts.py`, `setup/block-ns.py`). It decompiles
-   `Assembly-CSharp.dll` into `Assets/HBS-Decompiled` and `Assembly-CSharp-firstpass.dll` into
-   `Assets/Plugins/HBS-Decompiled-firstpass`. It moves the folder `BattleTech.Framework/` to `BattleTech/Framework/`
-   (Unity skips any folder whose name ends in `.Framework`) and corrects eight lines the decompiler gets wrong, found by
-   their content, not their line numbers. It rewrites each file's `namespace X;` line into the older `namespace X { … }`
-   form: without that, Unity attaches none of the game's components to the objects in a scene, even though it reports no
-   missing scripts. It copies the third-party DLLs the game code needs from your UCU install's `BattleTech_Data/Managed`
-   (Harmony, DOTween, Steamworks.NET, protobuf-net, Mono.Data.Sqlite and others; not `Newtonsoft.Json.dll`, which would
-   clash with the Newtonsoft package), UCU's native `sqlite3.dll` into `Assets/Plugins/x86_64`, and UCU's game database
-   (`MetadataDatabase.db`) into `Assets/StreamingAssets/MDD`: the game's own map checks read contract types from it.
-6. **The kit** is copied into `Packages/com.ucu.mapkit`.
-7. **Deferred shaders** (`setup/deferred-overrides.py`). In `ProjectSettings/GraphicsSettings.asset` it points the deferred
-   shading, deferred reflections and screen-space shadows shaders at the kit's copies of the game's own
-   (`Shaders/Resources/hbs-shaders`), the same three overrides UCU's own project carries.
+7. **The kit** is copied into `Packages/com.ucu.mapkit`.
 8. **`MapKitLoader`**, the loader mod every kit map needs ([Test in UCU](#test-in-ucu)). It builds the kit's `Loader~`
    source with the .NET SDK against your UCU install into `MapKitOutput/_loader/MapKitLoader` in your project.
-9. **First compile**, with Unity's API updater on, because Addressables 3.1.0 uses two functions this Unity version has
-   renamed. Setup checks that Unity exits cleanly with no compile error.
+9. **First compile.** Setup checks that Unity exits cleanly with no compile error.
 
 **Extract Retail Maps…** adds more the first time it runs: the game's Wwise sound engine (`AkSoundEngine.dll` and its four
 `Ak*.dll` effect plugins) from your retail install into `Assets/Plugins/x86_64`, because the retail maps' sound objects

@@ -1,28 +1,56 @@
 #if MAPKIT_SETUP
 // UCU Map Kit setup: the project settings the game code and a map scene need, set through the Editor API.
 // Not compiled inside the package (the #if above): setup-project.ps1 stages a copy with `#define MAPKIT_SETUP` into the new project's
-// Assets, runs it once in batch mode (-executeMethod MapKitSetup.ApplySettings) before the game code and the kit are added (the kit's
-// Editor scripts only compile once the game code is there), then deletes the copy. The settings stay in ProjectSettings.
+// Assets, runs it once in batch mode (-executeMethod MapKitSetup.ApplySettings) after the game code and the URP assets are in the
+// project (the kit's Editor scripts only compile once the game code is there), then deletes the copy. The settings stay in
+// ProjectSettings.
 using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Rendering;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 public static class MapKitSetup
 {
+    // Copied from the kit by setup/urp-assets.py: UCU's Unity 7 URP pipeline asset (Deferred+ world renderer, portrait forward
+    // renderer), the same asset UCU's game project assigns.
+    const string PipelineAssetPath = "Assets/URP/UCU_URP_Asset.asset";
+
     public static void ApplySettings()
     {
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.allowUnsafeCode = true; // firstpass SVGImporter.Native uses unsafe (UCU: allowUnsafeCode 1)
+        // The Unity 7 game project's own setting (BattleTech-Unity7 ProjectSettings apiCompatibilityLevel: 3 = NET_Unity_4_8):
+        // the decompiled game code compiles against it.
         PlayerSettings.SetApiCompatibilityLevel(UnityEditor.Build.NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Unity_4_8);
-        foreach (GraphicsTier tier in new[] { GraphicsTier.Tier1, GraphicsTier.Tier2, GraphicsTier.Tier3 })
+        // URP (BattleTech-Unity7 Assets/URP/Editor/UcuUrpSetup.cs SetupPipelineAssets): the game's pipeline asset on
+        // GraphicsSettings and on every quality level; standalone static batching off, because Surface Cache GI forbids it; and raw
+        // mesh buffers, which Surface Cache GI needs.
+        foreach (BuildTarget t in new[] { BuildTarget.StandaloneWindows64, BuildTarget.StandaloneOSX, BuildTarget.StandaloneLinux64 })
+            PlayerSettings.SetStaticBatchingForPlatform(t, false);
+        EditorGraphicsSettings.defaultMeshBufferTarget = DefaultMeshBufferTarget.Raw;
+        var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath);
+        if (pipeline == null)
         {
-            var s = EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Standalone, tier);
-            s.renderingPath = RenderingPath.DeferredShading;
-            EditorGraphicsSettings.SetTierSettings(BuildTargetGroup.Standalone, tier, s);
+            Debug.LogError($"MAPKIT_SETUP pipeline=missing path={PipelineAssetPath}");
+            throw new FileNotFoundException($"The URP pipeline asset is missing: {Path.Combine(Directory.GetCurrentDirectory(), PipelineAssetPath)} (setup/urp-assets.py copies it from the kit's setup/URP~).");
         }
+        GraphicsSettings.defaultRenderPipeline = pipeline;
+        int levels = QualitySettings.names.Length, previous = QualitySettings.GetQualityLevel();
+        try
+        {
+            for (int i = 0; i < levels; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = pipeline;
+            }
+        }
+        finally { QualitySettings.SetQualityLevel(previous, false); }
+        AssetDatabase.SaveAssets();
+        int onPipeline = 0;
+        for (int i = 0; i < levels; i++) if (QualitySettings.GetRenderPipelineAssetAt(i) == pipeline) onPipeline++;
         // D3D12 first, D3D11 second. The Editor starts on the first API in this list.
         PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
         PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { GraphicsDeviceType.Direct3D12, GraphicsDeviceType.Direct3D11 });
@@ -42,7 +70,10 @@ public static class MapKitSetup
             EditorPrefs.SetString("UCU.MapKit.RetailInstall", retail);
         AssetDatabase.SaveAssets();
         Debug.Log($"MAPKIT_SETUP colorSpace={PlayerSettings.colorSpace} api={PlayerSettings.GetApiCompatibilityLevel(UnityEditor.Build.NamedBuildTarget.Standalone)} " +
-                  $"unsafe={PlayerSettings.allowUnsafeCode} tier1={EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.Standalone, GraphicsTier.Tier1).renderingPath} " +
+                  $"unsafe={PlayerSettings.allowUnsafeCode} pipeline={pipeline.name} qualityPipelines={onPipeline}/{levels} " +
+                  $"defaultPipeline={GraphicsSettings.defaultRenderPipeline == pipeline} " +
+                  $"batching={(PlayerSettings.GetStaticBatchingForPlatform(BuildTarget.StandaloneWindows64) ? "on" : "off")} " +
+                  $"meshBufferTarget={EditorGraphicsSettings.defaultMeshBufferTarget} " +
                   $"defaultApis={PlayerSettings.GetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64)} " +
                   $"apis={string.Join(",", PlayerSettings.GetGraphicsAPIs(BuildTarget.StandaloneWindows64))} " +
                   $"retail={EditorPrefs.GetString("UCU.MapKit.RetailInstall", "")} " +
