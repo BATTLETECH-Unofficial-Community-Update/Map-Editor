@@ -44,637 +44,240 @@ Shader "HBS/Horizon Displacement"
 	}
 	SubShader
 	{
-		Tags { "IgnoreProjector"="true" "Queue"="Geometry" "RenderType"="Opaque" }
+		Tags { "IgnoreProjector"="true" "Queue"="Geometry" "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
 		Pass
 		{
-			Name "Deferred"
-			Tags { "LightMode"="Deferred" "ShadowSupport"="true" }
+			Name "UniversalForward"
+			Tags { "LightMode"="UniversalForward" "ShadowSupport"="true" }
 			ZWrite On
 
-			CGPROGRAM
+			HLSLPROGRAM
+			#pragma target 4.5
 			#pragma vertex vert
 			#pragma fragment frag
-			#pragma target 4.0
-			#pragma exclude_renderers nomrt
-			#pragma multi_compile _ DIRECTIONAL
-			#pragma multi_compile _ DIRLIGHTMAP_COMBINED
-			#pragma multi_compile _ DYNAMICLIGHTMAP_ON
-			#pragma multi_compile _ LIGHTPROBE_SH
-			#pragma multi_compile _ SHADOWS_SCREEN
-			#pragma multi_compile _ VERTEXLIGHT_ON
+			#pragma multi_compile _ _DETAIL
+			#pragma multi_compile _ _WATER_OFF
+			#pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+			#pragma multi_compile_fragment _ _SHADOWS_SOFT
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+			#pragma multi_compile _ _FORWARD_PLUS
+			#pragma multi_compile_fragment _ _DBUFFER
+			#pragma multi_compile_fog
 
-#define cmp -
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpSpace.hlsl"
 
-Texture2D _ParallaxMap;
-SamplerState sampler_ParallaxMap;
-Texture2D _BaseColormap;
-SamplerState sampler_BaseColormap;
-Texture2D _DetailColormap;
-SamplerState sampler_DetailColormap;
+			TEXTURE2D(_ParallaxMap); SAMPLER(sampler_ParallaxMap);
+			TEXTURE2D(_BaseColormap); SAMPLER(sampler_BaseColormap);
+			TEXTURE2D(_DetailColormap); SAMPLER(sampler_DetailColormap);
 
-float4 _BaseColormap_ST;
-float4 _MapScaleOffset;
-float3 _Anchor;
-float _Parallax;
-float _ReduceByVertexAlpha;
-float _ReduceByUVBorder;
-float _ReduceByUVBorderLength;
-float4 _TintSaturation;
+			CBUFFER_START(UnityPerMaterial)
+				float4 _BaseColormap_ST;
+				float4 _MapScaleOffset;
+				float4 _Anchor;
+				float4 _TintSaturation;
+				float4 _DetailColormap_ST;
+				float _Parallax;
+				float _ReduceByVertexAlpha;
+				float _ReduceByUVBorder;
+				float _ReduceByUVBorderLength;
+			CBUFFER_END
 
-struct appdata
-{
-	float4 position0 : POSITION0;
-	float4 color0 : COLOR0;
-	float4 normal0 : NORMAL0;
-	float4 texcoord0 : TEXCOORD0;
-};
+			struct Attributes
+			{
+				float4 positionOS : POSITION;
+				float3 normalOS   : NORMAL;
+				float4 color      : COLOR;
+				float2 uv         : TEXCOORD0;
+			};
 
-#if !defined(SHADOWS_SCREEN)
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-	float4 texcoord0 : TEXCOORD0;
-	float4 texcoord1 : TEXCOORD1;
-	float4 texcoord2 : TEXCOORD2;
-	float4 texcoord3 : TEXCOORD3;
-};
-#elif defined(SHADOWS_SCREEN)
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-	float4 texcoord0 : TEXCOORD0;
-	float4 texcoord1 : TEXCOORD1;
-	float4 texcoord2 : TEXCOORD2;
-	float4 texcoord3 : TEXCOORD3;
-	float4 texcoord8 : TEXCOORD8;
-};
-#else
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-};
-#endif
+			struct Varyings
+			{
+				float4 positionCS : SV_POSITION;
+				float3 positionWS : TEXCOORD0;
+				float3 normalWS   : TEXCOORD1;
+				float3 parallax   : TEXCOORD2;
+				float2 mapUV      : TEXCOORD3;
+			};
 
-struct fout
-{
-	float4 t0 : SV_Target0;
-	float4 t1 : SV_Target1;
-	float4 t2 : SV_Target2;
-	float4 t3 : SV_Target3;
-};
+			// _MapScaleOffset / _Anchor map world XZ onto the heightmap and colormap.
+			float2 BTMapUV(float3 positionWS)
+			{
+				float2 p = (positionWS.xz - _Anchor.xz + _MapScaleOffset.zw) / _MapScaleOffset.xy;
+				return p * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
+			}
 
-// vs 7f51a7baf524e070: 6 retail keyword combination(s)
-void vs_7f51a7baf524e070_impl(
-  float4 v0 : POSITION0,
-  float3 v1 : NORMAL0,
-  float2 v2 : TEXCOORD0,
-  float4 v3 : COLOR0,
-  inout float4 o0 : SV_POSITION0,
-  inout float4 o1 : TEXCOORD0,
-  inout float4 o2 : TEXCOORD1,
-  inout float2 o3 : TEXCOORD2,
-  inout float2 p3 : TEXCOORD3)
-{
-  float4 r0,r1,r2;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+			// _Parallax metres of the heightmap alpha, converted to object units, flattened by vertex
+			// alpha and near the UV border.
+			float BTDisplacement(float height, float2 uv, float vertexAlpha)
+			{
+				float4x4 worldToObject = GetWorldToObjectMatrix();
+				float d = _Parallax * height * worldToObject[1][1];
+				d *= 1.0 + _ReduceByVertexAlpha * (vertexAlpha - 1.0);
+				float border = saturate((2.0 * max(abs(uv.x - 0.5), abs(uv.y - 0.5)) - _ReduceByUVBorderLength)
+					/ max(1.0 - _ReduceByUVBorderLength, 1e-4));
+				return d * (1.0 - _ReduceByUVBorder * border);
+			}
 
-  r0.xy = float2(-0.5,-0.5) + v2.xy;
-  r0.xy = r0.xy + r0.xy;
-  r0.x = max(abs(r0.x), abs(r0.y));
-  r0.x = -_ReduceByUVBorderLength + r0.x;
-  r0.y = 1 + -_ReduceByUVBorderLength;
-  r0.x = saturate(r0.x / r0.y);
-  r0.x = _ReduceByUVBorder * -r0.x + 1;
-  r0.yz = float2(unity_ObjectToWorld[0][1], unity_ObjectToWorld[2][1]) * v0.yy;
-  r0.yz = float2(unity_ObjectToWorld[0][0], unity_ObjectToWorld[2][0]) * v0.xx + r0.yz;
-  r0.yz = float2(unity_ObjectToWorld[0][2], unity_ObjectToWorld[2][2]) * v0.zz + r0.yz;
-  r0.yz = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.yz;
-  r0.yz = -_Anchor.xz + r0.yz;
-  r0.yz = _MapScaleOffset.zw + r0.yz;
-  r0.yz = r0.yz / _MapScaleOffset.xy;
-  r0.yz = r0.yz * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
-  r1.xyzw = _ParallaxMap.SampleLevel(sampler_ParallaxMap, r0.yz, 0).xyzw;
-  r0.y = _Parallax * r1.w;
-  o2.xyz = r1.xyz;
-  r0.y = unity_WorldToObject[1][1] * r0.y;
-  r0.z = -1 + v3.w;
-  r0.z = _ReduceByVertexAlpha * r0.z + 1;
-  r0.y = r0.y * r0.z;
-  r0.x = r0.y * r0.x;
-  r0.xyz = v1.xyz * r0.xxx + v0.xyz;
-  r1.xyzw = float4(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1], unity_ObjectToWorld[3][1]) * r0.yyyy;
-  r1.xyzw = float4(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0], unity_ObjectToWorld[3][0]) * r0.xxxx + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2], unity_ObjectToWorld[3][2]) * r0.zzzz + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3], unity_ObjectToWorld[3][3]) + r1.xyzw;
-  r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
-  r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
-  r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
-  o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
-  r1.xyz = float3(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1]) * r0.yyy;
-  r0.xyw = float3(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0]) * r0.xxx + r1.xyz;
-  r0.xyz = float3(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2]) * r0.zzz + r0.xyw;
-  r0.xyz = float3(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3]) * v0.www + r0.xyz;
-  r1.xyz = _WorldSpaceCameraPos.xyz + -r0.xyz;
-  r0.w = dot(r1.xyz, r1.xyz);
-  o1.w = sqrt(r0.w);
-  o1.xyz = r0.xyz;
-  r0.xy = -_Anchor.xz + r0.xz;
-  r0.xy = _MapScaleOffset.zw + r0.xy;
-  r0.xy = r0.xy / _MapScaleOffset.xy;
-  p3.xy = r0.xy * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
-  o3.xy = r0.xy;
-  return;
-}
+			Varyings vert(Attributes input)
+			{
+				Varyings output = (Varyings)0;
+				float3 positionWS0 = TransformObjectToWorld(input.positionOS.xyz);
+				float4 par = SAMPLE_TEXTURE2D_LOD(_ParallaxMap, sampler_ParallaxMap, BTMapUV(positionWS0), 0);
+				float3 positionOS = input.positionOS.xyz + input.normalOS * BTDisplacement(par.w, input.uv, input.color.a);
+				float3 positionWS = TransformObjectToWorld(positionOS);
 
+				output.positionWS = positionWS;
+				output.positionCS = TransformWorldToHClip(positionWS);
+				output.normalWS = TransformObjectToWorldNormal(input.normalOS);
+				output.parallax = par.rgb;
+				output.mapUV = BTMapUV(positionWS);
+				return output;
+			}
 
-// vs beb24ac1411880e3: 6 retail keyword combination(s)
-void vs_beb24ac1411880e3_impl(
-  float4 v0 : POSITION0,
-  float3 v1 : NORMAL0,
-  float2 v2 : TEXCOORD0,
-  float4 v3 : COLOR0,
-  inout float4 o0 : SV_POSITION0,
-  inout float4 o1 : TEXCOORD0,
-  inout float4 o2 : TEXCOORD1,
-  inout float2 o3 : TEXCOORD2,
-  inout float2 p3 : TEXCOORD3,
-  inout float4 o4 : TEXCOORD8)
-{
-  float4 r0,r1,r2;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+			half4 frag(Varyings input) : SV_Target
+			{
+				half4 base = SAMPLE_TEXTURE2D(_BaseColormap, sampler_BaseColormap, input.mapUV);
+				half4 tint = _TintSaturation;
+				half4 inverted = 1.0 - base;
+				half4 tinted = 1.0 - (inverted + inverted) * (1.0 - tint);
+				half4 saturated = (tint + tint) * base;
+				half luma = dot(base.rgb, half3(0.2126, 0.7152, 0.0722));
+				half3 albedo = (luma < 0.5 ? saturated : tinted).rgb;
+			#ifdef _DETAIL
+				albedo *= SAMPLE_TEXTURE2D(_DetailColormap, sampler_DetailColormap, input.mapUV * 12.0).rgb;
+			#endif
 
-  r0.xy = float2(-0.5,-0.5) + v2.xy;
-  r0.xy = r0.xy + r0.xy;
-  r0.x = max(abs(r0.x), abs(r0.y));
-  r0.x = -_ReduceByUVBorderLength + r0.x;
-  r0.y = 1 + -_ReduceByUVBorderLength;
-  r0.x = saturate(r0.x / r0.y);
-  r0.x = _ReduceByUVBorder * -r0.x + 1;
-  r0.yz = float2(unity_ObjectToWorld[0][1], unity_ObjectToWorld[2][1]) * v0.yy;
-  r0.yz = float2(unity_ObjectToWorld[0][0], unity_ObjectToWorld[2][0]) * v0.xx + r0.yz;
-  r0.yz = float2(unity_ObjectToWorld[0][2], unity_ObjectToWorld[2][2]) * v0.zz + r0.yz;
-  r0.yz = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.yz;
-  r0.yz = -_Anchor.xz + r0.yz;
-  r0.yz = _MapScaleOffset.zw + r0.yz;
-  r0.yz = r0.yz / _MapScaleOffset.xy;
-  r0.yz = r0.yz * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
-  r1.xyzw = _ParallaxMap.SampleLevel(sampler_ParallaxMap, r0.yz, 0).xyzw;
-  r0.y = _Parallax * r1.w;
-  o2.xyz = r1.xyz;
-  r0.y = unity_WorldToObject[1][1] * r0.y;
-  r0.z = -1 + v3.w;
-  r0.z = _ReduceByVertexAlpha * r0.z + 1;
-  r0.y = r0.y * r0.z;
-  r0.x = r0.y * r0.x;
-  r0.xyz = v1.xyz * r0.xxx + v0.xyz;
-  r1.xyzw = float4(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1], unity_ObjectToWorld[3][1]) * r0.yyyy;
-  r1.xyzw = float4(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0], unity_ObjectToWorld[3][0]) * r0.xxxx + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2], unity_ObjectToWorld[3][2]) * r0.zzzz + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3], unity_ObjectToWorld[3][3]) + r1.xyzw;
-  r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
-  r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
-  r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
-  r1.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
-  o0.xyzw = r1.xyzw;
-  r2.xyz = float3(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1]) * r0.yyy;
-  r0.xyw = float3(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0]) * r0.xxx + r2.xyz;
-  r0.xyz = float3(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2]) * r0.zzz + r0.xyw;
-  r0.xyz = float3(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3]) * v0.www + r0.xyz;
-  r2.xyz = _WorldSpaceCameraPos.xyz + -r0.xyz;
-  r0.w = dot(r2.xyz, r2.xyz);
-  o1.w = sqrt(r0.w);
-  o1.xyz = r0.xyz;
-  r0.xy = -_Anchor.xz + r0.xz;
-  r0.xy = _MapScaleOffset.zw + r0.xy;
-  r0.xy = r0.xy / _MapScaleOffset.xy;
-  p3.xy = r0.xy * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
-  o3.xy = r0.xy;
-  r0.x = _ProjectionParams.x * r1.y;
-  r0.w = 0.5 * r0.x;
-  r0.xz = float2(0.5,0.5) * r1.xw;
-  o4.zw = r1.zw;
-  o4.xy = r0.xw + r0.zz;
-  return;
-}
+				// The layer-1 normal comes from the heightmap's RGB channels, packed (x, z, height).
+				float2 bumped = float2(1.0 - 2.0 * input.parallax.x, 2.0 * input.parallax.y - 1.0);
+				half3 normalTS = normalize(half3(bumped.x, bumped.y, 1.0 - length(bumped)));
 
+				half3 normalWS = normalize(input.normalWS);
+				half3 tangent = normalize(cross(abs(normalWS.y) < 0.99 ? half3(0, 1, 0) : half3(1, 0, 0), normalWS));
+				half3 bitangent = cross(normalWS, tangent);
+				half3 nWS = normalize(tangent * normalTS.x + bitangent * normalTS.y + normalWS * normalTS.z);
 
-// ps 8973c024e3c27e2d: 3 retail keyword combination(s)
-void ps_8973c024e3c27e2d_impl(
-  float4 v0 : SV_POSITION0,
-  float4 v1 : TEXCOORD0,
-  float4 v2 : TEXCOORD1,
-  float2 v3 : TEXCOORD2,
-  float2 w3 : TEXCOORD3,
-  inout float4 o0 : SV_Target0,
-  inout float4 o1 : SV_Target1,
-  inout float4 o2 : SV_Target2,
-  inout float4 o3 : SV_Target3)
-{
-  float4 r0,r1,r2,r3;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+				SurfaceData surface = (SurfaceData)0;
+				surface.albedo = albedo;
+				surface.alpha = 1.0;
+				surface.specular = 0.0;
+				surface.metallic = 0.0;
+				surface.smoothness = 0.0;
+				surface.occlusion = 1.0;
+				surface.normalTS = half3(0, 0, 1);
+				surface.emission = 0.0;
 
-  r0.xyzw = float4(1,1,1,1) + -_TintSaturation.xyzw;
-  r1.xyzw = _BaseColormap.Sample(sampler_BaseColormap, w3.xy).xyzw;
-  r2.xyzw = float4(1,1,1,1) + -r1.xyzw;
-  r2.xyzw = r2.xyzw + r2.xyzw;
-  r0.xyzw = -r2.xyzw * r0.xyzw + float4(1,1,1,1);
-  r2.x = dot(r1.xyz, float3(0.212599993,0.715200007,0.0722000003));
-  r2.x = cmp(r2.x < 0.5);
-  r3.xyzw = _TintSaturation.xyzw + _TintSaturation.xyzw;
-  r1.xyzw = r3.xyzw * r1.xyzw;
-  r0.xyzw = r2.xxxx ? r1.xyzw : r0.xyzw;
-  r1.xy = float2(12,12) * w3.xy;
-  r1.xyzw = _DetailColormap.Sample(sampler_DetailColormap, r1.xy).xyzw;
-  o0.xyzw = r1.xyzw * r0.xyzw;
-  o1.xyzw = float4(0,0.5,0.100000001,0);
-  r0.xy = v2.xy * float2(-1,1) + float2(1,0);
-  r0.xz = r0.xy * float2(2,2) + float2(-1,-1);
-  r0.w = dot(r0.xz, r0.xz);
-  r0.w = sqrt(r0.w);
-  r0.y = 1 + -r0.w;
-  r0.w = dot(r0.xyz, r0.xyz);
-  r0.w = rsqrt(r0.w);
-  r0.xyz = r0.xyz * r0.www;
-  r0.xyz = max(float3(-1,-1,-1), r0.xyz);
-  r0.xyz = min(float3(1,1,1), r0.xyz);
-  r0.w = dot(r0.xyz, r0.xyz);
-  r0.w = rsqrt(r0.w);
-  r0.xyz = r0.xyz * r0.www;
-  o2.xyz = r0.xyz * float3(0.5,0.5,0.5) + float3(0.5,0.5,0.5);
-  o2.w = 0;
-  o3.xyzw = float4(0,0,0,0);
-  return;
-}
-
-
-// ps c7f5ed096bb15c39: 3 retail keyword combination(s)
-void ps_c7f5ed096bb15c39_impl(
-  float4 v0 : SV_POSITION0,
-  float4 v1 : TEXCOORD0,
-  float4 v2 : TEXCOORD1,
-  float2 v3 : TEXCOORD2,
-  float2 w3 : TEXCOORD3,
-  float4 v4 : TEXCOORD8,
-  inout float4 o0 : SV_Target0,
-  inout float4 o1 : SV_Target1,
-  inout float4 o2 : SV_Target2,
-  inout float4 o3 : SV_Target3)
-{
-  float4 r0,r1,r2,r3;
-  uint4 bitmask, uiDest;
-  float4 fDest;
-
-  r0.xyzw = float4(1,1,1,1) + -_TintSaturation.xyzw;
-  r1.xyzw = _BaseColormap.Sample(sampler_BaseColormap, w3.xy).xyzw;
-  r2.xyzw = float4(1,1,1,1) + -r1.xyzw;
-  r2.xyzw = r2.xyzw + r2.xyzw;
-  r0.xyzw = -r2.xyzw * r0.xyzw + float4(1,1,1,1);
-  r2.x = dot(r1.xyz, float3(0.212599993,0.715200007,0.0722000003));
-  r2.x = cmp(r2.x < 0.5);
-  r3.xyzw = _TintSaturation.xyzw + _TintSaturation.xyzw;
-  r1.xyzw = r3.xyzw * r1.xyzw;
-  r0.xyzw = r2.xxxx ? r1.xyzw : r0.xyzw;
-  r1.xy = float2(12,12) * w3.xy;
-  r1.xyzw = _DetailColormap.Sample(sampler_DetailColormap, r1.xy).xyzw;
-  o0.xyzw = r1.xyzw * r0.xyzw;
-  o1.xyzw = float4(0,0.5,0.100000001,0);
-  r0.xy = v2.xy * float2(-1,1) + float2(1,0);
-  r0.xz = r0.xy * float2(2,2) + float2(-1,-1);
-  r0.w = dot(r0.xz, r0.xz);
-  r0.w = sqrt(r0.w);
-  r0.y = 1 + -r0.w;
-  r0.w = dot(r0.xyz, r0.xyz);
-  r0.w = rsqrt(r0.w);
-  r0.xyz = r0.xyz * r0.www;
-  r0.xyz = max(float3(-1,-1,-1), r0.xyz);
-  r0.xyz = min(float3(1,1,1), r0.xyz);
-  r0.w = dot(r0.xyz, r0.xyz);
-  r0.w = rsqrt(r0.w);
-  r0.xyz = r0.xyz * r0.www;
-  o2.xyz = r0.xyz * float3(0.5,0.5,0.5) + float3(0.5,0.5,0.5);
-  o2.w = 0;
-  o3.xyzw = float4(0,0,0,0);
-  return;
-}
-
-
-v2f vert(appdata v)
-{
-	v2f o = (v2f)0;
-#if !defined(SHADOWS_SCREEN)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float2 o3 = 0;
-		float2 p3 = 0;
-		vs_7f51a7baf524e070_impl(v.position0, v.normal0.xyz, v.texcoord0.xy, v.color0, o0, o1, o2, o3, p3);
-		o.sv_position = o0;
-		o.texcoord0 = o1;
-		o.texcoord1 = o2;
-		o.texcoord2.xy = o3;
-		o.texcoord3.xy = p3;
-	}
-#elif defined(SHADOWS_SCREEN)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float2 o3 = 0;
-		float2 p3 = 0;
-		float4 o4 = 0;
-		vs_beb24ac1411880e3_impl(v.position0, v.normal0.xyz, v.texcoord0.xy, v.color0, o0, o1, o2, o3, p3, o4);
-		o.sv_position = o0;
-		o.texcoord0 = o1;
-		o.texcoord1 = o2;
-		o.texcoord2.xy = o3;
-		o.texcoord3.xy = p3;
-		o.texcoord8 = o4;
-	}
-#else
-	{ o = (v2f)0; }
-#endif
-	return o;
-}
-
-fout frag(v2f i)
-{
-	fout r;
-#if !defined(SHADOWS_SCREEN)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		ps_8973c024e3c27e2d_impl(i.sv_position, i.texcoord0, i.texcoord1, i.texcoord2.xy, i.texcoord3.xy, o0, o1, o2, o3);
-		r.t0 = o0;
-		r.t1 = o1;
-		r.t2 = o2;
-		r.t3 = o3;
-	}
-#elif defined(SHADOWS_SCREEN)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		ps_c7f5ed096bb15c39_impl(i.sv_position, i.texcoord0, i.texcoord1, i.texcoord2.xy, i.texcoord3.xy, i.texcoord8, o0, o1, o2, o3);
-		r.t0 = o0;
-		r.t1 = o1;
-		r.t2 = o2;
-		r.t3 = o3;
-	}
-#else
-	{ r = (fout)0; }
-#endif
-	return r;
-}
-			ENDCG
+				InputData inputData = (InputData)0;
+				inputData.positionWS = input.positionWS;
+				inputData.positionCS = input.positionCS;
+				inputData.normalWS = nWS;
+				inputData.geometricNormalWS = nWS;
+				inputData.viewDirectionWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
+				inputData.shadowCoord = TransformWorldToShadowCoord(input.positionWS);
+				inputData.fogCoord = ComputeFogFactor(input.positionCS.z);
+				inputData.vertexLighting = half3(0, 0, 0);
+				// x PI: a23's GlobalIllumination multiplies by brdfData.diffuse, which now carries 1/pi; the ambient probe
+				// keeps a22's scale (BTUrpLightBridge restores divideBakedOutputByPI), as in BTUrpCommon.hlsl.
+				inputData.bakedGI = SampleSH(nWS) * PI;
+				inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+				inputData.shadowMask = half4(1, 1, 1, 1);
+				inputData.preExposureMultiplier = 1.0;
+				return UniversalFragmentPBR(inputData, surface, false, true, false, false, true, false, true);
+			}
+			ENDHLSL
 		}
+
 		Pass
 		{
 			Name "ShadowCaster"
 			Tags { "LightMode"="ShadowCaster" "ShadowSupport"="true" }
 			ZWrite On
 
-			CGPROGRAM
-			#pragma vertex vert
-			#pragma fragment frag
-			#pragma target 4.0
-			#pragma multi_compile _ SHADOWS_CUBE
-			#pragma multi_compile _ SHADOWS_DEPTH
+			HLSLPROGRAM
+			#pragma target 4.5
+			#pragma vertex vertShadow
+			#pragma fragment fragShadow
 			#pragma multi_compile _ _WATER_OFF
+			#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
-#define cmp -
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpSpace.hlsl"
 
-Texture2D _ParallaxMap;
-SamplerState sampler_ParallaxMap;
+			TEXTURE2D(_ParallaxMap); SAMPLER(sampler_ParallaxMap);
 
-float4 _BaseColormap_ST;
-float4 _MapScaleOffset;
-float3 _Anchor;
-float _Parallax;
-float _ReduceByVertexAlpha;
-float _ReduceByUVBorder;
-float _ReduceByUVBorderLength;
+			// Set per shadow-caster draw by URP's ShadowUtils.
+			float3 _LightDirection;
+			float3 _LightPosition;
 
-struct appdata
-{
-	float4 position0 : POSITION0;
-	float4 color0 : COLOR0;
-	float4 normal0 : NORMAL0;
-	float4 texcoord0 : TEXCOORD0;
-};
+			CBUFFER_START(UnityPerMaterial)
+				float4 _BaseColormap_ST;
+				float4 _MapScaleOffset;
+				float4 _Anchor;
+				float4 _TintSaturation;
+				float4 _DetailColormap_ST;
+				float _Parallax;
+				float _ReduceByVertexAlpha;
+				float _ReduceByUVBorder;
+				float _ReduceByUVBorderLength;
+			CBUFFER_END
 
-#if defined(SHADOWS_DEPTH)
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-};
-#elif !defined(SHADOWS_DEPTH)
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-};
-#else
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-};
-#endif
+			struct Attributes
+			{
+				float4 positionOS : POSITION;
+				float3 normalOS   : NORMAL;
+				float4 color      : COLOR;
+				float2 uv         : TEXCOORD0;
+			};
 
-struct fout
-{
-	float4 t0 : SV_Target0;
-};
+			struct Varyings
+			{
+				float4 positionCS : SV_POSITION;
+			};
 
-// vs 2b383771762fcc7b: 1 retail keyword combination(s)
-void vs_2b383771762fcc7b_impl(
-  float4 v0 : POSITION0,
-  float3 v1 : NORMAL0,
-  float2 v2 : TEXCOORD0,
-  float4 v3 : COLOR0,
-  inout float4 o0 : SV_POSITION0)
-{
-  float4 r0,r1,r2;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+			float2 BTMapUV(float3 positionWS)
+			{
+				float2 p = (positionWS.xz - _Anchor.xz + _MapScaleOffset.zw) / _MapScaleOffset.xy;
+				return p * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
+			}
 
-  r0.xy = float2(unity_ObjectToWorld[0][1], unity_ObjectToWorld[2][1]) * v0.yy;
-  r0.xy = float2(unity_ObjectToWorld[0][0], unity_ObjectToWorld[2][0]) * v0.xx + r0.xy;
-  r0.xy = float2(unity_ObjectToWorld[0][2], unity_ObjectToWorld[2][2]) * v0.zz + r0.xy;
-  r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xy;
-  r0.xy = -_Anchor.xz + r0.xy;
-  r0.xy = _MapScaleOffset.zw + r0.xy;
-  r0.xy = r0.xy / _MapScaleOffset.xy;
-  r0.xy = r0.xy * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
-  r0.xyzw = _ParallaxMap.SampleLevel(sampler_ParallaxMap, r0.xy, 0).xyzw;
-  r1.x = dot(r0.xyz, float3(unity_WorldToObject[0][0], unity_WorldToObject[1][0], unity_WorldToObject[2][0]));
-  r1.y = dot(r0.xyz, float3(unity_WorldToObject[0][1], unity_WorldToObject[1][1], unity_WorldToObject[2][1]));
-  r1.z = dot(r0.xyz, float3(unity_WorldToObject[0][2], unity_WorldToObject[1][2], unity_WorldToObject[2][2]));
-  r0.x = _Parallax * r0.w;
-  r0.x = unity_WorldToObject[1][1] * r0.x;
-  r0.y = dot(r1.xyz, r1.xyz);
-  r0.y = rsqrt(r0.y);
-  r0.yzw = r1.xyz * r0.yyy;
-  r1.x = -1 + v3.w;
-  r1.x = _ReduceByVertexAlpha * r1.x + 1;
-  r0.x = r1.x * r0.x;
-  r1.xy = float2(-0.5,-0.5) + v2.xy;
-  r1.xy = r1.xy + r1.xy;
-  r1.x = max(abs(r1.x), abs(r1.y));
-  r1.x = -_ReduceByUVBorderLength + r1.x;
-  r1.y = 1 + -_ReduceByUVBorderLength;
-  r1.x = saturate(r1.x / r1.y);
-  r1.x = _ReduceByUVBorder * -r1.x + 1;
-  r0.x = r0.x * r1.x + v0.y;
-  r1.xyzw = float4(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1], unity_ObjectToWorld[3][1]) * r0.xxxx;
-  r1.xyzw = float4(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0], unity_ObjectToWorld[3][0]) * v0.xxxx + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2], unity_ObjectToWorld[3][2]) * v0.zzzz + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3], unity_ObjectToWorld[3][3]) * v0.wwww + r1.xyzw;
-  r2.xyz = -r1.xyz * _WorldSpaceLightPos0.www + _WorldSpaceLightPos0.xyz;
-  r0.x = dot(r2.xyz, r2.xyz);
-  r0.x = rsqrt(r0.x);
-  r2.xyz = r2.xyz * r0.xxx;
-  r0.x = dot(r0.yzw, r2.xyz);
-  r0.x = -r0.x * r0.x + 1;
-  r0.x = sqrt(r0.x);
-  r0.x = unity_LightShadowBias.z * r0.x;
-  r0.xyz = -r0.yzw * r0.xxx + r1.xyz;
-  r0.w = cmp(unity_LightShadowBias.z != 0.000000);
-  r0.xyz = r0.www ? r0.xyz : r1.xyz;
-  r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
-  r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r2.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r2.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r0.xyzw;
-  r1.x = unity_LightShadowBias.x / r0.w;
-  r1.x = min(0, r1.x);
-  r1.x = max(-1, r1.x);
-  r0.z = r1.x + r0.z;
-  r1.x = min(r0.z, r0.w);
-  o0.xyw = r0.xyw;
-  r0.x = r1.x + -r0.z;
-  o0.z = unity_LightShadowBias.y * r0.x + r0.z;
-  return;
-}
+			float BTDisplacement(float height, float2 uv, float vertexAlpha)
+			{
+				float4x4 worldToObject = GetWorldToObjectMatrix();
+				float d = _Parallax * height * worldToObject[1][1];
+				d *= 1.0 + _ReduceByVertexAlpha * (vertexAlpha - 1.0);
+				float border = saturate((2.0 * max(abs(uv.x - 0.5), abs(uv.y - 0.5)) - _ReduceByUVBorderLength)
+					/ max(1.0 - _ReduceByUVBorderLength, 1e-4));
+				return d * (1.0 - _ReduceByUVBorder * border);
+			}
 
+			// The retail shadow pass displaces object-space Y before the light bias is applied.
+			Varyings vertShadow(Attributes input)
+			{
+				Varyings output = (Varyings)0;
+				float3 positionOS = input.positionOS.xyz;
+				float h = SAMPLE_TEXTURE2D_LOD(_ParallaxMap, sampler_ParallaxMap, BTMapUV(TransformObjectToWorld(positionOS)), 0).w;
+				positionOS.y += BTDisplacement(h, input.uv, input.color.a);
 
-// vs d45b65a7a1985aa1: 1 retail keyword combination(s)
-void vs_d45b65a7a1985aa1_impl(
-  float4 v0 : POSITION0,
-  float3 v1 : NORMAL0,
-  float2 v2 : TEXCOORD0,
-  float4 v3 : COLOR0,
-  inout float4 o0 : SV_POSITION0)
-{
-  float4 r0,r1,r2;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+				float3 positionWS = TransformObjectToWorld(positionOS);
+				float3 normalWS = normalize(TransformObjectToWorldNormal(input.normalOS));
+				float3 lightDir = _LightDirection;
+				#if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+				lightDir = normalize(_LightPosition - positionWS);
+				#endif
+				float3 biased = ApplyShadowBias(positionWS, normalWS, lightDir);
+				output.positionCS = TransformWorldToHClip(biased);
+				#if UNITY_REVERSED_Z
+				output.positionCS.z = min(output.positionCS.z, UNITY_NEAR_CLIP_VALUE);
+				#else
+				output.positionCS.z = max(output.positionCS.z, UNITY_NEAR_CLIP_VALUE);
+				#endif
+				return output;
+			}
 
-  r0.xy = float2(unity_ObjectToWorld[0][1], unity_ObjectToWorld[2][1]) * v0.yy;
-  r0.xy = float2(unity_ObjectToWorld[0][0], unity_ObjectToWorld[2][0]) * v0.xx + r0.xy;
-  r0.xy = float2(unity_ObjectToWorld[0][2], unity_ObjectToWorld[2][2]) * v0.zz + r0.xy;
-  r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xy;
-  r0.xy = -_Anchor.xz + r0.xy;
-  r0.xy = _MapScaleOffset.zw + r0.xy;
-  r0.xy = r0.xy / _MapScaleOffset.xy;
-  r0.xy = r0.xy * _BaseColormap_ST.xy + _BaseColormap_ST.zw;
-  r0.xyzw = _ParallaxMap.SampleLevel(sampler_ParallaxMap, r0.xy, 0).xyzw;
-  r1.x = dot(r0.xyz, float3(unity_WorldToObject[0][0], unity_WorldToObject[1][0], unity_WorldToObject[2][0]));
-  r1.y = dot(r0.xyz, float3(unity_WorldToObject[0][1], unity_WorldToObject[1][1], unity_WorldToObject[2][1]));
-  r1.z = dot(r0.xyz, float3(unity_WorldToObject[0][2], unity_WorldToObject[1][2], unity_WorldToObject[2][2]));
-  r0.x = _Parallax * r0.w;
-  r0.x = unity_WorldToObject[1][1] * r0.x;
-  r0.y = dot(r1.xyz, r1.xyz);
-  r0.y = rsqrt(r0.y);
-  r0.yzw = r1.xyz * r0.yyy;
-  r1.x = -1 + v3.w;
-  r1.x = _ReduceByVertexAlpha * r1.x + 1;
-  r0.x = r1.x * r0.x;
-  r1.xy = float2(-0.5,-0.5) + v2.xy;
-  r1.xy = r1.xy + r1.xy;
-  r1.x = max(abs(r1.x), abs(r1.y));
-  r1.x = -_ReduceByUVBorderLength + r1.x;
-  r1.y = 1 + -_ReduceByUVBorderLength;
-  r1.x = saturate(r1.x / r1.y);
-  r1.x = _ReduceByUVBorder * -r1.x + 1;
-  r0.x = r0.x * r1.x + v0.y;
-  r1.xyzw = float4(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1], unity_ObjectToWorld[3][1]) * r0.xxxx;
-  r1.xyzw = float4(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0], unity_ObjectToWorld[3][0]) * v0.xxxx + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2], unity_ObjectToWorld[3][2]) * v0.zzzz + r1.xyzw;
-  r1.xyzw = float4(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3], unity_ObjectToWorld[3][3]) * v0.wwww + r1.xyzw;
-  r2.xyz = -r1.xyz * _WorldSpaceLightPos0.www + _WorldSpaceLightPos0.xyz;
-  r0.x = dot(r2.xyz, r2.xyz);
-  r0.x = rsqrt(r0.x);
-  r2.xyz = r2.xyz * r0.xxx;
-  r0.x = dot(r0.yzw, r2.xyz);
-  r0.x = -r0.x * r0.x + 1;
-  r0.x = sqrt(r0.x);
-  r0.x = unity_LightShadowBias.z * r0.x;
-  r0.xyz = -r0.yzw * r0.xxx + r1.xyz;
-  r0.w = cmp(unity_LightShadowBias.z != 0.000000);
-  r0.xyz = r0.www ? r0.xyz : r1.xyz;
-  r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
-  r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r2.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r2.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r0.xyzw;
-  r1.x = min(r0.z, r0.w);
-  r1.x = r1.x + -r0.z;
-  o0.z = unity_LightShadowBias.y * r1.x + r0.z;
-  o0.xyw = r0.xyw;
-  return;
-}
-
-
-// ps 8dc2c81abf29c14b: 2 retail keyword combination(s)
-void ps_8dc2c81abf29c14b_impl(
-  float4 v0 : SV_POSITION0,
-  inout float4 o0 : SV_Target0)
-{
-  o0.xyzw = float4(0,0,0,0);
-  return;
-}
-
-
-v2f vert(appdata v)
-{
-	v2f o = (v2f)0;
-#if defined(SHADOWS_DEPTH)
-	{
-		float4 o0 = 0;
-		vs_2b383771762fcc7b_impl(v.position0, v.normal0.xyz, v.texcoord0.xy, v.color0, o0);
-		o.sv_position = o0;
-	}
-#elif !defined(SHADOWS_DEPTH)
-	{
-		float4 o0 = 0;
-		vs_d45b65a7a1985aa1_impl(v.position0, v.normal0.xyz, v.texcoord0.xy, v.color0, o0);
-		o.sv_position = o0;
-	}
-#else
-	{ o = (v2f)0; }
-#endif
-	return o;
-}
-
-fout frag(v2f i)
-{
-	fout r;
-#if 1
-	{
-		float4 o0 = 0;
-		ps_8dc2c81abf29c14b_impl(i.sv_position, o0);
-		r.t0 = o0;
-	}
-#else
-	{ r = (fout)0; }
-#endif
-	return r;
-}
-			ENDCG
+			half4 fragShadow(Varyings input) : SV_Target
+			{
+				return 0;
+			}
+			ENDHLSL
 		}
 	}
 }

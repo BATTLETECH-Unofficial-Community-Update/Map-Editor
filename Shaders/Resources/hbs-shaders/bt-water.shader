@@ -18,19 +18,18 @@ Shader "BattleTech Water"
 	}
 	SubShader
 	{
-		Tags { "Queue"="Geometry+1" "RenderType"="Geometry" }
+		Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Geometry+1" "RenderType"="Geometry" }
 		Pass
 		{
-			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" }
+			Name "UniversalForward"
+			Tags { "LightMode"="UniversalForwardOnly" }
 			Blend SrcAlpha OneMinusSrcAlpha
 			ZWrite On
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 5.0
-			#pragma multi_compile _ DIRECTIONAL
 			#pragma multi_compile _ LIGHTPROBE_SH
 			#pragma multi_compile _ _BT_CUSTOM_REFLECTION
 			#pragma multi_compile _ _BT_VFXLIGHT
@@ -40,27 +39,33 @@ Shader "BattleTech Water"
 			#pragma multi_compile _ _JUNGLE
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _OVERLAY_RAIN
+#define DIRECTIONAL 1
+
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+// URP: the BiRP built-in the forward-base programs read for the main light (URP names it _MainLightPosition); BTFogScatteringFeature publishes the sun as _WorldSpaceLightPos0 and _LightColor0 (d3-visual-fix-34, -39).
+float4 _WorldSpaceLightPos0;
 
 #define cmp -
 
-Texture2D _BT_TerrainHeight;
-SamplerState sampler_BT_TerrainHeight;
-Texture2D _CameraDepthTexture;
-SamplerState sampler_CameraDepthTexture;
-Texture2D _BT_TerrainFlow;
-SamplerState sampler_BT_TerrainFlow;
-Texture2D _BumpMap;
-SamplerState sampler_BumpMap;
-Texture2D _MainTex;
-SamplerState sampler_MainTex;
-TextureCube _BT_Reflection;
-SamplerState sampler_BT_Reflection;
-Texture2D _BT_BlurTexture;
-SamplerState sampler_BT_BlurTexture;
-Texture2D _BT_RainDrop;
-SamplerState sampler_BT_RainDrop;
+TEXTURE2D(_BT_TerrainHeight);
+SAMPLER(sampler_BT_TerrainHeight);
+TEXTURE2D(_CameraDepthTexture);
+SAMPLER(sampler_CameraDepthTexture);
+TEXTURE2D(_BT_TerrainFlow);
+SAMPLER(sampler_BT_TerrainFlow);
+TEXTURE2D(_BumpMap);
+SAMPLER(sampler_BumpMap);
+TEXTURE2D(_MainTex);
+SAMPLER(sampler_MainTex);
+TEXTURECUBE(_BT_Reflection);
+SAMPLER(sampler_BT_Reflection);
+TEXTURE2D(_BT_BlurTexture);
+SAMPLER(sampler_BT_BlurTexture);
+TEXTURE2D(_BT_RainDrop);
+SAMPLER(sampler_BT_RainDrop);
 Texture3D<int4> _BT_ListEntries;
-SamplerState sampler_BT_ListEntries;
+SAMPLER(sampler_BT_ListEntries);
 struct _BT_LightBuffer_t { float val[16]; };
 StructuredBuffer<_BT_LightBuffer_t> _BT_LightBuffer;
 struct _BT_LinkListBuffer_t { uint val[1]; };
@@ -345,7 +350,7 @@ void vs_f4d4c295183791df_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r0.zw;
   r0.zw = r2.xy ? r0.zw : r2.zw;
-  r0.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r0.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r0.z = cmp(r0.z < r1.w);
   [branch] if (r0.z != 0) {
     r0.z = dot(r0.xy, r0.xy);
@@ -509,7 +514,7 @@ void vs_94ad8e8e856982df_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r0.zw;
   r0.zw = r2.xy ? r0.zw : r2.zw;
-  r0.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r0.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r0.z = cmp(r0.z < r1.w);
   [branch] if (r0.z != 0) {
     r0.z = dot(r0.xy, r0.xy);
@@ -643,7 +648,7 @@ void ps_7c00e4f2babca196_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -658,7 +663,7 @@ void ps_7c00e4f2babca196_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -666,7 +671,7 @@ void ps_7c00e4f2babca196_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -674,8 +679,8 @@ void ps_7c00e4f2babca196_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -691,8 +696,8 @@ void ps_7c00e4f2babca196_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -716,8 +721,8 @@ void ps_7c00e4f2babca196_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -762,13 +767,13 @@ void ps_7c00e4f2babca196_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.xy * r2.ww;
   r2.xy = r2.xy * r2.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r0.xy = r5.xy * r2.xx + r0.xy;
-  r2.xyw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r3.w = dot(r3.xyz, r1.yzw);
@@ -795,7 +800,7 @@ void ps_7c00e4f2babca196_impl(
   r3.w = -r0.y * 0.699999988 + 1.70000005;
   r3.w = r3.w * r0.y;
   r3.w = 6 * r3.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
   r4.w = -1 + r6.w;
   r4.w = unity_SpecCube0_HDR.w * r4.w + 1;
   r4.w = log2(r4.w);
@@ -821,7 +826,7 @@ void ps_7c00e4f2babca196_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r5.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r3.w).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r3.w).xyzw;
     r3.w = -1 + r5.w;
     r3.w = unity_SpecCube1_HDR.w * r3.w + 1;
     r3.w = log2(r3.w);
@@ -938,7 +943,7 @@ void ps_e4fb868d79a970f9_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -953,7 +958,7 @@ void ps_e4fb868d79a970f9_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -961,7 +966,7 @@ void ps_e4fb868d79a970f9_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -969,8 +974,8 @@ void ps_e4fb868d79a970f9_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -986,8 +991,8 @@ void ps_e4fb868d79a970f9_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -1011,8 +1016,8 @@ void ps_e4fb868d79a970f9_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -1057,13 +1062,13 @@ void ps_e4fb868d79a970f9_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r2.yz = r2.xx * r1.zw;
   r1.zw = r1.zw * r2.xx + r0.xy;
-  r1.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.zw).x;
   r1.z = _ZBufferParams.x * r1.z + _ZBufferParams.y;
   r1.z = 1 / r1.z;
   r1.z = cmp(v8.w < r1.z);
   r1.z = r1.z ? 1.000000 : 0;
   r0.xy = r2.yz * r1.zz + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r1.z = dot(r4.xyz, r3.xyz);
@@ -1096,7 +1101,7 @@ void ps_e4fb868d79a970f9_impl(
   r1.z = -r0.y * 0.699999988 + 1.70000005;
   r1.z = r1.z * r0.y;
   r1.z = 6 * r1.z;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
   r1.w = -1 + r8.w;
   r1.w = unity_SpecCube0_HDR.w * r1.w + 1;
   r1.w = log2(r1.w);
@@ -1122,7 +1127,7 @@ void ps_e4fb868d79a970f9_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
     r1.z = -1 + r6.w;
     r1.z = unity_SpecCube1_HDR.w * r1.z + 1;
     r1.z = log2(r1.z);
@@ -1247,8 +1252,8 @@ void ps_7bbda9eb948e4d66_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -1263,8 +1268,8 @@ void ps_7bbda9eb948e4d66_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -1292,8 +1297,8 @@ void ps_7bbda9eb948e4d66_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -1315,8 +1320,8 @@ void ps_7bbda9eb948e4d66_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -1413,7 +1418,7 @@ void ps_7bbda9eb948e4d66_impl(
   r0.w = dot(r3.xyz, r2.yzw);
   r0.w = r0.w + r0.w;
   r2.xyz = r2.yzw * -r0.www + r3.xyz;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.z * -2 + 3;
   r1.x = r1.z * r1.z;
@@ -1425,7 +1430,7 @@ void ps_7bbda9eb948e4d66_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -1434,13 +1439,13 @@ void ps_7bbda9eb948e4d66_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -1487,8 +1492,8 @@ void ps_beb9ec5f1f89abc6_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -1503,8 +1508,8 @@ void ps_beb9ec5f1f89abc6_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -1532,8 +1537,8 @@ void ps_beb9ec5f1f89abc6_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -1555,8 +1560,8 @@ void ps_beb9ec5f1f89abc6_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -1658,7 +1663,7 @@ void ps_beb9ec5f1f89abc6_impl(
   r0.w = dot(r2.yzw, r3.xyz);
   r0.w = r0.w + r0.w;
   r2.xyz = r3.xyz * -r0.www + r2.yzw;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.z * -2 + 3;
   r1.x = r1.z * r1.z;
@@ -1670,7 +1675,7 @@ void ps_beb9ec5f1f89abc6_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -1679,13 +1684,13 @@ void ps_beb9ec5f1f89abc6_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -1724,7 +1729,7 @@ void ps_94218f075900712b_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -1739,7 +1744,7 @@ void ps_94218f075900712b_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -1747,7 +1752,7 @@ void ps_94218f075900712b_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -1755,8 +1760,8 @@ void ps_94218f075900712b_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -1772,8 +1777,8 @@ void ps_94218f075900712b_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -1797,8 +1802,8 @@ void ps_94218f075900712b_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -1843,13 +1848,13 @@ void ps_94218f075900712b_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.xy;
   r2.xy = r2.xy * r3.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r0.xy = r5.xy * r2.xx + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r0.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
@@ -1878,7 +1883,7 @@ void ps_94218f075900712b_impl(
   r0.y = -r2.x * 0.699999988 + 1.70000005;
   r0.y = r2.x * r0.y;
   r0.y = 6 * r0.y;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
   r2.x = -1 + r6.w;
   r2.x = unity_SpecCube0_HDR.w * r2.x + 1;
   r2.x = log2(r2.x);
@@ -1904,7 +1909,7 @@ void ps_94218f075900712b_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r3.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
     r0.y = -1 + r5.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -2024,7 +2029,7 @@ void ps_3aae73192048044f_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -2039,7 +2044,7 @@ void ps_3aae73192048044f_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -2047,7 +2052,7 @@ void ps_3aae73192048044f_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -2055,8 +2060,8 @@ void ps_3aae73192048044f_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -2072,8 +2077,8 @@ void ps_3aae73192048044f_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -2097,8 +2102,8 @@ void ps_3aae73192048044f_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -2143,13 +2148,13 @@ void ps_3aae73192048044f_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r2.xy * r1.ww;
   r2.xy = r2.xy * r1.ww + r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r2.zw * r1.ww + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r2.xyz = r2.xyz * r5.xyz;
   r2.xyz = r1.xxx * -r2.xyz + r2.xyz;
   r0.x = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
@@ -2184,7 +2189,7 @@ void ps_3aae73192048044f_impl(
   r0.y = -r5.x * 0.699999988 + 1.70000005;
   r0.y = r5.x * r0.y;
   r0.y = 6 * r0.y;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r0.y).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r0.y).xyzw;
   r1.w = -1 + r8.w;
   r1.w = unity_SpecCube0_HDR.w * r1.w + 1;
   r1.w = log2(r1.w);
@@ -2210,7 +2215,7 @@ void ps_3aae73192048044f_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r2.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
     r0.y = -1 + r6.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -2338,8 +2343,8 @@ void ps_89653c44e2cf3884_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -2354,8 +2359,8 @@ void ps_89653c44e2cf3884_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -2383,8 +2388,8 @@ void ps_89653c44e2cf3884_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -2406,8 +2411,8 @@ void ps_89653c44e2cf3884_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -2507,7 +2512,7 @@ void ps_89653c44e2cf3884_impl(
   r3.w = dot(r3.xyz, r2.xyz);
   r3.w = r3.w + r3.w;
   r2.xyz = r2.xyz * -r3.www + r3.xyz;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r3.x = r1.z * -2 + 3;
   r1.z = r1.z * r1.z;
@@ -2519,7 +2524,7 @@ void ps_89653c44e2cf3884_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -2528,13 +2533,13 @@ void ps_89653c44e2cf3884_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.z * r0.y + r0.x;
@@ -2583,8 +2588,8 @@ void ps_c1a733f58142fa2b_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -2599,8 +2604,8 @@ void ps_c1a733f58142fa2b_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -2628,8 +2633,8 @@ void ps_c1a733f58142fa2b_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -2651,8 +2656,8 @@ void ps_c1a733f58142fa2b_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -2758,7 +2763,7 @@ void ps_c1a733f58142fa2b_impl(
   r2.y = dot(r4.xyz, r3.xyz);
   r2.y = r2.y + r2.y;
   r2.yzw = r3.xyz * -r2.yyy + r4.xyz;
-  r2.yzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.yzw, 0.5).xyz;
+  r2.yzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.yzw, 0.5).xyz;
   r2.yzw = _BT_ReflectionIntensity.xxx * r2.yzw;
   r3.x = r1.z * -2 + 3;
   r1.z = r1.z * r1.z;
@@ -2770,7 +2775,7 @@ void ps_c1a733f58142fa2b_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -2779,13 +2784,13 @@ void ps_c1a733f58142fa2b_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.z * r0.y + r0.x;
@@ -2837,14 +2842,14 @@ void ps_8dc28cdc1050f21a_impl(
   r0.zw = cmp(r0.zw < float2(1,1));
   r1.xy = float2(1,1) + -r0.xy;
   r0.xy = r0.zw ? r0.xy : r1.xy;
-  r0.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.xy, 0).x;
+  r0.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.xy, 0).x;
   r0.w = v7.y + -r0.z;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
   r1.x = r0.w * -2 + 3;
   r0.w = r0.w * r0.w;
   r0.w = r1.x * r0.w;
-  r0.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.xy).xy;
+  r0.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.xy).xy;
   r0.xy = r0.xy * float2(2,2) + float2(-1,-1);
   r1.x = dot(v10.xy, v10.xy);
   r1.x = rsqrt(r1.x);
@@ -2852,8 +2857,8 @@ void ps_8dc28cdc1050f21a_impl(
   r2.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
-  r2.xzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
+  r2.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r3.xyz = r3.xyz + -r2.xzw;
@@ -2869,8 +2874,8 @@ void ps_8dc28cdc1050f21a_impl(
   r3.xyzw = frac(r3.xyzw);
   r1.xyzw = r3.xyzw * r1.xyzw;
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r1.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r1.xyz = r1.xyz + -r3.xzw;
@@ -2894,8 +2899,8 @@ void ps_8dc28cdc1050f21a_impl(
   r2.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r0.xyxy * r2.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.xy).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r2.x = r2.x + -r1.w;
@@ -2952,7 +2957,7 @@ void ps_8dc28cdc1050f21a_impl(
   r2.w = -r1.w * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.w;
   r2.w = 6 * r2.w;
-  r4.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
+  r4.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
   r3.w = -1 + r4.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -2978,7 +2983,7 @@ void ps_8dc28cdc1050f21a_impl(
       r7.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r3.xyz = r6.xyz * r4.www + r7.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r3.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r3.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -3100,14 +3105,14 @@ void ps_3a10b173120e3037_impl(
   r0.zw = cmp(r0.zw < float2(1,1));
   r1.xy = float2(1,1) + -r0.xy;
   r0.xy = r0.zw ? r0.xy : r1.xy;
-  r0.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.xy, 0).x;
+  r0.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.xy, 0).x;
   r0.w = v7.y + -r0.z;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
   r1.x = r0.w * -2 + 3;
   r0.w = r0.w * r0.w;
   r0.w = r1.x * r0.w;
-  r0.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.xy).xy;
+  r0.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.xy).xy;
   r0.xy = r0.xy * float2(2,2) + float2(-1,-1);
   r1.x = dot(v10.xy, v10.xy);
   r1.x = rsqrt(r1.x);
@@ -3115,8 +3120,8 @@ void ps_3a10b173120e3037_impl(
   r2.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
-  r2.xzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
+  r2.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r3.xyz = r3.xyz + -r2.xzw;
@@ -3132,8 +3137,8 @@ void ps_3a10b173120e3037_impl(
   r3.xyzw = frac(r3.xyzw);
   r1.xyzw = r3.xyzw * r1.xyzw;
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r1.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r1.xyz = r1.xyz + -r3.xzw;
@@ -3157,8 +3162,8 @@ void ps_3a10b173120e3037_impl(
   r2.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r0.xyxy * r2.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.xy).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r2.x = r2.x + -r1.w;
@@ -3221,7 +3226,7 @@ void ps_3a10b173120e3037_impl(
   r1.w = -r2.w * 0.699999988 + 1.70000005;
   r1.w = r2.w * r1.w;
   r1.w = 6 * r1.w;
-  r5.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r5.xyz, r1.w).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r5.xyz, r1.w).xyzw;
   r3.w = -1 + r5.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -3247,7 +3252,7 @@ void ps_3a10b173120e3037_impl(
       r8.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r3.xyz = r7.xyz * r4.www + r8.xyz;
     }
-    r7.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r3.xyz, r1.w).xyzw;
+    r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r3.xyz, r1.w).xyzw;
     r1.w = -1 + r7.w;
     r1.w = unity_SpecCube1_HDR.w * r1.w + 1;
     r1.w = log2(r1.w);
@@ -3366,8 +3371,8 @@ void ps_a3f3c97088c0c63a_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -3382,8 +3387,8 @@ void ps_a3f3c97088c0c63a_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -3411,8 +3416,8 @@ void ps_a3f3c97088c0c63a_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -3434,8 +3439,8 @@ void ps_a3f3c97088c0c63a_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -3531,7 +3536,7 @@ void ps_a3f3c97088c0c63a_impl(
   r1.x = dot(r3.xyz, r0.xyz);
   r1.x = r1.x + r1.x;
   r0.xyz = r0.xyz * -r1.xxx + r3.xyz;
-  r0.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r0.xyz, 0.5).xyz;
+  r0.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r0.xyz, 0.5).xyz;
   r0.xyz = _BT_ReflectionIntensity.xxx * r0.xyz;
   r1.x = r1.z * -2 + 3;
   r1.z = r1.z * r1.z;
@@ -3573,8 +3578,8 @@ void ps_8e5cbd8936efeb0f_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -3589,8 +3594,8 @@ void ps_8e5cbd8936efeb0f_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -3618,8 +3623,8 @@ void ps_8e5cbd8936efeb0f_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -3641,8 +3646,8 @@ void ps_8e5cbd8936efeb0f_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -3744,7 +3749,7 @@ void ps_8e5cbd8936efeb0f_impl(
   r1.x = dot(r2.yzw, r3.xyz);
   r1.x = r1.x + r1.x;
   r2.xyz = r3.xyz * -r1.xxx + r2.yzw;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r1.x = r1.z * -2 + 3;
   r1.z = r1.z * r1.z;
@@ -3789,14 +3794,14 @@ void ps_d4dca2a1d64b21fc_impl(
   r0.zw = cmp(r0.zw < float2(1,1));
   r1.xy = float2(1,1) + -r0.xy;
   r0.xy = r0.zw ? r0.xy : r1.xy;
-  r0.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.xy, 0).x;
+  r0.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.xy, 0).x;
   r0.w = v7.y + -r0.z;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
   r1.x = r0.w * -2 + 3;
   r0.w = r0.w * r0.w;
   r0.w = r1.x * r0.w;
-  r0.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.xy).xy;
+  r0.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.xy).xy;
   r0.xy = r0.xy * float2(2,2) + float2(-1,-1);
   r1.x = dot(v10.xy, v10.xy);
   r1.x = rsqrt(r1.x);
@@ -3804,8 +3809,8 @@ void ps_d4dca2a1d64b21fc_impl(
   r2.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
-  r2.xzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
+  r2.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r3.xyz = r3.xyz + -r2.xzw;
@@ -3821,8 +3826,8 @@ void ps_d4dca2a1d64b21fc_impl(
   r3.xyzw = frac(r3.xyzw);
   r1.xyzw = r3.xyzw * r1.xyzw;
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r1.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r1.xyz = r1.xyz + -r3.xzw;
@@ -3846,8 +3851,8 @@ void ps_d4dca2a1d64b21fc_impl(
   r2.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r0.xyxy * r2.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.xy).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r2.x = r2.x + -r1.w;
@@ -3905,7 +3910,7 @@ void ps_d4dca2a1d64b21fc_impl(
   r2.w = -r3.x * 0.699999988 + 1.70000005;
   r2.w = r3.x * r2.w;
   r2.w = 6 * r2.w;
-  r5.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r5.xyz, r2.w).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r5.xyz, r2.w).xyzw;
   r3.x = -1 + r5.w;
   r3.x = unity_SpecCube0_HDR.w * r3.x + 1;
   r3.x = log2(r3.x);
@@ -3931,7 +3936,7 @@ void ps_d4dca2a1d64b21fc_impl(
       r8.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r4.xyz = r7.xyz * r3.zzz + r8.xyz;
     }
-    r4.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
+    r4.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
     r2.w = -1 + r4.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -4056,14 +4061,14 @@ void ps_b112fab59172586f_impl(
   r0.zw = cmp(r0.zw < float2(1,1));
   r1.xy = float2(1,1) + -r0.xy;
   r0.xy = r0.zw ? r0.xy : r1.xy;
-  r0.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.xy, 0).x;
+  r0.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.xy, 0).x;
   r0.w = v7.y + -r0.z;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
   r1.x = r0.w * -2 + 3;
   r0.w = r0.w * r0.w;
   r0.w = r1.x * r0.w;
-  r0.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.xy).xy;
+  r0.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.xy).xy;
   r0.xy = r0.xy * float2(2,2) + float2(-1,-1);
   r1.x = dot(v10.xy, v10.xy);
   r1.x = rsqrt(r1.x);
@@ -4071,8 +4076,8 @@ void ps_b112fab59172586f_impl(
   r2.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
-  r2.xzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
+  r2.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r3.xyz = r3.xyz + -r2.xzw;
@@ -4088,8 +4093,8 @@ void ps_b112fab59172586f_impl(
   r3.xyzw = frac(r3.xyzw);
   r1.xyzw = r3.xyzw * r1.xyzw;
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r1.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r1.xyz = r1.xyz + -r3.xzw;
@@ -4113,8 +4118,8 @@ void ps_b112fab59172586f_impl(
   r2.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r0.xyxy * r2.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.xy).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
   r2.y = 0.5 + -r2.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r2.x = r2.x + -r1.w;
@@ -4178,7 +4183,7 @@ void ps_b112fab59172586f_impl(
   r1.w = -r3.x * 0.699999988 + 1.70000005;
   r1.w = r3.x * r1.w;
   r1.w = 6 * r1.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r1.w).xyzw;
   r3.x = -1 + r6.w;
   r3.x = unity_SpecCube0_HDR.w * r3.x + 1;
   r3.x = log2(r3.x);
@@ -4204,7 +4209,7 @@ void ps_b112fab59172586f_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r4.xyz = r8.xyz * r3.zzz + r9.xyz;
     }
-    r4.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r4.xyz, r1.w).xyzw;
+    r4.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r4.xyz, r1.w).xyzw;
     r1.w = -1 + r4.w;
     r1.w = unity_SpecCube1_HDR.w * r1.w + 1;
     r1.w = log2(r1.w);
@@ -4326,8 +4331,8 @@ void ps_a88ed967bb1ef722_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -4342,8 +4347,8 @@ void ps_a88ed967bb1ef722_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -4371,8 +4376,8 @@ void ps_a88ed967bb1ef722_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -4394,8 +4399,8 @@ void ps_a88ed967bb1ef722_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -4494,7 +4499,7 @@ void ps_a88ed967bb1ef722_impl(
   r1.x = dot(r2.yzw, r0.xyz);
   r1.x = r1.x + r1.x;
   r0.xyz = r0.xyz * -r1.xxx + r2.yzw;
-  r0.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r0.xyz, 0.5).xyz;
+  r0.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r0.xyz, 0.5).xyz;
   r0.xyz = _BT_ReflectionIntensity.xxx * r0.xyz;
   r1.x = r1.z * -2 + 3;
   r1.y = r1.z * r1.z;
@@ -4536,8 +4541,8 @@ void ps_7244fe5a4eb32651_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -4552,8 +4557,8 @@ void ps_7244fe5a4eb32651_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r1.yzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r1.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r1.yzw = -r2.xyz + r1.yzw;
   r2.yzw = r0.zzz * r1.yzw + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -4581,8 +4586,8 @@ void ps_7244fe5a4eb32651_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -4604,8 +4609,8 @@ void ps_7244fe5a4eb32651_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -4709,7 +4714,7 @@ void ps_7244fe5a4eb32651_impl(
   r0.x = dot(r4.xyz, r3.xyz);
   r0.x = r0.x + r0.x;
   r2.xyz = r3.xyz * -r0.xxx + r4.xyz;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.x = r1.z * -2 + 3;
   r0.y = r1.z * r1.z;
@@ -4743,7 +4748,7 @@ void ps_09f0960f15ca6fd4_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -4758,7 +4763,7 @@ void ps_09f0960f15ca6fd4_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -4766,7 +4771,7 @@ void ps_09f0960f15ca6fd4_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -4774,8 +4779,8 @@ void ps_09f0960f15ca6fd4_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -4791,8 +4796,8 @@ void ps_09f0960f15ca6fd4_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -4816,8 +4821,8 @@ void ps_09f0960f15ca6fd4_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -4862,13 +4867,13 @@ void ps_09f0960f15ca6fd4_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.xy * r2.ww;
   r2.xy = r2.xy * r2.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r2.xyw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r3.w = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
   r3.w = max(0, r3.w);
   r4.w = 1 + -r1.x;
@@ -4896,7 +4901,7 @@ void ps_09f0960f15ca6fd4_impl(
   r5.w = -r4.w * 0.699999988 + 1.70000005;
   r5.w = r5.w * r4.w;
   r5.w = 6 * r5.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r5.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r5.w).xyzw;
   r6.w = -1 + r6.w;
   r6.w = unity_SpecCube0_HDR.w * r6.w + 1;
   r6.w = log2(r6.w);
@@ -4922,7 +4927,7 @@ void ps_09f0960f15ca6fd4_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r7.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r5.w).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r5.w).xyzw;
     r5.w = -1 + r5.w;
     r5.w = unity_SpecCube1_HDR.w * r5.w + 1;
     r5.w = log2(r5.w);
@@ -5422,7 +5427,7 @@ void ps_54d58b169e48af24_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -5437,7 +5442,7 @@ void ps_54d58b169e48af24_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -5445,7 +5450,7 @@ void ps_54d58b169e48af24_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -5453,8 +5458,8 @@ void ps_54d58b169e48af24_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -5470,8 +5475,8 @@ void ps_54d58b169e48af24_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -5495,8 +5500,8 @@ void ps_54d58b169e48af24_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -5541,13 +5546,13 @@ void ps_54d58b169e48af24_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r2.yz = r2.xx * r1.zw;
   r1.zw = r1.zw * r2.xx + r0.xy;
-  r1.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.zw).x;
   r1.z = _ZBufferParams.x * r1.z + _ZBufferParams.y;
   r1.z = 1 / r1.z;
   r1.z = cmp(v8.w < r1.z);
   r1.z = r1.z ? 1.000000 : 0;
   r1.zw = r2.yz * r1.zz + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.zw).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.zw).xyz;
   r1.z = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r1.w = 1 + -r1.x;
   r2.w = dot(r4.xyz, r3.xyz);
@@ -5580,7 +5585,7 @@ void ps_54d58b169e48af24_impl(
   r2.w = -r1.w * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.w;
   r2.w = 6 * r2.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
   r3.w = -1 + r8.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -5606,7 +5611,7 @@ void ps_54d58b169e48af24_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r4.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -6103,7 +6108,7 @@ void ps_f8ee5c29e58e3fc7_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -6118,7 +6123,7 @@ void ps_f8ee5c29e58e3fc7_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -6126,7 +6131,7 @@ void ps_f8ee5c29e58e3fc7_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -6134,8 +6139,8 @@ void ps_f8ee5c29e58e3fc7_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -6151,8 +6156,8 @@ void ps_f8ee5c29e58e3fc7_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -6176,8 +6181,8 @@ void ps_f8ee5c29e58e3fc7_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -6222,13 +6227,13 @@ void ps_f8ee5c29e58e3fc7_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.xy * r2.ww;
   r2.xy = r2.xy * r2.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r2.xyw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r3.w = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
   r3.w = max(0, r3.w);
   r4.w = _Metallic * 0.0399999991 + 0.00999999978;
@@ -6237,7 +6242,7 @@ void ps_f8ee5c29e58e3fc7_impl(
   r5.z = dot(r3.xyz, r1.yzw);
   r5.z = r5.z + r5.z;
   r6.xyz = r1.yzw * -r5.zzz + r3.xyz;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -6726,7 +6731,7 @@ void ps_4e5393e7e244a300_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -6741,7 +6746,7 @@ void ps_4e5393e7e244a300_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -6749,7 +6754,7 @@ void ps_4e5393e7e244a300_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -6757,8 +6762,8 @@ void ps_4e5393e7e244a300_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -6774,8 +6779,8 @@ void ps_4e5393e7e244a300_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -6799,8 +6804,8 @@ void ps_4e5393e7e244a300_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -6845,13 +6850,13 @@ void ps_4e5393e7e244a300_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r2.yz = r2.xx * r1.zw;
   r1.zw = r1.zw * r2.xx + r0.xy;
-  r1.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.zw).x;
   r1.z = _ZBufferParams.x * r1.z + _ZBufferParams.y;
   r1.z = 1 / r1.z;
   r1.z = cmp(v8.w < r1.z);
   r1.z = r1.z ? 1.000000 : 0;
   r1.zw = r2.yz * r1.zz + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.zw).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.zw).xyz;
   r1.z = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r3.w = 1;
   r6.x = dot(unity_SHAr.xyzw, r3.xyzw);
@@ -6865,7 +6870,7 @@ void ps_4e5393e7e244a300_impl(
   r4.w = dot(r4.xyz, r3.xyz);
   r4.w = r4.w + r4.w;
   r7.xyz = r3.xyz * -r4.www + r4.xyz;
-  r7.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r7.xyz, 0.5).xyz;
+  r7.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r7.xyz, 0.5).xyz;
   r7.xyz = _BT_ReflectionIntensity.xxx * r7.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r7.xyz = r7.xyz * r0.www;
@@ -7354,7 +7359,7 @@ void ps_986c7a5995250bbc_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -7369,7 +7374,7 @@ void ps_986c7a5995250bbc_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -7377,7 +7382,7 @@ void ps_986c7a5995250bbc_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -7385,8 +7390,8 @@ void ps_986c7a5995250bbc_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -7402,8 +7407,8 @@ void ps_986c7a5995250bbc_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -7427,8 +7432,8 @@ void ps_986c7a5995250bbc_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -7473,13 +7478,13 @@ void ps_986c7a5995250bbc_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.xy;
   r2.xy = r2.xy * r3.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r2.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
@@ -7508,7 +7513,7 @@ void ps_986c7a5995250bbc_impl(
   r2.y = -r5.x * 0.699999988 + 1.70000005;
   r2.y = r5.x * r2.y;
   r2.y = 6 * r2.y;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r2.y).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r2.y).xyzw;
   r3.w = -1 + r7.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -7534,7 +7539,7 @@ void ps_986c7a5995250bbc_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r8.xyz * r4.www + r9.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.y).xyzw;
     r2.y = -1 + r6.w;
     r2.y = unity_SpecCube1_HDR.w * r2.y + 1;
     r2.y = log2(r2.y);
@@ -8031,7 +8036,7 @@ void ps_27cdca528af517de_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -8046,7 +8051,7 @@ void ps_27cdca528af517de_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -8054,7 +8059,7 @@ void ps_27cdca528af517de_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -8062,8 +8067,8 @@ void ps_27cdca528af517de_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -8079,8 +8084,8 @@ void ps_27cdca528af517de_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -8104,8 +8109,8 @@ void ps_27cdca528af517de_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -8150,13 +8155,13 @@ void ps_27cdca528af517de_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r2.xy * r1.ww;
   r2.xy = r2.xy * r1.ww + r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r2.xy = r2.zw * r1.ww + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r2.xyz = r2.xyz * r5.xyz;
   r2.xyz = r1.xxx * -r2.xyz + r2.xyz;
   r1.w = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
@@ -8191,7 +8196,7 @@ void ps_27cdca528af517de_impl(
   r2.w = -r5.x * 0.699999988 + 1.70000005;
   r2.w = r5.x * r2.w;
   r2.w = 6 * r2.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
   r3.w = -1 + r8.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -8217,7 +8222,7 @@ void ps_27cdca528af517de_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r4.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -8720,7 +8725,7 @@ void ps_d8649636374f8f4b_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -8735,7 +8740,7 @@ void ps_d8649636374f8f4b_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -8743,7 +8748,7 @@ void ps_d8649636374f8f4b_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -8751,8 +8756,8 @@ void ps_d8649636374f8f4b_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -8768,8 +8773,8 @@ void ps_d8649636374f8f4b_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -8793,8 +8798,8 @@ void ps_d8649636374f8f4b_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -8839,13 +8844,13 @@ void ps_d8649636374f8f4b_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.xy;
   r2.xy = r2.xy * r3.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r2.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
@@ -8858,7 +8863,7 @@ void ps_d8649636374f8f4b_impl(
   r4.w = dot(r3.xyz, r1.yzw);
   r4.w = r4.w + r4.w;
   r5.xyz = r1.yzw * -r4.www + r3.xyz;
-  r5.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r5.xyz, 0.5).xyz;
+  r5.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r5.xyz, 0.5).xyz;
   r5.xyz = _BT_ReflectionIntensity.xxx * r5.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r5.xyz = r5.xyz * r0.www;
@@ -9341,7 +9346,7 @@ void ps_94d8f8db24e5a3c3_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -9356,7 +9361,7 @@ void ps_94d8f8db24e5a3c3_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -9364,7 +9369,7 @@ void ps_94d8f8db24e5a3c3_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -9372,8 +9377,8 @@ void ps_94d8f8db24e5a3c3_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -9389,8 +9394,8 @@ void ps_94d8f8db24e5a3c3_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -9414,8 +9419,8 @@ void ps_94d8f8db24e5a3c3_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -9460,13 +9465,13 @@ void ps_94d8f8db24e5a3c3_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r2.xy * r1.ww;
   r2.xy = r2.xy * r1.ww + r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r2.xy = r2.zw * r1.ww + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r2.xyz = r2.xyz * r5.xyz;
   r2.xyz = r1.xxx * -r2.xyz + r2.xyz;
   r1.w = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
@@ -9485,7 +9490,7 @@ void ps_94d8f8db24e5a3c3_impl(
   r4.w = dot(r4.xyz, r3.xyz);
   r4.w = r4.w + r4.w;
   r6.xyz = r3.xyz * -r4.www + r4.xyz;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -9987,14 +9992,14 @@ void ps_fdc68d492fb03230_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -10002,8 +10007,8 @@ void ps_fdc68d492fb03230_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -10019,8 +10024,8 @@ void ps_fdc68d492fb03230_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -10044,8 +10049,8 @@ void ps_fdc68d492fb03230_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -10103,7 +10108,7 @@ void ps_fdc68d492fb03230_impl(
   r4.w = -r3.x * 0.699999988 + 1.70000005;
   r4.w = r4.w * r3.x;
   r4.w = 6 * r4.w;
-  r5.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r4.xyz, r4.w).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r4.xyz, r4.w).xyzw;
   r4.x = -1 + r5.w;
   r4.x = unity_SpecCube0_HDR.w * r4.x + 1;
   r4.x = log2(r4.x);
@@ -10129,7 +10134,7 @@ void ps_fdc68d492fb03230_impl(
       r8.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r3.yzw = r7.xyz * r4.yyy + r8.xyz;
     }
-    r7.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r3.yzw, r4.w).xyzw;
+    r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r3.yzw, r4.w).xyzw;
     r3.y = -1 + r7.w;
     r3.y = unity_SpecCube1_HDR.w * r3.y + 1;
     r3.y = log2(r3.y);
@@ -10635,14 +10640,14 @@ void ps_06b7a120268f4cdf_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -10650,8 +10655,8 @@ void ps_06b7a120268f4cdf_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -10667,8 +10672,8 @@ void ps_06b7a120268f4cdf_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -10692,8 +10697,8 @@ void ps_06b7a120268f4cdf_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -10757,7 +10762,7 @@ void ps_06b7a120268f4cdf_impl(
   r2.w = -r3.y * 0.699999988 + 1.70000005;
   r2.w = r3.y * r2.w;
   r2.w = 6 * r2.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
   r3.z = -1 + r6.w;
   r3.z = unity_SpecCube0_HDR.w * r3.z + 1;
   r3.z = log2(r3.z);
@@ -10783,7 +10788,7 @@ void ps_06b7a120268f4cdf_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r4.xyz = r8.xyz * r3.www + r9.xyz;
     }
-    r4.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
+    r4.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
     r2.w = -1 + r4.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -11290,14 +11295,14 @@ void ps_123f0cda0b2248cc_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -11305,8 +11310,8 @@ void ps_123f0cda0b2248cc_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -11322,8 +11327,8 @@ void ps_123f0cda0b2248cc_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -11347,8 +11352,8 @@ void ps_123f0cda0b2248cc_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -11387,7 +11392,7 @@ void ps_123f0cda0b2248cc_impl(
   r3.w = dot(r2.xyz, r1.yzw);
   r3.w = r3.w + r3.w;
   r4.xyz = r1.yzw * -r3.www + r2.xyz;
-  r4.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r4.xyz, 0.5).xyz;
+  r4.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r4.xyz, 0.5).xyz;
   r4.xyz = _BT_ReflectionIntensity.xxx * r4.xyz;
   r1.x = r1.x * 0.5 + 0.5;
   r4.xyz = r4.xyz * r1.xxx;
@@ -11882,14 +11887,14 @@ void ps_ad7e4052f3cbe548_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -11897,8 +11902,8 @@ void ps_ad7e4052f3cbe548_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -11914,8 +11919,8 @@ void ps_ad7e4052f3cbe548_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -11939,8 +11944,8 @@ void ps_ad7e4052f3cbe548_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -11984,7 +11989,7 @@ void ps_ad7e4052f3cbe548_impl(
   r4.z = dot(r1.yzw, r2.xyz);
   r4.z = r4.z + r4.z;
   r5.xyz = r2.xyz * -r4.zzz + r1.yzw;
-  r5.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r5.xyz, 0.5).xyz;
+  r5.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r5.xyz, 0.5).xyz;
   r5.xyz = _BT_ReflectionIntensity.xxx * r5.xyz;
   r1.x = r1.x * 0.5 + 0.5;
   r5.xyz = r5.xyz * r1.xxx;
@@ -12480,14 +12485,14 @@ void ps_312370ac08bc4901_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -12495,8 +12500,8 @@ void ps_312370ac08bc4901_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -12512,8 +12517,8 @@ void ps_312370ac08bc4901_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -12537,8 +12542,8 @@ void ps_312370ac08bc4901_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -12596,7 +12601,7 @@ void ps_312370ac08bc4901_impl(
   r3.w = -r3.y * 0.699999988 + 1.70000005;
   r3.y = r3.y * r3.w;
   r3.y = 6 * r3.y;
-  r5.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r5.xyz, r3.y).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r5.xyz, r3.y).xyzw;
   r3.w = -1 + r5.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -12622,7 +12627,7 @@ void ps_312370ac08bc4901_impl(
       r8.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r4.xyz = r7.xyz * r4.www + r8.xyz;
     }
-    r4.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r4.xyz, r3.y).xyzw;
+    r4.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r4.xyz, r3.y).xyzw;
     r3.y = -1 + r4.w;
     r3.y = unity_SpecCube1_HDR.w * r3.y + 1;
     r3.y = log2(r3.y);
@@ -13132,14 +13137,14 @@ void ps_56354be9294866e5_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -13147,8 +13152,8 @@ void ps_56354be9294866e5_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -13164,8 +13169,8 @@ void ps_56354be9294866e5_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -13189,8 +13194,8 @@ void ps_56354be9294866e5_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -13253,7 +13258,7 @@ void ps_56354be9294866e5_impl(
   r1.w = -r4.x * 0.699999988 + 1.70000005;
   r1.w = r4.x * r1.w;
   r1.w = 6 * r1.w;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r1.w).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r1.w).xyzw;
   r2.w = -1 + r7.w;
   r2.w = unity_SpecCube0_HDR.w * r2.w + 1;
   r2.w = log2(r2.w);
@@ -13279,7 +13284,7 @@ void ps_56354be9294866e5_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r3.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r1.w).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r1.w).xyzw;
     r1.w = -1 + r5.w;
     r1.w = unity_SpecCube1_HDR.w * r1.w + 1;
     r1.w = log2(r1.w);
@@ -13786,14 +13791,14 @@ void ps_dca889f894a7839f_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -13801,8 +13806,8 @@ void ps_dca889f894a7839f_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -13818,8 +13823,8 @@ void ps_dca889f894a7839f_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -13843,8 +13848,8 @@ void ps_dca889f894a7839f_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -13886,7 +13891,7 @@ void ps_dca889f894a7839f_impl(
   r3.w = dot(r2.yzw, r1.yzw);
   r3.w = r3.w + r3.w;
   r4.xyz = r1.yzw * -r3.www + r2.yzw;
-  r4.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r4.xyz, 0.5).xyz;
+  r4.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r4.xyz, 0.5).xyz;
   r4.xyz = _BT_ReflectionIntensity.xxx * r4.xyz;
   r1.x = r1.x * 0.5 + 0.5;
   r4.xyz = r4.xyz * r1.xxx;
@@ -14382,14 +14387,14 @@ void ps_a949996fde874e5e_impl(
   r1.xy = cmp(r1.xy < float2(1,1));
   r1.zw = float2(1,1) + -r0.zw;
   r0.zw = r1.xy ? r0.zw : r1.zw;
-  r1.x = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r1.x = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r1.y = v7.y + -r1.x;
   r1.y = -8 + r1.y;
   r1.y = saturate(-0.166666672 * r1.y);
   r1.z = r1.y * -2 + 3;
   r1.y = r1.y * r1.y;
   r1.y = r1.z * r1.y;
-  r0.zw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.zw).xy;
+  r0.zw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.zw).xy;
   r0.zw = r0.zw * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -14397,8 +14402,8 @@ void ps_a949996fde874e5e_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -14414,8 +14419,8 @@ void ps_a949996fde874e5e_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r3.yzw;
@@ -14439,8 +14444,8 @@ void ps_a949996fde874e5e_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r0.zwzw * r3.xyzw + v1.xyxy;
-  r1.z = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r2.w = 0.5 + -r3.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r1.w = r1.w + -r1.z;
@@ -14487,7 +14492,7 @@ void ps_a949996fde874e5e_impl(
   r3.w = dot(r3.xyz, r2.xyz);
   r3.w = r3.w + r3.w;
   r5.xyz = r2.xyz * -r3.www + r3.xyz;
-  r5.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r5.xyz, 0.5).xyz;
+  r5.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r5.xyz, 0.5).xyz;
   r5.xyz = _BT_ReflectionIntensity.xxx * r5.xyz;
   r1.x = r1.x * 0.5 + 0.5;
   r5.xyz = r5.xyz * r1.xxx;
@@ -14966,7 +14971,7 @@ void ps_ed25974eeea09e30_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -14981,7 +14986,7 @@ void ps_ed25974eeea09e30_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -14989,7 +14994,7 @@ void ps_ed25974eeea09e30_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -14997,8 +15002,8 @@ void ps_ed25974eeea09e30_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -15014,8 +15019,8 @@ void ps_ed25974eeea09e30_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -15040,8 +15045,8 @@ void ps_ed25974eeea09e30_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -15059,7 +15064,7 @@ void ps_ed25974eeea09e30_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -15085,7 +15090,7 @@ void ps_ed25974eeea09e30_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -15111,7 +15116,7 @@ void ps_ed25974eeea09e30_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -15134,7 +15139,7 @@ void ps_ed25974eeea09e30_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -15199,13 +15204,13 @@ void ps_ed25974eeea09e30_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.ww * r1.yz;
   r1.yz = r1.yz * r2.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r1.y = dot(r3.xyz, r2.xyz);
@@ -15232,7 +15237,7 @@ void ps_ed25974eeea09e30_impl(
   r1.y = -r0.y * 0.699999988 + 1.70000005;
   r1.y = r1.y * r0.y;
   r1.y = 6 * r1.y;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r1.y).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r1.y).xyzw;
   r1.z = -1 + r7.w;
   r1.z = unity_SpecCube0_HDR.w * r1.z + 1;
   r1.z = log2(r1.z);
@@ -15258,7 +15263,7 @@ void ps_ed25974eeea09e30_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r2.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
     r1.y = -1 + r6.w;
     r1.y = unity_SpecCube1_HDR.w * r1.y + 1;
     r1.y = log2(r1.y);
@@ -15375,7 +15380,7 @@ void ps_773d8187b299b21d_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -15390,7 +15395,7 @@ void ps_773d8187b299b21d_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -15398,7 +15403,7 @@ void ps_773d8187b299b21d_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -15406,8 +15411,8 @@ void ps_773d8187b299b21d_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -15423,8 +15428,8 @@ void ps_773d8187b299b21d_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -15449,8 +15454,8 @@ void ps_773d8187b299b21d_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -15468,7 +15473,7 @@ void ps_773d8187b299b21d_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -15494,7 +15499,7 @@ void ps_773d8187b299b21d_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -15520,7 +15525,7 @@ void ps_773d8187b299b21d_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -15543,7 +15548,7 @@ void ps_773d8187b299b21d_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -15608,13 +15613,13 @@ void ps_773d8187b299b21d_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r1.y = dot(r3.xyz, r2.xyz);
@@ -15646,7 +15651,7 @@ void ps_773d8187b299b21d_impl(
   r1.y = -r0.y * 0.699999988 + 1.70000005;
   r1.y = r1.y * r0.y;
   r1.y = 6 * r1.y;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.y).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.y).xyzw;
   r1.z = -1 + r8.w;
   r1.z = unity_SpecCube0_HDR.w * r1.z + 1;
   r1.z = log2(r1.z);
@@ -15672,7 +15677,7 @@ void ps_773d8187b299b21d_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
     r1.y = -1 + r6.w;
     r1.y = unity_SpecCube1_HDR.w * r1.y + 1;
     r1.y = log2(r1.y);
@@ -15797,7 +15802,7 @@ void ps_ad54b17ea06dedda_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -15831,8 +15836,8 @@ void ps_ad54b17ea06dedda_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -15873,7 +15878,7 @@ void ps_ad54b17ea06dedda_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -15906,8 +15911,8 @@ void ps_ad54b17ea06dedda_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -15922,8 +15927,8 @@ void ps_ad54b17ea06dedda_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -15980,8 +15985,8 @@ void ps_ad54b17ea06dedda_impl(
   r3.zw = cmp(r3.zw < float2(1,1));
   r5.xy = float2(1,1) + -r3.xy;
   r3.xy = r3.zw ? r3.xy : r5.xy;
-  r3.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.xy, 0).x;
-  r3.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.xy).xy;
+  r3.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.xy, 0).x;
+  r3.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.xy).xy;
   r3.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r3.w = v7.y + -r3.z;
   r3.z = -v7.w + r3.z;
@@ -16001,8 +16006,8 @@ void ps_ad54b17ea06dedda_impl(
   r3.x = saturate(0.347826093 * r3.x);
   r3.y = 0.5 + -r4.y;
   r3.y = abs(r3.y) + abs(r3.y);
-  r3.w = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r3.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r3.w = -r4.x + r3.w;
   r3.y = r3.y * r3.w + r4.x;
   r0.w = r3.y * r0.w;
@@ -16075,7 +16080,7 @@ void ps_ad54b17ea06dedda_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r3.z * -2 + 3;
   r1.w = r3.z * r3.z;
@@ -16087,7 +16092,7 @@ void ps_ad54b17ea06dedda_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -16096,13 +16101,13 @@ void ps_ad54b17ea06dedda_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -16149,7 +16154,7 @@ void ps_5923629e9a72904c_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -16183,8 +16188,8 @@ void ps_5923629e9a72904c_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -16225,7 +16230,7 @@ void ps_5923629e9a72904c_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -16258,8 +16263,8 @@ void ps_5923629e9a72904c_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -16274,8 +16279,8 @@ void ps_5923629e9a72904c_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -16333,8 +16338,8 @@ void ps_5923629e9a72904c_impl(
   r5.xy = cmp(r5.xy < float2(1,1));
   r5.zw = float2(1,1) + -r3.yz;
   r3.yz = r5.xy ? r3.yz : r5.zw;
-  r3.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.yz, 0).x;
-  r3.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.yz).xy;
+  r3.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.yz, 0).x;
+  r3.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.yz).xy;
   r3.yz = r3.yz * float2(2,2) + float2(-1,-1);
   r5.x = v7.y + -r3.w;
   r3.w = -v7.w + r3.w;
@@ -16354,8 +16359,8 @@ void ps_5923629e9a72904c_impl(
   r3.yw = saturate(float2(0.347826093,-0.5) * r3.yw);
   r3.z = 0.5 + -r4.y;
   r3.z = abs(r3.z) + abs(r3.z);
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.y = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.y = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r4.x = r4.x + -r4.y;
   r3.z = r3.z * r4.x + r4.y;
   r0.w = r3.z * r0.w;
@@ -16434,7 +16439,7 @@ void ps_5923629e9a72904c_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r3.w * -2 + 3;
   r1.w = r3.w * r3.w;
@@ -16446,7 +16451,7 @@ void ps_5923629e9a72904c_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -16455,13 +16460,13 @@ void ps_5923629e9a72904c_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -16500,7 +16505,7 @@ void ps_af11ce5639d0b1b6_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -16515,7 +16520,7 @@ void ps_af11ce5639d0b1b6_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -16523,7 +16528,7 @@ void ps_af11ce5639d0b1b6_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -16531,8 +16536,8 @@ void ps_af11ce5639d0b1b6_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -16548,8 +16553,8 @@ void ps_af11ce5639d0b1b6_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -16574,8 +16579,8 @@ void ps_af11ce5639d0b1b6_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -16593,7 +16598,7 @@ void ps_af11ce5639d0b1b6_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -16619,7 +16624,7 @@ void ps_af11ce5639d0b1b6_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -16645,7 +16650,7 @@ void ps_af11ce5639d0b1b6_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -16668,7 +16673,7 @@ void ps_af11ce5639d0b1b6_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -16733,13 +16738,13 @@ void ps_af11ce5639d0b1b6_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -16768,7 +16773,7 @@ void ps_af11ce5639d0b1b6_impl(
   r0.y = -r1.y * 0.699999988 + 1.70000005;
   r0.y = r1.y * r0.y;
   r0.y = 6 * r0.y;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
   r1.y = -1 + r6.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -16794,7 +16799,7 @@ void ps_af11ce5639d0b1b6_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r3.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
     r0.y = -1 + r5.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -16914,7 +16919,7 @@ void ps_9b4f124345581482_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -16929,7 +16934,7 @@ void ps_9b4f124345581482_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -16937,7 +16942,7 @@ void ps_9b4f124345581482_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -16945,8 +16950,8 @@ void ps_9b4f124345581482_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -16962,8 +16967,8 @@ void ps_9b4f124345581482_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -16988,8 +16993,8 @@ void ps_9b4f124345581482_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -17007,7 +17012,7 @@ void ps_9b4f124345581482_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -17033,7 +17038,7 @@ void ps_9b4f124345581482_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -17059,7 +17064,7 @@ void ps_9b4f124345581482_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -17082,7 +17087,7 @@ void ps_9b4f124345581482_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -17147,13 +17152,13 @@ void ps_9b4f124345581482_impl(
   r4.w = r4.w * 0.5 + 0.5;
   r5.xy = r4.ww * r1.yz;
   r1.yz = r1.yz * r4.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -17187,7 +17192,7 @@ void ps_9b4f124345581482_impl(
   r0.y = -r1.y * 0.699999988 + 1.70000005;
   r0.y = r1.y * r0.y;
   r0.y = 6 * r0.y;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r0.y).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r0.y).xyzw;
   r1.y = -1 + r7.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -17213,7 +17218,7 @@ void ps_9b4f124345581482_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r9.xyz * r2.www + r10.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
     r0.y = -1 + r5.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -17341,7 +17346,7 @@ void ps_12898e7d0733cc74_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -17375,8 +17380,8 @@ void ps_12898e7d0733cc74_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -17417,7 +17422,7 @@ void ps_12898e7d0733cc74_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -17450,8 +17455,8 @@ void ps_12898e7d0733cc74_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -17466,8 +17471,8 @@ void ps_12898e7d0733cc74_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -17524,8 +17529,8 @@ void ps_12898e7d0733cc74_impl(
   r3.zw = cmp(r3.zw < float2(1,1));
   r5.xy = float2(1,1) + -r3.xy;
   r3.xy = r3.zw ? r3.xy : r5.xy;
-  r3.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.xy, 0).x;
-  r3.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.xy).xy;
+  r3.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.xy, 0).x;
+  r3.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.xy).xy;
   r3.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r3.w = v7.y + -r3.z;
   r3.z = -v7.w + r3.z;
@@ -17545,8 +17550,8 @@ void ps_12898e7d0733cc74_impl(
   r3.x = saturate(0.347826093 * r3.x);
   r3.y = 0.5 + -r4.y;
   r3.y = abs(r3.y) + abs(r3.y);
-  r3.w = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r3.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r3.w = -r4.x + r3.w;
   r3.y = r3.y * r3.w + r4.x;
   r0.w = r3.y * r0.w;
@@ -17622,7 +17627,7 @@ void ps_12898e7d0733cc74_impl(
   r1.w = dot(r2.xyz, r1.xyz);
   r1.w = r1.w + r1.w;
   r1.xyz = r1.xyz * -r1.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r1.w = r3.z * -2 + 3;
   r2.x = r3.z * r3.z;
@@ -17634,7 +17639,7 @@ void ps_12898e7d0733cc74_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -17643,13 +17648,13 @@ void ps_12898e7d0733cc74_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.w * r0.y + r0.x;
@@ -17698,7 +17703,7 @@ void ps_ad18d6da438ac38b_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -17732,8 +17737,8 @@ void ps_ad18d6da438ac38b_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -17774,7 +17779,7 @@ void ps_ad18d6da438ac38b_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -17807,8 +17812,8 @@ void ps_ad18d6da438ac38b_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -17823,8 +17828,8 @@ void ps_ad18d6da438ac38b_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -17882,8 +17887,8 @@ void ps_ad18d6da438ac38b_impl(
   r5.xy = cmp(r5.xy < float2(1,1));
   r5.zw = float2(1,1) + -r3.yz;
   r3.yz = r5.xy ? r3.yz : r5.zw;
-  r3.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.yz, 0).x;
-  r3.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.yz).xy;
+  r3.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.yz, 0).x;
+  r3.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.yz).xy;
   r3.yz = r3.yz * float2(2,2) + float2(-1,-1);
   r5.x = v7.y + -r3.w;
   r3.w = -v7.w + r3.w;
@@ -17903,8 +17908,8 @@ void ps_ad18d6da438ac38b_impl(
   r3.yw = saturate(float2(0.347826093,-0.5) * r3.yw);
   r3.z = 0.5 + -r4.y;
   r3.z = abs(r3.z) + abs(r3.z);
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.y = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.y = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r4.x = r4.x + -r4.y;
   r3.z = r3.z * r4.x + r4.y;
   r0.w = r3.z * r0.w;
@@ -17986,7 +17991,7 @@ void ps_ad18d6da438ac38b_impl(
   r1.w = dot(r2.xyz, r1.xyz);
   r1.w = r1.w + r1.w;
   r1.xyz = r1.xyz * -r1.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r1.w = r3.w * -2 + 3;
   r2.x = r3.w * r3.w;
@@ -17998,7 +18003,7 @@ void ps_ad18d6da438ac38b_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -18007,13 +18012,13 @@ void ps_ad18d6da438ac38b_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.w * r0.y + r0.x;
@@ -18054,7 +18059,7 @@ void ps_49eec2e76c07315a_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -18069,7 +18074,7 @@ void ps_49eec2e76c07315a_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -18077,7 +18082,7 @@ void ps_49eec2e76c07315a_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -18085,8 +18090,8 @@ void ps_49eec2e76c07315a_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -18102,8 +18107,8 @@ void ps_49eec2e76c07315a_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -18128,8 +18133,8 @@ void ps_49eec2e76c07315a_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -18147,7 +18152,7 @@ void ps_49eec2e76c07315a_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -18173,7 +18178,7 @@ void ps_49eec2e76c07315a_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -18199,7 +18204,7 @@ void ps_49eec2e76c07315a_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -18222,7 +18227,7 @@ void ps_49eec2e76c07315a_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -18287,13 +18292,13 @@ void ps_49eec2e76c07315a_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.ww * r1.yz;
   r1.yz = r1.yz * r2.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r1.z = 1 + -r1.x;
   r2.w = dot(r3.xyz, r2.xyz);
@@ -18320,7 +18325,7 @@ void ps_49eec2e76c07315a_impl(
   r2.w = -r1.z * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.z;
   r2.w = 6 * r2.w;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r2.w).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r2.w).xyzw;
   r3.w = -1 + r7.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -18346,7 +18351,7 @@ void ps_49eec2e76c07315a_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r4.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -18841,7 +18846,7 @@ void ps_881e67c4f5998a02_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -18856,7 +18861,7 @@ void ps_881e67c4f5998a02_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -18864,7 +18869,7 @@ void ps_881e67c4f5998a02_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -18872,8 +18877,8 @@ void ps_881e67c4f5998a02_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -18889,8 +18894,8 @@ void ps_881e67c4f5998a02_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -18915,8 +18920,8 @@ void ps_881e67c4f5998a02_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -18934,7 +18939,7 @@ void ps_881e67c4f5998a02_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -18960,7 +18965,7 @@ void ps_881e67c4f5998a02_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -18986,7 +18991,7 @@ void ps_881e67c4f5998a02_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -19009,7 +19014,7 @@ void ps_881e67c4f5998a02_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -19074,13 +19079,13 @@ void ps_881e67c4f5998a02_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r1.z = 1 + -r1.x;
   r3.w = dot(r3.xyz, r2.xyz);
@@ -19112,7 +19117,7 @@ void ps_881e67c4f5998a02_impl(
   r2.w = -r1.z * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.z;
   r2.w = 6 * r2.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
   r3.w = -1 + r8.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -19138,7 +19143,7 @@ void ps_881e67c4f5998a02_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r4.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -19636,7 +19641,7 @@ void ps_859ef21d149782c3_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -19651,7 +19656,7 @@ void ps_859ef21d149782c3_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -19659,7 +19664,7 @@ void ps_859ef21d149782c3_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -19667,8 +19672,8 @@ void ps_859ef21d149782c3_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -19684,8 +19689,8 @@ void ps_859ef21d149782c3_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -19710,8 +19715,8 @@ void ps_859ef21d149782c3_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -19729,7 +19734,7 @@ void ps_859ef21d149782c3_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -19755,7 +19760,7 @@ void ps_859ef21d149782c3_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -19781,7 +19786,7 @@ void ps_859ef21d149782c3_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -19804,7 +19809,7 @@ void ps_859ef21d149782c3_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -19869,13 +19874,13 @@ void ps_859ef21d149782c3_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.ww * r1.yz;
   r1.yz = r1.yz * r2.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r1.z = _Metallic * 0.0399999991 + 0.00999999978;
   r2.w = -_Metallic * 0.99000001 + 0.99000001;
@@ -19883,7 +19888,7 @@ void ps_859ef21d149782c3_impl(
   r4.w = dot(r3.xyz, r2.xyz);
   r4.w = r4.w + r4.w;
   r6.xyz = r2.xyz * -r4.www + r3.xyz;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -20373,7 +20378,7 @@ void ps_5f13e0fbd5574fcd_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -20388,7 +20393,7 @@ void ps_5f13e0fbd5574fcd_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -20396,7 +20401,7 @@ void ps_5f13e0fbd5574fcd_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -20404,8 +20409,8 @@ void ps_5f13e0fbd5574fcd_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -20421,8 +20426,8 @@ void ps_5f13e0fbd5574fcd_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -20447,8 +20452,8 @@ void ps_5f13e0fbd5574fcd_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -20466,7 +20471,7 @@ void ps_5f13e0fbd5574fcd_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -20492,7 +20497,7 @@ void ps_5f13e0fbd5574fcd_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -20518,7 +20523,7 @@ void ps_5f13e0fbd5574fcd_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -20541,7 +20546,7 @@ void ps_5f13e0fbd5574fcd_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -20606,13 +20611,13 @@ void ps_5f13e0fbd5574fcd_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r6.x = dot(unity_SHAr.xyzw, r2.xyzw);
   r6.y = dot(unity_SHAg.xyzw, r2.xyzw);
@@ -20625,7 +20630,7 @@ void ps_5f13e0fbd5574fcd_impl(
   r4.w = dot(r3.xyz, r2.xyz);
   r4.w = r4.w + r4.w;
   r7.xyz = r2.xyz * -r4.www + r3.xyz;
-  r7.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r7.xyz, 0.5).xyz;
+  r7.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r7.xyz, 0.5).xyz;
   r7.xyz = _BT_ReflectionIntensity.xxx * r7.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r7.xyz = r7.xyz * r0.www;
@@ -21115,7 +21120,7 @@ void ps_65e9e1638863c92e_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -21130,7 +21135,7 @@ void ps_65e9e1638863c92e_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -21138,7 +21143,7 @@ void ps_65e9e1638863c92e_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -21146,8 +21151,8 @@ void ps_65e9e1638863c92e_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -21163,8 +21168,8 @@ void ps_65e9e1638863c92e_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -21189,8 +21194,8 @@ void ps_65e9e1638863c92e_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -21208,7 +21213,7 @@ void ps_65e9e1638863c92e_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -21234,7 +21239,7 @@ void ps_65e9e1638863c92e_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -21260,7 +21265,7 @@ void ps_65e9e1638863c92e_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -21283,7 +21288,7 @@ void ps_65e9e1638863c92e_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -21348,13 +21353,13 @@ void ps_65e9e1638863c92e_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -21384,7 +21389,7 @@ void ps_65e9e1638863c92e_impl(
   r1.z = -r5.x * 0.699999988 + 1.70000005;
   r1.z = r5.x * r1.z;
   r1.z = 6 * r1.z;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r1.z).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r1.z).xyzw;
   r3.w = -1 + r7.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -21410,7 +21415,7 @@ void ps_65e9e1638863c92e_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r8.xyz * r4.www + r9.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
     r1.z = -1 + r6.w;
     r1.z = unity_SpecCube1_HDR.w * r1.z + 1;
     r1.z = log2(r1.z);
@@ -21914,7 +21919,7 @@ void ps_d22a7a10e22b50bf_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -21929,7 +21934,7 @@ void ps_d22a7a10e22b50bf_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -21937,7 +21942,7 @@ void ps_d22a7a10e22b50bf_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -21945,8 +21950,8 @@ void ps_d22a7a10e22b50bf_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -21962,8 +21967,8 @@ void ps_d22a7a10e22b50bf_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -21988,8 +21993,8 @@ void ps_d22a7a10e22b50bf_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -22007,7 +22012,7 @@ void ps_d22a7a10e22b50bf_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -22033,7 +22038,7 @@ void ps_d22a7a10e22b50bf_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -22059,7 +22064,7 @@ void ps_d22a7a10e22b50bf_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -22082,7 +22087,7 @@ void ps_d22a7a10e22b50bf_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -22147,13 +22152,13 @@ void ps_d22a7a10e22b50bf_impl(
   r4.w = r4.w * 0.5 + 0.5;
   r5.xy = r4.ww * r1.yz;
   r1.yz = r1.yz * r4.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -22188,7 +22193,7 @@ void ps_d22a7a10e22b50bf_impl(
   r1.z = -r5.x * 0.699999988 + 1.70000005;
   r1.z = r5.x * r1.z;
   r1.z = 6 * r1.z;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
   r2.w = -1 + r8.w;
   r2.w = unity_SpecCube0_HDR.w * r2.w + 1;
   r2.w = log2(r2.w);
@@ -22214,7 +22219,7 @@ void ps_d22a7a10e22b50bf_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r4.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
     r1.z = -1 + r6.w;
     r1.z = unity_SpecCube1_HDR.w * r1.z + 1;
     r1.z = log2(r1.z);
@@ -22718,7 +22723,7 @@ void ps_9349e3606f1ff229_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -22733,7 +22738,7 @@ void ps_9349e3606f1ff229_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -22741,7 +22746,7 @@ void ps_9349e3606f1ff229_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -22749,8 +22754,8 @@ void ps_9349e3606f1ff229_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -22766,8 +22771,8 @@ void ps_9349e3606f1ff229_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -22792,8 +22797,8 @@ void ps_9349e3606f1ff229_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -22811,7 +22816,7 @@ void ps_9349e3606f1ff229_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -22837,7 +22842,7 @@ void ps_9349e3606f1ff229_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -22863,7 +22868,7 @@ void ps_9349e3606f1ff229_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -22886,7 +22891,7 @@ void ps_9349e3606f1ff229_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -22951,13 +22956,13 @@ void ps_9349e3606f1ff229_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -22971,7 +22976,7 @@ void ps_9349e3606f1ff229_impl(
   r4.w = dot(r3.xyz, r2.xyz);
   r4.w = r4.w + r4.w;
   r5.xyz = r2.xyz * -r4.www + r3.xyz;
-  r5.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r5.xyz, 0.5).xyz;
+  r5.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r5.xyz, 0.5).xyz;
   r5.xyz = _BT_ReflectionIntensity.xxx * r5.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r5.xyz = r5.xyz * r0.www;
@@ -23461,7 +23466,7 @@ void ps_5989c1bc08fbc005_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -23476,7 +23481,7 @@ void ps_5989c1bc08fbc005_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -23484,7 +23489,7 @@ void ps_5989c1bc08fbc005_impl(
   r1.z = r1.z * r1.z;
   r1.z = r1.w * r1.z;
   r0.z = -v8.w + r0.z;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -23492,8 +23497,8 @@ void ps_5989c1bc08fbc005_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -23509,8 +23514,8 @@ void ps_5989c1bc08fbc005_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r2.xyxy;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -23535,8 +23540,8 @@ void ps_5989c1bc08fbc005_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -23554,7 +23559,7 @@ void ps_5989c1bc08fbc005_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -23580,7 +23585,7 @@ void ps_5989c1bc08fbc005_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -23606,7 +23611,7 @@ void ps_5989c1bc08fbc005_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -23629,7 +23634,7 @@ void ps_5989c1bc08fbc005_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -23694,13 +23699,13 @@ void ps_5989c1bc08fbc005_impl(
   r4.w = r4.w * 0.5 + 0.5;
   r5.xy = r4.ww * r1.yz;
   r1.yz = r1.yz * r4.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -23719,7 +23724,7 @@ void ps_5989c1bc08fbc005_impl(
   r4.w = dot(r3.yzw, r2.xyz);
   r4.w = r4.w + r4.w;
   r6.xyz = r2.xyz * -r4.www + r3.yzw;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -24209,7 +24214,7 @@ void ps_c14257ad51e770a1_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -24224,7 +24229,7 @@ void ps_c14257ad51e770a1_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -24234,7 +24239,7 @@ void ps_c14257ad51e770a1_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -24242,8 +24247,8 @@ void ps_c14257ad51e770a1_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -24259,8 +24264,8 @@ void ps_c14257ad51e770a1_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -24285,8 +24290,8 @@ void ps_c14257ad51e770a1_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -24331,13 +24336,13 @@ void ps_c14257ad51e770a1_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.xy * r2.ww;
   r2.xy = r2.xy * r2.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r0.xy = r5.xy * r2.xx + r0.xy;
-  r2.xyw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r3.w = dot(r3.xyz, r1.yzw);
@@ -24364,7 +24369,7 @@ void ps_c14257ad51e770a1_impl(
   r3.w = -r0.y * 0.699999988 + 1.70000005;
   r3.w = r3.w * r0.y;
   r3.w = 6 * r3.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
   r4.w = -1 + r6.w;
   r4.w = unity_SpecCube0_HDR.w * r4.w + 1;
   r4.w = log2(r4.w);
@@ -24390,7 +24395,7 @@ void ps_c14257ad51e770a1_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r5.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r3.w).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r3.w).xyzw;
     r3.w = -1 + r5.w;
     r3.w = unity_SpecCube1_HDR.w * r3.w + 1;
     r3.w = log2(r3.w);
@@ -24507,7 +24512,7 @@ void ps_51c3f9f9c01b4eed_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -24522,7 +24527,7 @@ void ps_51c3f9f9c01b4eed_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -24532,7 +24537,7 @@ void ps_51c3f9f9c01b4eed_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -24540,8 +24545,8 @@ void ps_51c3f9f9c01b4eed_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -24557,8 +24562,8 @@ void ps_51c3f9f9c01b4eed_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -24583,8 +24588,8 @@ void ps_51c3f9f9c01b4eed_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -24629,13 +24634,13 @@ void ps_51c3f9f9c01b4eed_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r2.yz = r2.xx * r1.zw;
   r1.zw = r1.zw * r2.xx + r0.xy;
-  r1.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.zw).x;
   r1.z = _ZBufferParams.x * r1.z + _ZBufferParams.y;
   r1.z = 1 / r1.z;
   r1.z = cmp(v8.w < r1.z);
   r1.z = r1.z ? 1.000000 : 0;
   r0.xy = r2.yz * r1.zz + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r1.z = dot(r4.xyz, r3.xyz);
@@ -24668,7 +24673,7 @@ void ps_51c3f9f9c01b4eed_impl(
   r1.z = -r0.y * 0.699999988 + 1.70000005;
   r1.z = r1.z * r0.y;
   r1.z = 6 * r1.z;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
   r1.w = -1 + r8.w;
   r1.w = unity_SpecCube0_HDR.w * r1.w + 1;
   r1.w = log2(r1.w);
@@ -24694,7 +24699,7 @@ void ps_51c3f9f9c01b4eed_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
     r1.z = -1 + r6.w;
     r1.z = unity_SpecCube1_HDR.w * r1.z + 1;
     r1.z = log2(r1.z);
@@ -24819,8 +24824,8 @@ void ps_b4daec811968b8c9_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -24838,8 +24843,8 @@ void ps_b4daec811968b8c9_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -24867,8 +24872,8 @@ void ps_b4daec811968b8c9_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -24890,8 +24895,8 @@ void ps_b4daec811968b8c9_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -24988,7 +24993,7 @@ void ps_b4daec811968b8c9_impl(
   r0.w = dot(r3.xyz, r2.yzw);
   r0.w = r0.w + r0.w;
   r2.xyz = r2.yzw * -r0.www + r3.xyz;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.z * -2 + 3;
   r1.x = r1.z * r1.z;
@@ -25000,7 +25005,7 @@ void ps_b4daec811968b8c9_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -25009,13 +25014,13 @@ void ps_b4daec811968b8c9_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -25062,8 +25067,8 @@ void ps_b68164eb86fbbb3c_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -25081,8 +25086,8 @@ void ps_b68164eb86fbbb3c_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -25110,8 +25115,8 @@ void ps_b68164eb86fbbb3c_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -25133,8 +25138,8 @@ void ps_b68164eb86fbbb3c_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -25236,7 +25241,7 @@ void ps_b68164eb86fbbb3c_impl(
   r0.w = dot(r2.yzw, r3.xyz);
   r0.w = r0.w + r0.w;
   r2.xyz = r3.xyz * -r0.www + r2.yzw;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.z * -2 + 3;
   r1.x = r1.z * r1.z;
@@ -25248,7 +25253,7 @@ void ps_b68164eb86fbbb3c_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -25257,13 +25262,13 @@ void ps_b68164eb86fbbb3c_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -25302,7 +25307,7 @@ void ps_25ef37a773c45afe_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -25317,7 +25322,7 @@ void ps_25ef37a773c45afe_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -25327,7 +25332,7 @@ void ps_25ef37a773c45afe_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -25335,8 +25340,8 @@ void ps_25ef37a773c45afe_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -25352,8 +25357,8 @@ void ps_25ef37a773c45afe_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -25378,8 +25383,8 @@ void ps_25ef37a773c45afe_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -25424,13 +25429,13 @@ void ps_25ef37a773c45afe_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.xy;
   r2.xy = r2.xy * r3.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r0.xy = r5.xy * r2.xx + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r0.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
@@ -25459,7 +25464,7 @@ void ps_25ef37a773c45afe_impl(
   r0.y = -r2.x * 0.699999988 + 1.70000005;
   r0.y = r2.x * r0.y;
   r0.y = 6 * r0.y;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
   r2.x = -1 + r6.w;
   r2.x = unity_SpecCube0_HDR.w * r2.x + 1;
   r2.x = log2(r2.x);
@@ -25485,7 +25490,7 @@ void ps_25ef37a773c45afe_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r3.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
     r0.y = -1 + r5.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -25605,7 +25610,7 @@ void ps_c9c16aad603f179b_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -25620,7 +25625,7 @@ void ps_c9c16aad603f179b_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -25630,7 +25635,7 @@ void ps_c9c16aad603f179b_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -25638,8 +25643,8 @@ void ps_c9c16aad603f179b_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -25655,8 +25660,8 @@ void ps_c9c16aad603f179b_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -25681,8 +25686,8 @@ void ps_c9c16aad603f179b_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -25727,13 +25732,13 @@ void ps_c9c16aad603f179b_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r2.xy * r1.ww;
   r2.xy = r2.xy * r1.ww + r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r2.zw * r1.ww + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r2.xyz = r2.xyz * r5.xyz;
   r2.xyz = r1.xxx * -r2.xyz + r2.xyz;
   r0.x = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
@@ -25768,7 +25773,7 @@ void ps_c9c16aad603f179b_impl(
   r0.y = -r5.x * 0.699999988 + 1.70000005;
   r0.y = r5.x * r0.y;
   r0.y = 6 * r0.y;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r0.y).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r0.y).xyzw;
   r1.w = -1 + r8.w;
   r1.w = unity_SpecCube0_HDR.w * r1.w + 1;
   r1.w = log2(r1.w);
@@ -25794,7 +25799,7 @@ void ps_c9c16aad603f179b_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r2.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
     r0.y = -1 + r6.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -25922,8 +25927,8 @@ void ps_0f96719679f6b704_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -25941,8 +25946,8 @@ void ps_0f96719679f6b704_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -25970,8 +25975,8 @@ void ps_0f96719679f6b704_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -25993,8 +25998,8 @@ void ps_0f96719679f6b704_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -26094,7 +26099,7 @@ void ps_0f96719679f6b704_impl(
   r3.w = dot(r3.xyz, r2.xyz);
   r3.w = r3.w + r3.w;
   r2.xyz = r2.xyz * -r3.www + r3.xyz;
-  r2.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyz;
+  r2.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyz;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r3.x = r1.z * -2 + 3;
   r1.z = r1.z * r1.z;
@@ -26106,7 +26111,7 @@ void ps_0f96719679f6b704_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -26115,13 +26120,13 @@ void ps_0f96719679f6b704_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.z * r0.y + r0.x;
@@ -26170,8 +26175,8 @@ void ps_394e7abb8670497f_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyw;
-  r1.xyz = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyw;
+  r1.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyw;
   r2.xyz = r2.xyz + -r1.xyz;
   r1.yzw = r0.xxx * r2.xyz + r1.xyz;
   r1.x = r1.y * r1.w;
@@ -26189,8 +26194,8 @@ void ps_394e7abb8670497f_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -26218,8 +26223,8 @@ void ps_394e7abb8670497f_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.w = v7.y + -r1.z;
   r1.z = -v7.w + r1.z;
@@ -26241,8 +26246,8 @@ void ps_394e7abb8670497f_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r1.w = _MainTex.Sample(sampler_MainTex, r3.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r3.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).x;
   r1.w = -r2.x + r1.w;
   r1.y = r1.y * r1.w + r2.x;
   r0.w = r1.y * r0.w;
@@ -26348,7 +26353,7 @@ void ps_394e7abb8670497f_impl(
   r2.y = dot(r4.xyz, r3.xyz);
   r2.y = r2.y + r2.y;
   r2.yzw = r3.xyz * -r2.yyy + r4.xyz;
-  r2.yzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.yzw, 0.5).xyz;
+  r2.yzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.yzw, 0.5).xyz;
   r2.yzw = _BT_ReflectionIntensity.xxx * r2.yzw;
   r3.x = r1.z * -2 + 3;
   r1.z = r1.z * r1.z;
@@ -26360,7 +26365,7 @@ void ps_394e7abb8670497f_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -26369,13 +26374,13 @@ void ps_394e7abb8670497f_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.z * r0.y + r0.x;
@@ -26416,7 +26421,7 @@ void ps_7d61dfc66bc2b260_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -26431,7 +26436,7 @@ void ps_7d61dfc66bc2b260_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -26441,7 +26446,7 @@ void ps_7d61dfc66bc2b260_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -26449,8 +26454,8 @@ void ps_7d61dfc66bc2b260_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -26466,8 +26471,8 @@ void ps_7d61dfc66bc2b260_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -26492,8 +26497,8 @@ void ps_7d61dfc66bc2b260_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -26538,13 +26543,13 @@ void ps_7d61dfc66bc2b260_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.xy * r2.ww;
   r2.xy = r2.xy * r2.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r2.xyw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r3.w = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
   r3.w = max(0, r3.w);
   r4.w = 1 + -r1.x;
@@ -26572,7 +26577,7 @@ void ps_7d61dfc66bc2b260_impl(
   r5.w = -r4.w * 0.699999988 + 1.70000005;
   r5.w = r5.w * r4.w;
   r5.w = 6 * r5.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r5.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r5.w).xyzw;
   r6.w = -1 + r6.w;
   r6.w = unity_SpecCube0_HDR.w * r6.w + 1;
   r6.w = log2(r6.w);
@@ -26598,7 +26603,7 @@ void ps_7d61dfc66bc2b260_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r7.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r5.w).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r5.w).xyzw;
     r5.w = -1 + r5.w;
     r5.w = unity_SpecCube1_HDR.w * r5.w + 1;
     r5.w = log2(r5.w);
@@ -27098,7 +27103,7 @@ void ps_a2ff9f98e87d72fb_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -27113,7 +27118,7 @@ void ps_a2ff9f98e87d72fb_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -27123,7 +27128,7 @@ void ps_a2ff9f98e87d72fb_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -27131,8 +27136,8 @@ void ps_a2ff9f98e87d72fb_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -27148,8 +27153,8 @@ void ps_a2ff9f98e87d72fb_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -27174,8 +27179,8 @@ void ps_a2ff9f98e87d72fb_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -27220,13 +27225,13 @@ void ps_a2ff9f98e87d72fb_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r2.yz = r2.xx * r1.zw;
   r1.zw = r1.zw * r2.xx + r0.xy;
-  r1.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.zw).x;
   r1.z = _ZBufferParams.x * r1.z + _ZBufferParams.y;
   r1.z = 1 / r1.z;
   r1.z = cmp(v8.w < r1.z);
   r1.z = r1.z ? 1.000000 : 0;
   r1.zw = r2.yz * r1.zz + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.zw).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.zw).xyz;
   r1.z = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r1.w = 1 + -r1.x;
   r2.w = dot(r4.xyz, r3.xyz);
@@ -27259,7 +27264,7 @@ void ps_a2ff9f98e87d72fb_impl(
   r2.w = -r1.w * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.w;
   r2.w = 6 * r2.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
   r3.w = -1 + r8.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -27285,7 +27290,7 @@ void ps_a2ff9f98e87d72fb_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r4.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -27782,7 +27787,7 @@ void ps_d93dc5263ace86c3_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -27797,7 +27802,7 @@ void ps_d93dc5263ace86c3_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -27807,7 +27812,7 @@ void ps_d93dc5263ace86c3_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -27815,8 +27820,8 @@ void ps_d93dc5263ace86c3_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -27832,8 +27837,8 @@ void ps_d93dc5263ace86c3_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -27858,8 +27863,8 @@ void ps_d93dc5263ace86c3_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -27904,13 +27909,13 @@ void ps_d93dc5263ace86c3_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.xy * r2.ww;
   r2.xy = r2.xy * r2.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r2.xyw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r3.w = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
   r3.w = max(0, r3.w);
   r4.w = _Metallic * 0.0399999991 + 0.00999999978;
@@ -27919,7 +27924,7 @@ void ps_d93dc5263ace86c3_impl(
   r5.z = dot(r3.xyz, r1.yzw);
   r5.z = r5.z + r5.z;
   r6.xyz = r1.yzw * -r5.zzz + r3.xyz;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -28408,7 +28413,7 @@ void ps_5baafb3056ed1f58_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -28423,7 +28428,7 @@ void ps_5baafb3056ed1f58_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -28433,7 +28438,7 @@ void ps_5baafb3056ed1f58_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -28441,8 +28446,8 @@ void ps_5baafb3056ed1f58_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -28458,8 +28463,8 @@ void ps_5baafb3056ed1f58_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -28484,8 +28489,8 @@ void ps_5baafb3056ed1f58_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -28530,13 +28535,13 @@ void ps_5baafb3056ed1f58_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r2.yz = r2.xx * r1.zw;
   r1.zw = r1.zw * r2.xx + r0.xy;
-  r1.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.zw).x;
+  r1.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.zw).x;
   r1.z = _ZBufferParams.x * r1.z + _ZBufferParams.y;
   r1.z = 1 / r1.z;
   r1.z = cmp(v8.w < r1.z);
   r1.z = r1.z ? 1.000000 : 0;
   r1.zw = r2.yz * r1.zz + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.zw).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.zw).xyz;
   r1.z = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r3.w = 1;
   r6.x = dot(unity_SHAr.xyzw, r3.xyzw);
@@ -28550,7 +28555,7 @@ void ps_5baafb3056ed1f58_impl(
   r4.w = dot(r4.xyz, r3.xyz);
   r4.w = r4.w + r4.w;
   r7.xyz = r3.xyz * -r4.www + r4.xyz;
-  r7.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r7.xyz, 0.5).xyz;
+  r7.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r7.xyz, 0.5).xyz;
   r7.xyz = _BT_ReflectionIntensity.xxx * r7.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r7.xyz = r7.xyz * r0.www;
@@ -29039,7 +29044,7 @@ void ps_b3fa3e615ad718bf_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -29054,7 +29059,7 @@ void ps_b3fa3e615ad718bf_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -29064,7 +29069,7 @@ void ps_b3fa3e615ad718bf_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -29072,8 +29077,8 @@ void ps_b3fa3e615ad718bf_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -29089,8 +29094,8 @@ void ps_b3fa3e615ad718bf_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -29115,8 +29120,8 @@ void ps_b3fa3e615ad718bf_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -29161,13 +29166,13 @@ void ps_b3fa3e615ad718bf_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.xy;
   r2.xy = r2.xy * r3.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r2.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
@@ -29196,7 +29201,7 @@ void ps_b3fa3e615ad718bf_impl(
   r2.y = -r5.x * 0.699999988 + 1.70000005;
   r2.y = r5.x * r2.y;
   r2.y = 6 * r2.y;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r2.y).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r2.y).xyzw;
   r3.w = -1 + r7.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -29222,7 +29227,7 @@ void ps_b3fa3e615ad718bf_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r8.xyz * r4.www + r9.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.y).xyzw;
     r2.y = -1 + r6.w;
     r2.y = unity_SpecCube1_HDR.w * r2.y + 1;
     r2.y = log2(r2.y);
@@ -29719,7 +29724,7 @@ void ps_59af5c46792d349a_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -29734,7 +29739,7 @@ void ps_59af5c46792d349a_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -29744,7 +29749,7 @@ void ps_59af5c46792d349a_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -29752,8 +29757,8 @@ void ps_59af5c46792d349a_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -29769,8 +29774,8 @@ void ps_59af5c46792d349a_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -29795,8 +29800,8 @@ void ps_59af5c46792d349a_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -29841,13 +29846,13 @@ void ps_59af5c46792d349a_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r2.xy * r1.ww;
   r2.xy = r2.xy * r1.ww + r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r2.xy = r2.zw * r1.ww + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r2.xyz = r2.xyz * r5.xyz;
   r2.xyz = r1.xxx * -r2.xyz + r2.xyz;
   r1.w = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
@@ -29882,7 +29887,7 @@ void ps_59af5c46792d349a_impl(
   r2.w = -r5.x * 0.699999988 + 1.70000005;
   r2.w = r5.x * r2.w;
   r2.w = 6 * r2.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
   r3.w = -1 + r8.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -29908,7 +29913,7 @@ void ps_59af5c46792d349a_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r4.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -30411,7 +30416,7 @@ void ps_de66176f66d65348_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -30426,7 +30431,7 @@ void ps_de66176f66d65348_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -30436,7 +30441,7 @@ void ps_de66176f66d65348_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -30444,8 +30449,8 @@ void ps_de66176f66d65348_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -30461,8 +30466,8 @@ void ps_de66176f66d65348_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -30487,8 +30492,8 @@ void ps_de66176f66d65348_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -30533,13 +30538,13 @@ void ps_de66176f66d65348_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.xy;
   r2.xy = r2.xy * r3.ww + r0.xy;
-  r2.x = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r2.x = _ZBufferParams.x * r2.x + _ZBufferParams.y;
   r2.x = 1 / r2.x;
   r2.x = cmp(v8.w < r2.x);
   r2.x = r2.x ? 1.000000 : 0;
   r2.xy = r5.xy * r2.xx + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r2.x = dot(r1.yzw, _WorldSpaceLightPos0.xyz);
@@ -30552,7 +30557,7 @@ void ps_de66176f66d65348_impl(
   r4.w = dot(r3.xyz, r1.yzw);
   r4.w = r4.w + r4.w;
   r5.xyz = r1.yzw * -r4.www + r3.xyz;
-  r5.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r5.xyz, 0.5).xyz;
+  r5.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r5.xyz, 0.5).xyz;
   r5.xyz = _BT_ReflectionIntensity.xxx * r5.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r5.xyz = r5.xyz * r0.www;
@@ -31035,7 +31040,7 @@ void ps_e7b97a7b86bba57a_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -31050,7 +31055,7 @@ void ps_e7b97a7b86bba57a_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -31060,7 +31065,7 @@ void ps_e7b97a7b86bba57a_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -31068,8 +31073,8 @@ void ps_e7b97a7b86bba57a_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r3.y = 0.5 + -r3.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -31085,8 +31090,8 @@ void ps_e7b97a7b86bba57a_impl(
   r4.xyzw = frac(r4.xyzw);
   r2.xyzw = r4.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r2.xyz = r2.xyz + -r4.xzw;
@@ -31111,8 +31116,8 @@ void ps_e7b97a7b86bba57a_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r1.w = _MainTex.Sample(sampler_MainTex, r4.xy).x;
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r2.w = r2.w + -r1.w;
@@ -31157,13 +31162,13 @@ void ps_e7b97a7b86bba57a_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r2.xy * r1.ww;
   r2.xy = r2.xy * r1.ww + r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r2.xy = r2.zw * r1.ww + r0.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r2.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r2.xy).xyz;
   r2.xyz = r2.xyz * r5.xyz;
   r2.xyz = r1.xxx * -r2.xyz + r2.xyz;
   r1.w = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
@@ -31182,7 +31187,7 @@ void ps_e7b97a7b86bba57a_impl(
   r4.w = dot(r4.xyz, r3.xyz);
   r4.w = r4.w + r4.w;
   r6.xyz = r3.xyz * -r4.www + r4.xyz;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -31671,7 +31676,7 @@ void ps_90ba41a2ee86ced0_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -31686,7 +31691,7 @@ void ps_90ba41a2ee86ced0_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -31696,7 +31701,7 @@ void ps_90ba41a2ee86ced0_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -31704,8 +31709,8 @@ void ps_90ba41a2ee86ced0_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -31721,8 +31726,8 @@ void ps_90ba41a2ee86ced0_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -31748,8 +31753,8 @@ void ps_90ba41a2ee86ced0_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -31767,7 +31772,7 @@ void ps_90ba41a2ee86ced0_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -31793,7 +31798,7 @@ void ps_90ba41a2ee86ced0_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -31819,7 +31824,7 @@ void ps_90ba41a2ee86ced0_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -31842,7 +31847,7 @@ void ps_90ba41a2ee86ced0_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -31907,13 +31912,13 @@ void ps_90ba41a2ee86ced0_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.ww * r1.yz;
   r1.yz = r1.yz * r2.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r1.y = dot(r3.xyz, r2.xyz);
@@ -31940,7 +31945,7 @@ void ps_90ba41a2ee86ced0_impl(
   r1.y = -r0.y * 0.699999988 + 1.70000005;
   r1.y = r1.y * r0.y;
   r1.y = 6 * r1.y;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r1.y).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r1.y).xyzw;
   r1.z = -1 + r7.w;
   r1.z = unity_SpecCube0_HDR.w * r1.z + 1;
   r1.z = log2(r1.z);
@@ -31966,7 +31971,7 @@ void ps_90ba41a2ee86ced0_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r2.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
     r1.y = -1 + r6.w;
     r1.y = unity_SpecCube1_HDR.w * r1.y + 1;
     r1.y = log2(r1.y);
@@ -32083,7 +32088,7 @@ void ps_11a230d33782a3f2_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -32098,7 +32103,7 @@ void ps_11a230d33782a3f2_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -32108,7 +32113,7 @@ void ps_11a230d33782a3f2_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -32116,8 +32121,8 @@ void ps_11a230d33782a3f2_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -32133,8 +32138,8 @@ void ps_11a230d33782a3f2_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -32160,8 +32165,8 @@ void ps_11a230d33782a3f2_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -32179,7 +32184,7 @@ void ps_11a230d33782a3f2_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -32205,7 +32210,7 @@ void ps_11a230d33782a3f2_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -32231,7 +32236,7 @@ void ps_11a230d33782a3f2_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -32254,7 +32259,7 @@ void ps_11a230d33782a3f2_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -32319,13 +32324,13 @@ void ps_11a230d33782a3f2_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r0.y = 1 + -r1.x;
   r1.y = dot(r3.xyz, r2.xyz);
@@ -32357,7 +32362,7 @@ void ps_11a230d33782a3f2_impl(
   r1.y = -r0.y * 0.699999988 + 1.70000005;
   r1.y = r1.y * r0.y;
   r1.y = 6 * r1.y;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.y).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.y).xyzw;
   r1.z = -1 + r8.w;
   r1.z = unity_SpecCube0_HDR.w * r1.z + 1;
   r1.z = log2(r1.z);
@@ -32383,7 +32388,7 @@ void ps_11a230d33782a3f2_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.y).xyzw;
     r1.y = -1 + r6.w;
     r1.y = unity_SpecCube1_HDR.w * r1.y + 1;
     r1.y = log2(r1.y);
@@ -32508,7 +32513,7 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -32542,8 +32547,8 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -32584,7 +32589,7 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -32617,8 +32622,8 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -32636,8 +32641,8 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -32694,8 +32699,8 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r3.zw = cmp(r3.zw < float2(1,1));
   r5.xy = float2(1,1) + -r3.xy;
   r3.xy = r3.zw ? r3.xy : r5.xy;
-  r3.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.xy, 0).x;
-  r3.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.xy).xy;
+  r3.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.xy, 0).x;
+  r3.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.xy).xy;
   r3.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r3.w = v7.y + -r3.z;
   r3.z = -v7.w + r3.z;
@@ -32715,8 +32720,8 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r3.x = saturate(0.347826093 * r3.x);
   r3.y = 0.5 + -r4.y;
   r3.y = abs(r3.y) + abs(r3.y);
-  r3.w = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r3.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r3.w = -r4.x + r3.w;
   r3.y = r3.y * r3.w + r4.x;
   r0.w = r3.y * r0.w;
@@ -32789,7 +32794,7 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r3.z * -2 + 3;
   r1.w = r3.z * r3.z;
@@ -32801,7 +32806,7 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -32810,13 +32815,13 @@ void ps_e2fe2b92bbb2e3eb_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -32863,7 +32868,7 @@ void ps_50ec09230d278491_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -32897,8 +32902,8 @@ void ps_50ec09230d278491_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -32939,7 +32944,7 @@ void ps_50ec09230d278491_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -32972,8 +32977,8 @@ void ps_50ec09230d278491_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -32991,8 +32996,8 @@ void ps_50ec09230d278491_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -33050,8 +33055,8 @@ void ps_50ec09230d278491_impl(
   r5.xy = cmp(r5.xy < float2(1,1));
   r5.zw = float2(1,1) + -r3.yz;
   r3.yz = r5.xy ? r3.yz : r5.zw;
-  r3.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.yz, 0).x;
-  r3.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.yz).xy;
+  r3.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.yz, 0).x;
+  r3.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.yz).xy;
   r3.yz = r3.yz * float2(2,2) + float2(-1,-1);
   r5.x = v7.y + -r3.w;
   r3.w = -v7.w + r3.w;
@@ -33071,8 +33076,8 @@ void ps_50ec09230d278491_impl(
   r3.yw = saturate(float2(0.347826093,-0.5) * r3.yw);
   r3.z = 0.5 + -r4.y;
   r3.z = abs(r3.z) + abs(r3.z);
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.y = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.y = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r4.x = r4.x + -r4.y;
   r3.z = r3.z * r4.x + r4.y;
   r0.w = r3.z * r0.w;
@@ -33151,7 +33156,7 @@ void ps_50ec09230d278491_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r3.w * -2 + 3;
   r1.w = r3.w * r3.w;
@@ -33163,7 +33168,7 @@ void ps_50ec09230d278491_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -33172,13 +33177,13 @@ void ps_50ec09230d278491_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r1.w = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).x;
+  r1.w = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).x;
   r1.w = _ZBufferParams.x * r1.w + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -33217,7 +33222,7 @@ void ps_6999069e1b3597e4_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -33232,7 +33237,7 @@ void ps_6999069e1b3597e4_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -33242,7 +33247,7 @@ void ps_6999069e1b3597e4_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -33250,8 +33255,8 @@ void ps_6999069e1b3597e4_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -33267,8 +33272,8 @@ void ps_6999069e1b3597e4_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -33294,8 +33299,8 @@ void ps_6999069e1b3597e4_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -33313,7 +33318,7 @@ void ps_6999069e1b3597e4_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -33339,7 +33344,7 @@ void ps_6999069e1b3597e4_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -33365,7 +33370,7 @@ void ps_6999069e1b3597e4_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -33388,7 +33393,7 @@ void ps_6999069e1b3597e4_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -33453,13 +33458,13 @@ void ps_6999069e1b3597e4_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -33488,7 +33493,7 @@ void ps_6999069e1b3597e4_impl(
   r0.y = -r1.y * 0.699999988 + 1.70000005;
   r0.y = r1.y * r0.y;
   r0.y = 6 * r0.y;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r0.y).xyzw;
   r1.y = -1 + r6.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -33514,7 +33519,7 @@ void ps_6999069e1b3597e4_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r8.xyz * r3.www + r9.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
     r0.y = -1 + r5.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -33634,7 +33639,7 @@ void ps_c2f79a0512d5dd69_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -33649,7 +33654,7 @@ void ps_c2f79a0512d5dd69_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -33659,7 +33664,7 @@ void ps_c2f79a0512d5dd69_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -33667,8 +33672,8 @@ void ps_c2f79a0512d5dd69_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -33684,8 +33689,8 @@ void ps_c2f79a0512d5dd69_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -33711,8 +33716,8 @@ void ps_c2f79a0512d5dd69_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -33730,7 +33735,7 @@ void ps_c2f79a0512d5dd69_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -33756,7 +33761,7 @@ void ps_c2f79a0512d5dd69_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -33782,7 +33787,7 @@ void ps_c2f79a0512d5dd69_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -33805,7 +33810,7 @@ void ps_c2f79a0512d5dd69_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -33870,13 +33875,13 @@ void ps_c2f79a0512d5dd69_impl(
   r4.w = r4.w * 0.5 + 0.5;
   r5.xy = r4.ww * r1.yz;
   r1.yz = r1.yz * r4.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r0.xy = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r0.x = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -33910,7 +33915,7 @@ void ps_c2f79a0512d5dd69_impl(
   r0.y = -r1.y * 0.699999988 + 1.70000005;
   r0.y = r1.y * r0.y;
   r0.y = 6 * r0.y;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r0.y).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r0.y).xyzw;
   r1.y = -1 + r7.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -33936,7 +33941,7 @@ void ps_c2f79a0512d5dd69_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r5.xyz = r9.xyz * r2.www + r10.xyz;
     }
-    r5.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
+    r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r5.xyz, r0.y).xyzw;
     r0.y = -1 + r5.w;
     r0.y = unity_SpecCube1_HDR.w * r0.y + 1;
     r0.y = log2(r0.y);
@@ -34064,7 +34069,7 @@ void ps_f5e7f16349c43da0_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -34098,8 +34103,8 @@ void ps_f5e7f16349c43da0_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -34140,7 +34145,7 @@ void ps_f5e7f16349c43da0_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -34173,8 +34178,8 @@ void ps_f5e7f16349c43da0_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -34192,8 +34197,8 @@ void ps_f5e7f16349c43da0_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -34250,8 +34255,8 @@ void ps_f5e7f16349c43da0_impl(
   r3.zw = cmp(r3.zw < float2(1,1));
   r5.xy = float2(1,1) + -r3.xy;
   r3.xy = r3.zw ? r3.xy : r5.xy;
-  r3.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.xy, 0).x;
-  r3.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.xy).xy;
+  r3.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.xy, 0).x;
+  r3.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.xy).xy;
   r3.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r3.w = v7.y + -r3.z;
   r3.z = -v7.w + r3.z;
@@ -34271,8 +34276,8 @@ void ps_f5e7f16349c43da0_impl(
   r3.x = saturate(0.347826093 * r3.x);
   r3.y = 0.5 + -r4.y;
   r3.y = abs(r3.y) + abs(r3.y);
-  r3.w = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r3.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r3.w = -r4.x + r3.w;
   r3.y = r3.y * r3.w + r4.x;
   r0.w = r3.y * r0.w;
@@ -34348,7 +34353,7 @@ void ps_f5e7f16349c43da0_impl(
   r1.w = dot(r2.xyz, r1.xyz);
   r1.w = r1.w + r1.w;
   r1.xyz = r1.xyz * -r1.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r1.w = r3.z * -2 + 3;
   r2.x = r3.z * r3.z;
@@ -34360,7 +34365,7 @@ void ps_f5e7f16349c43da0_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -34369,13 +34374,13 @@ void ps_f5e7f16349c43da0_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.w * r0.y + r0.x;
@@ -34424,7 +34429,7 @@ void ps_66856f80ad64caa5_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -34458,8 +34463,8 @@ void ps_66856f80ad64caa5_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -34500,7 +34505,7 @@ void ps_66856f80ad64caa5_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -34533,8 +34538,8 @@ void ps_66856f80ad64caa5_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -34552,8 +34557,8 @@ void ps_66856f80ad64caa5_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -34611,8 +34616,8 @@ void ps_66856f80ad64caa5_impl(
   r5.xy = cmp(r5.xy < float2(1,1));
   r5.zw = float2(1,1) + -r3.yz;
   r3.yz = r5.xy ? r3.yz : r5.zw;
-  r3.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.yz, 0).x;
-  r3.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.yz).xy;
+  r3.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.yz, 0).x;
+  r3.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.yz).xy;
   r3.yz = r3.yz * float2(2,2) + float2(-1,-1);
   r5.x = v7.y + -r3.w;
   r3.w = -v7.w + r3.w;
@@ -34632,8 +34637,8 @@ void ps_66856f80ad64caa5_impl(
   r3.yw = saturate(float2(0.347826093,-0.5) * r3.yw);
   r3.z = 0.5 + -r4.y;
   r3.z = abs(r3.z) + abs(r3.z);
-  r4.x = _MainTex.Sample(sampler_MainTex, r5.zw).x;
-  r4.y = _MainTex.Sample(sampler_MainTex, r5.xy).x;
+  r4.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).x;
+  r4.y = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).x;
   r4.x = r4.x + -r4.y;
   r3.z = r3.z * r4.x + r4.y;
   r0.w = r3.z * r0.w;
@@ -34715,7 +34720,7 @@ void ps_66856f80ad64caa5_impl(
   r1.w = dot(r2.xyz, r1.xyz);
   r1.w = r1.w + r1.w;
   r1.xyz = r1.xyz * -r1.www + r2.xyz;
-  r1.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyz;
+  r1.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyz;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r1.w = r3.w * -2 + 3;
   r2.x = r3.w * r3.w;
@@ -34727,7 +34732,7 @@ void ps_66856f80ad64caa5_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -34736,13 +34741,13 @@ void ps_66856f80ad64caa5_impl(
   r2.z = r2.z * 0.5 + 0.5;
   r3.xy = r0.xy * r2.zz + r2.xy;
   r0.xy = r2.zz * r0.xy;
-  r2.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r3.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r3.xy).x;
   r2.z = _ZBufferParams.x * r2.z + _ZBufferParams.y;
   r2.z = 1 / r2.z;
   r2.z = cmp(v8.w < r2.z);
   r2.z = r2.z ? 1.000000 : 0;
   r0.xy = r0.xy * r2.zz + r2.xy;
-  r2.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyz;
+  r2.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyz;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r1.w * r0.y + r0.x;
@@ -34783,7 +34788,7 @@ void ps_af792115cac9c0aa_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -34798,7 +34803,7 @@ void ps_af792115cac9c0aa_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -34808,7 +34813,7 @@ void ps_af792115cac9c0aa_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -34816,8 +34821,8 @@ void ps_af792115cac9c0aa_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -34833,8 +34838,8 @@ void ps_af792115cac9c0aa_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -34860,8 +34865,8 @@ void ps_af792115cac9c0aa_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -34879,7 +34884,7 @@ void ps_af792115cac9c0aa_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -34905,7 +34910,7 @@ void ps_af792115cac9c0aa_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -34931,7 +34936,7 @@ void ps_af792115cac9c0aa_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -34954,7 +34959,7 @@ void ps_af792115cac9c0aa_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -35019,13 +35024,13 @@ void ps_af792115cac9c0aa_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.ww * r1.yz;
   r1.yz = r1.yz * r2.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r1.z = 1 + -r1.x;
   r2.w = dot(r3.xyz, r2.xyz);
@@ -35052,7 +35057,7 @@ void ps_af792115cac9c0aa_impl(
   r2.w = -r1.z * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.z;
   r2.w = 6 * r2.w;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r2.w).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r2.w).xyzw;
   r3.w = -1 + r7.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -35078,7 +35083,7 @@ void ps_af792115cac9c0aa_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r4.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -35573,7 +35578,7 @@ void ps_61be9f22b146123e_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -35588,7 +35593,7 @@ void ps_61be9f22b146123e_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -35598,7 +35603,7 @@ void ps_61be9f22b146123e_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -35606,8 +35611,8 @@ void ps_61be9f22b146123e_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -35623,8 +35628,8 @@ void ps_61be9f22b146123e_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -35650,8 +35655,8 @@ void ps_61be9f22b146123e_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -35669,7 +35674,7 @@ void ps_61be9f22b146123e_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -35695,7 +35700,7 @@ void ps_61be9f22b146123e_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -35721,7 +35726,7 @@ void ps_61be9f22b146123e_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -35744,7 +35749,7 @@ void ps_61be9f22b146123e_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -35809,13 +35814,13 @@ void ps_61be9f22b146123e_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r1.z = 1 + -r1.x;
   r3.w = dot(r3.xyz, r2.xyz);
@@ -35847,7 +35852,7 @@ void ps_61be9f22b146123e_impl(
   r2.w = -r1.z * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.z;
   r2.w = 6 * r2.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r2.w).xyzw;
   r3.w = -1 + r8.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -35873,7 +35878,7 @@ void ps_61be9f22b146123e_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r4.www + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -36371,7 +36376,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -36386,7 +36391,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -36396,7 +36401,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -36404,8 +36409,8 @@ void ps_2ee4f9f68b7f36c2_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -36421,8 +36426,8 @@ void ps_2ee4f9f68b7f36c2_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -36448,8 +36453,8 @@ void ps_2ee4f9f68b7f36c2_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -36467,7 +36472,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -36493,7 +36498,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -36519,7 +36524,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -36542,7 +36547,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -36607,13 +36612,13 @@ void ps_2ee4f9f68b7f36c2_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.ww * r1.yz;
   r1.yz = r1.yz * r2.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r1.z = _Metallic * 0.0399999991 + 0.00999999978;
   r2.w = -_Metallic * 0.99000001 + 0.99000001;
@@ -36621,7 +36626,7 @@ void ps_2ee4f9f68b7f36c2_impl(
   r4.w = dot(r3.xyz, r2.xyz);
   r4.w = r4.w + r4.w;
   r6.xyz = r2.xyz * -r4.www + r3.xyz;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -37111,7 +37116,7 @@ void ps_e83237f53cef2a5e_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -37126,7 +37131,7 @@ void ps_e83237f53cef2a5e_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -37136,7 +37141,7 @@ void ps_e83237f53cef2a5e_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -37144,8 +37149,8 @@ void ps_e83237f53cef2a5e_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -37161,8 +37166,8 @@ void ps_e83237f53cef2a5e_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -37188,8 +37193,8 @@ void ps_e83237f53cef2a5e_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -37207,7 +37212,7 @@ void ps_e83237f53cef2a5e_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -37233,7 +37238,7 @@ void ps_e83237f53cef2a5e_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -37259,7 +37264,7 @@ void ps_e83237f53cef2a5e_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -37282,7 +37287,7 @@ void ps_e83237f53cef2a5e_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -37347,13 +37352,13 @@ void ps_e83237f53cef2a5e_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
   r6.x = dot(unity_SHAr.xyzw, r2.xyzw);
   r6.y = dot(unity_SHAg.xyzw, r2.xyzw);
@@ -37366,7 +37371,7 @@ void ps_e83237f53cef2a5e_impl(
   r4.w = dot(r3.xyz, r2.xyz);
   r4.w = r4.w + r4.w;
   r7.xyz = r2.xyz * -r4.www + r3.xyz;
-  r7.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r7.xyz, 0.5).xyz;
+  r7.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r7.xyz, 0.5).xyz;
   r7.xyz = _BT_ReflectionIntensity.xxx * r7.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r7.xyz = r7.xyz * r0.www;
@@ -37856,7 +37861,7 @@ void ps_4c031d7e970987fe_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -37871,7 +37876,7 @@ void ps_4c031d7e970987fe_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -37881,7 +37886,7 @@ void ps_4c031d7e970987fe_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -37889,8 +37894,8 @@ void ps_4c031d7e970987fe_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -37906,8 +37911,8 @@ void ps_4c031d7e970987fe_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -37933,8 +37938,8 @@ void ps_4c031d7e970987fe_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -37952,7 +37957,7 @@ void ps_4c031d7e970987fe_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -37978,7 +37983,7 @@ void ps_4c031d7e970987fe_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -38004,7 +38009,7 @@ void ps_4c031d7e970987fe_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -38027,7 +38032,7 @@ void ps_4c031d7e970987fe_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -38092,13 +38097,13 @@ void ps_4c031d7e970987fe_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -38128,7 +38133,7 @@ void ps_4c031d7e970987fe_impl(
   r1.z = -r5.x * 0.699999988 + 1.70000005;
   r1.z = r5.x * r1.z;
   r1.z = 6 * r1.z;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r1.z).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r1.z).xyzw;
   r3.w = -1 + r7.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -38154,7 +38159,7 @@ void ps_4c031d7e970987fe_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r8.xyz * r4.www + r9.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
     r1.z = -1 + r6.w;
     r1.z = unity_SpecCube1_HDR.w * r1.z + 1;
     r1.z = log2(r1.z);
@@ -38658,7 +38663,7 @@ void ps_cef801dd0b97426d_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -38673,7 +38678,7 @@ void ps_cef801dd0b97426d_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -38683,7 +38688,7 @@ void ps_cef801dd0b97426d_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -38691,8 +38696,8 @@ void ps_cef801dd0b97426d_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -38708,8 +38713,8 @@ void ps_cef801dd0b97426d_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -38735,8 +38740,8 @@ void ps_cef801dd0b97426d_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -38754,7 +38759,7 @@ void ps_cef801dd0b97426d_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -38780,7 +38785,7 @@ void ps_cef801dd0b97426d_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -38806,7 +38811,7 @@ void ps_cef801dd0b97426d_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -38829,7 +38834,7 @@ void ps_cef801dd0b97426d_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -38894,13 +38899,13 @@ void ps_cef801dd0b97426d_impl(
   r4.w = r4.w * 0.5 + 0.5;
   r5.xy = r4.ww * r1.yz;
   r1.yz = r1.yz * r4.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -38935,7 +38940,7 @@ void ps_cef801dd0b97426d_impl(
   r1.z = -r5.x * 0.699999988 + 1.70000005;
   r1.z = r5.x * r1.z;
   r1.z = 6 * r1.z;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.z).xyzw;
   r2.w = -1 + r8.w;
   r2.w = unity_SpecCube0_HDR.w * r2.w + 1;
   r2.w = log2(r2.w);
@@ -38961,7 +38966,7 @@ void ps_cef801dd0b97426d_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r4.www + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.z).xyzw;
     r1.z = -1 + r6.w;
     r1.z = unity_SpecCube1_HDR.w * r1.z + 1;
     r1.z = log2(r1.z);
@@ -39465,7 +39470,7 @@ void ps_e34e9d82601e1cfc_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -39480,7 +39485,7 @@ void ps_e34e9d82601e1cfc_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -39490,7 +39495,7 @@ void ps_e34e9d82601e1cfc_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -39498,8 +39503,8 @@ void ps_e34e9d82601e1cfc_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -39515,8 +39520,8 @@ void ps_e34e9d82601e1cfc_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -39542,8 +39547,8 @@ void ps_e34e9d82601e1cfc_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -39561,7 +39566,7 @@ void ps_e34e9d82601e1cfc_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -39587,7 +39592,7 @@ void ps_e34e9d82601e1cfc_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -39613,7 +39618,7 @@ void ps_e34e9d82601e1cfc_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -39636,7 +39641,7 @@ void ps_e34e9d82601e1cfc_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -39701,13 +39706,13 @@ void ps_e34e9d82601e1cfc_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r1.yz;
   r1.yz = r1.yz * r3.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -39721,7 +39726,7 @@ void ps_e34e9d82601e1cfc_impl(
   r4.w = dot(r3.xyz, r2.xyz);
   r4.w = r4.w + r4.w;
   r5.xyz = r2.xyz * -r4.www + r3.xyz;
-  r5.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r5.xyz, 0.5).xyz;
+  r5.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r5.xyz, 0.5).xyz;
   r5.xyz = _BT_ReflectionIntensity.xxx * r5.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r5.xyz = r5.xyz * r0.www;
@@ -40210,7 +40215,7 @@ void ps_18cc26a1891a3331_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r0.z = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).x;
+  r0.z = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).x;
   r0.z = _ZBufferParams.z * r0.z + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -40225,7 +40230,7 @@ void ps_18cc26a1891a3331_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r1.z = v7.y + -r0.w;
   r1.z = -8 + r1.z;
   r1.z = saturate(-0.166666672 * r1.z);
@@ -40235,7 +40240,7 @@ void ps_18cc26a1891a3331_impl(
   r0.z = -v8.w + r0.z;
   r1.w = saturate(v2.w);
   r1.w = r1.w * 0.400000006 + 0.100000001;
-  r1.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xy;
+  r1.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xy;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r2.x = dot(v10.xy, v10.xy);
   r2.x = rsqrt(r2.x);
@@ -40243,8 +40248,8 @@ void ps_18cc26a1891a3331_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.xyxy * r3.xyzw + v1.xyxy;
-  r3.xzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
-  r4.xyz = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
+  r3.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
+  r4.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
   r2.z = 0.5 + -r3.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r4.xyz = r4.xyz + -r3.xzw;
@@ -40260,8 +40265,8 @@ void ps_18cc26a1891a3331_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.xyxy;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r3.yzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
-  r4.xzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
+  r3.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
+  r4.xzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
   r4.y = 0.5 + -r4.y;
   r4.y = abs(r4.y) + abs(r4.y);
   r4.xzw = r4.xzw + -r3.yzw;
@@ -40287,8 +40292,8 @@ void ps_18cc26a1891a3331_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r2.w = _MainTex.Sample(sampler_MainTex, r7.xy).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r7.zw).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).x;
   r3.y = 0.5 + -r6.y;
   r3.y = abs(r3.y) + abs(r3.y);
   r3.x = r3.x + -r2.w;
@@ -40306,7 +40311,7 @@ void ps_18cc26a1891a3331_impl(
   r1.yz = v7.xz * float2(0.150000006,0.150000006) + r1.yz;
   r2.xy = float2(0.100000001,0.300000012) + r1.yz;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.xy).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -40332,7 +40337,7 @@ void ps_18cc26a1891a3331_impl(
   r2.x = r2.x * r2.y;
   r2.xy = r3.xy * r2.xx;
   r7.xyzw = r1.yzyz * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -40358,7 +40363,7 @@ void ps_18cc26a1891a3331_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r2.xy = r2.xy * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -40381,7 +40386,7 @@ void ps_18cc26a1891a3331_impl(
   r2.xy = r3.xy * float2(0.349999994,0.349999994) + r2.xy;
   r1.yz = r1.yz * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.yz).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -40446,13 +40451,13 @@ void ps_18cc26a1891a3331_impl(
   r4.w = r4.w * 0.5 + 0.5;
   r5.xy = r4.ww * r1.yz;
   r1.yz = r1.yz * r4.ww + r0.xy;
-  r1.y = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.yz).x;
+  r1.y = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.yz).x;
   r1.y = _ZBufferParams.x * r1.y + _ZBufferParams.y;
   r1.y = 1 / r1.y;
   r1.y = cmp(v8.w < r1.y);
   r1.y = r1.y ? 1.000000 : 0;
   r1.yz = r5.xy * r1.yy + r0.xy;
-  r5.xyz = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r1.yz).xyz;
+  r5.xyz = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r1.yz).xyz;
   r4.xyz = r5.xyz * r4.xyz;
   r4.xyz = r1.xxx * -r4.xyz + r4.xyz;
   r1.y = dot(r2.xyz, _WorldSpaceLightPos0.xyz);
@@ -40471,7 +40476,7 @@ void ps_18cc26a1891a3331_impl(
   r4.w = dot(r3.yzw, r2.xyz);
   r4.w = r4.w + r4.w;
   r6.xyz = r2.xyz * -r4.www + r3.yzw;
-  r6.xyz = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r6.xyz, 0.5).xyz;
+  r6.xyz = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r6.xyz, 0.5).xyz;
   r6.xyz = _BT_ReflectionIntensity.xxx * r6.xyz;
   r0.w = r0.w * 0.5 + 0.5;
   r6.xyz = r6.xyz * r0.www;
@@ -41541,7 +41546,7 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 		Pass
 		{
@@ -41550,7 +41555,7 @@ fout frag(v2f i)
 			Blend One One
 			ZWrite Off
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 5.0
@@ -41563,24 +41568,26 @@ fout frag(v2f i)
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _OVERLAY_RAIN
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
 #define cmp -
 
-Texture2D _BT_TerrainHeight;
-SamplerState sampler_BT_TerrainHeight;
-Texture2D _BumpMap;
-SamplerState sampler_BumpMap;
-Texture2D _TransmittanceLUT;
-SamplerState sampler_TransmittanceLUT;
-Texture2D _BT_TerrainFlow;
-SamplerState sampler_BT_TerrainFlow;
-Texture2D _BT_RainDrop;
-SamplerState sampler_BT_RainDrop;
-Texture2D _ScreenSpaceShadowmap;
-SamplerState sampler_ScreenSpaceShadowmap;
-Texture2D _MainTex;
-SamplerState sampler_MainTex;
-Texture2D _LightTexture0;
-SamplerState sampler_LightTexture0;
+TEXTURE2D(_BT_TerrainHeight);
+SAMPLER(sampler_BT_TerrainHeight);
+TEXTURE2D(_BumpMap);
+SAMPLER(sampler_BumpMap);
+TEXTURE2D(_TransmittanceLUT);
+SAMPLER(sampler_TransmittanceLUT);
+TEXTURE2D(_BT_TerrainFlow);
+SAMPLER(sampler_BT_TerrainFlow);
+TEXTURE2D(_BT_RainDrop);
+SAMPLER(sampler_BT_RainDrop);
+TEXTURE2D(_ScreenSpaceShadowmap);
+SAMPLER(sampler_ScreenSpaceShadowmap);
+TEXTURE2D(_MainTex);
+SAMPLER(sampler_MainTex);
+TEXTURE2D(_LightTexture0);
+SAMPLER(sampler_LightTexture0);
 
 float4 _BT_GlobalWind;
 float _Metallic;
@@ -41767,7 +41774,7 @@ void vs_f4d4c295183791df_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r0.zw;
   r0.zw = r2.xy ? r0.zw : r2.zw;
-  r0.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).x;
+  r0.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).x;
   r0.z = cmp(r0.z < r1.w);
   [branch] if (r0.z != 0) {
     r0.z = dot(r0.xy, r0.xy);
@@ -41898,7 +41905,7 @@ void ps_a5cf6ff2bd1d39b6_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -41916,7 +41923,7 @@ void ps_a5cf6ff2bd1d39b6_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -41927,8 +41934,8 @@ void ps_a5cf6ff2bd1d39b6_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -41943,8 +41950,8 @@ void ps_a5cf6ff2bd1d39b6_impl(
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
   r1.z = 0.5 + -r2.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r1.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -42046,7 +42053,7 @@ void ps_a5cf6ff2bd1d39b6_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -42084,7 +42091,7 @@ void ps_5bef04e032f6ad74_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -42102,7 +42109,7 @@ void ps_5bef04e032f6ad74_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r1.xy = _Time.xx * -_BT_GlobalWind.xz;
   r1.xy = _BT_GlobalWind_Properties.xx * r1.xy;
@@ -42114,7 +42121,7 @@ void ps_5bef04e032f6ad74_impl(
   r1.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r1.xy;
   r1.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r1.xy;
   r1.xy = float2(0.5,0.5) * r1.xy;
-  r0.w = _LightTexture0.SampleLevel(sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
   r0.w = r0.w + -r2.y;
   r0.w = saturate(r0.w + r0.w);
   r1.x = r0.w * -2 + 3;
@@ -42131,8 +42138,8 @@ void ps_5bef04e032f6ad74_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -42147,8 +42154,8 @@ void ps_5bef04e032f6ad74_impl(
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
   r1.z = 0.5 + -r2.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r1.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -42250,7 +42257,7 @@ void ps_5bef04e032f6ad74_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -42288,7 +42295,7 @@ void ps_dd396d92b100067b_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -42306,7 +42313,7 @@ void ps_dd396d92b100067b_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -42317,8 +42324,8 @@ void ps_dd396d92b100067b_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -42333,8 +42340,8 @@ void ps_dd396d92b100067b_impl(
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
   r1.z = 0.5 + -r2.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r1.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -42386,8 +42393,8 @@ void ps_dd396d92b100067b_impl(
   r2.zw = cmp(r2.zw < float2(1,1));
   r3.xy = float2(1,1) + -r2.xy;
   r2.xy = r2.zw ? r2.xy : r3.xy;
-  r2.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r2.xy, 0).x;
-  r2.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r2.xy).xy;
+  r2.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r2.xy, 0).x;
+  r2.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r2.xy).xy;
   r2.xy = r2.xy * float2(2,2) + float2(-1,-1);
   r2.w = -v7.y + r2.z;
   r2.z = -1 + r2.z;
@@ -42405,8 +42412,8 @@ void ps_dd396d92b100067b_impl(
   r2.xz = saturate(float2(0.347826093,-0.5) * r2.xz);
   r2.y = 0.5 + -r3.y;
   r2.y = abs(r2.y) + abs(r2.y);
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
   r2.w = -r3.x + r2.w;
   r2.y = r2.y * r2.w + r3.x;
   r0.w = r2.y * r0.w;
@@ -42505,7 +42512,7 @@ void ps_edc240b8ba7bb19a_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -42523,7 +42530,7 @@ void ps_edc240b8ba7bb19a_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r1.xy = _Time.xx * -_BT_GlobalWind.xz;
   r1.xy = _BT_GlobalWind_Properties.xx * r1.xy;
@@ -42535,7 +42542,7 @@ void ps_edc240b8ba7bb19a_impl(
   r1.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r1.xy;
   r1.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r1.xy;
   r1.xy = float2(0.5,0.5) * r1.xy;
-  r0.w = _LightTexture0.SampleLevel(sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
   r0.w = r0.w + -r2.y;
   r0.w = saturate(r0.w + r0.w);
   r1.x = r0.w * -2 + 3;
@@ -42552,8 +42559,8 @@ void ps_edc240b8ba7bb19a_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -42568,8 +42575,8 @@ void ps_edc240b8ba7bb19a_impl(
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
   r1.z = 0.5 + -r2.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r1.zzz * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -42621,8 +42628,8 @@ void ps_edc240b8ba7bb19a_impl(
   r2.zw = cmp(r2.zw < float2(1,1));
   r3.xy = float2(1,1) + -r2.xy;
   r2.xy = r2.zw ? r2.xy : r3.xy;
-  r2.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r2.xy, 0).x;
-  r2.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r2.xy).xy;
+  r2.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r2.xy, 0).x;
+  r2.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r2.xy).xy;
   r2.xy = r2.xy * float2(2,2) + float2(-1,-1);
   r2.w = -v7.y + r2.z;
   r2.z = -1 + r2.z;
@@ -42640,8 +42647,8 @@ void ps_edc240b8ba7bb19a_impl(
   r2.xz = saturate(float2(0.347826093,-0.5) * r2.xz);
   r2.y = 0.5 + -r3.y;
   r2.y = abs(r2.y) + abs(r2.y);
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
   r2.w = -r3.x + r2.w;
   r2.y = r2.y * r2.w + r3.x;
   r0.w = r2.y * r0.w;
@@ -42744,7 +42751,7 @@ void ps_ae96df3cb4ce2737_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -42778,8 +42785,8 @@ void ps_ae96df3cb4ce2737_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -42819,7 +42826,7 @@ void ps_ae96df3cb4ce2737_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -42851,8 +42858,8 @@ void ps_ae96df3cb4ce2737_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -42867,8 +42874,8 @@ void ps_ae96df3cb4ce2737_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -42937,7 +42944,7 @@ void ps_ae96df3cb4ce2737_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -42955,7 +42962,7 @@ void ps_ae96df3cb4ce2737_impl(
   r2.xyz = r2.yzw * r2.xxx;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.x = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).x;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xyz = r1.xzw * r0.yyy;
   r0.y = 1 + -r0.z;
@@ -43000,7 +43007,7 @@ void ps_ae96df3cb4ce2737_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -43042,7 +43049,7 @@ void ps_aef34a5c0282f799_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -43076,8 +43083,8 @@ void ps_aef34a5c0282f799_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -43117,7 +43124,7 @@ void ps_aef34a5c0282f799_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -43149,8 +43156,8 @@ void ps_aef34a5c0282f799_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -43165,8 +43172,8 @@ void ps_aef34a5c0282f799_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -43235,7 +43242,7 @@ void ps_aef34a5c0282f799_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -43253,7 +43260,7 @@ void ps_aef34a5c0282f799_impl(
   r2.xyz = r2.xyz * r2.www;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.x = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).x;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xy = _Time.xx * -_BT_GlobalWind.xz;
   r2.xy = _BT_GlobalWind_Properties.xx * r2.xy;
@@ -43265,7 +43272,7 @@ void ps_aef34a5c0282f799_impl(
   r2.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r2.zz + r2.xy;
   r2.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r2.xy;
   r2.xy = float2(0.5,0.5) * r2.xy;
-  r2.x = _LightTexture0.SampleLevel(sampler_LightTexture0, r2.xy, _BT_CloudSoftness).w;
+  r2.x = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r2.xy, _BT_CloudSoftness).w;
   r2.x = r2.x + -r3.y;
   r2.x = saturate(r2.x + r2.x);
   r2.y = r2.x * -2 + 3;
@@ -43316,7 +43323,7 @@ void ps_aef34a5c0282f799_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -43358,7 +43365,7 @@ void ps_e0289d71a89794be_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -43392,8 +43399,8 @@ void ps_e0289d71a89794be_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -43434,7 +43441,7 @@ void ps_e0289d71a89794be_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -43467,8 +43474,8 @@ void ps_e0289d71a89794be_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -43483,8 +43490,8 @@ void ps_e0289d71a89794be_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -43542,8 +43549,8 @@ void ps_e0289d71a89794be_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r1.yz;
   r1.yz = r2.xy ? r1.yz : r2.zw;
-  r1.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.yz, 0).x;
-  r1.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.yz).xy;
+  r1.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.yz, 0).x;
+  r1.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.yz).xy;
   r1.yz = r1.yz * float2(2,2) + float2(-1,-1);
   r2.x = -v7.y + r1.w;
   r1.w = -1 + r1.w;
@@ -43559,8 +43566,8 @@ void ps_e0289d71a89794be_impl(
   r1.yw = saturate(float2(0.347826093,-0.5) * r1.yw);
   r1.z = 0.5 + -r4.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.z = _MainTex.Sample(sampler_MainTex, r2.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r2.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.xy).x;
   r2.y = r2.z + -r2.x;
   r1.z = r1.z * r2.y + r2.x;
   r0.w = r1.z * r0.w;
@@ -43596,7 +43603,7 @@ void ps_e0289d71a89794be_impl(
   r0.w = -_BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * -0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -43614,7 +43621,7 @@ void ps_e0289d71a89794be_impl(
   r4.xyz = r4.xyz * r0.www;
   r3.xyz = r4.xyz * r3.xyz;
   r2.zw = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.zw).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.zw).x;
   r3.xyz = r3.xyz * r0.www;
   r4.xyz = r3.xyz * r0.yyy;
   r0.y = r2.y * r2.y;
@@ -43689,7 +43696,7 @@ void ps_01b6bff7771463fa_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -43723,8 +43730,8 @@ void ps_01b6bff7771463fa_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -43765,7 +43772,7 @@ void ps_01b6bff7771463fa_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -43798,8 +43805,8 @@ void ps_01b6bff7771463fa_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -43814,8 +43821,8 @@ void ps_01b6bff7771463fa_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyw;
   r2.xyz = -r3.xyz + r2.xyz;
   r2.yzw = r0.yyy * r2.xyz + r3.xyz;
   r2.x = r2.y * r2.w;
@@ -43873,8 +43880,8 @@ void ps_01b6bff7771463fa_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r1.yz;
   r1.yz = r2.xy ? r1.yz : r2.zw;
-  r1.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.yz, 0).x;
-  r1.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.yz).xy;
+  r1.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.yz, 0).x;
+  r1.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.yz).xy;
   r1.yz = r1.yz * float2(2,2) + float2(-1,-1);
   r2.x = -v7.y + r1.w;
   r1.w = -1 + r1.w;
@@ -43890,8 +43897,8 @@ void ps_01b6bff7771463fa_impl(
   r1.yw = saturate(float2(0.347826093,-0.5) * r1.yw);
   r1.z = 0.5 + -r4.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.z = _MainTex.Sample(sampler_MainTex, r2.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r2.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.xy).x;
   r2.y = r2.z + -r2.x;
   r1.z = r1.z * r2.y + r2.x;
   r0.w = r1.z * r0.w;
@@ -43927,7 +43934,7 @@ void ps_01b6bff7771463fa_impl(
   r0.w = -_BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * -0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -43945,7 +43952,7 @@ void ps_01b6bff7771463fa_impl(
   r4.xyz = r4.xyz * r0.www;
   r3.xyz = r4.xyz * r3.xyz;
   r4.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r4.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r4.xy).x;
   r3.xyz = r3.xyz * r0.www;
   r4.xy = _Time.xx * -_BT_GlobalWind.xz;
   r4.xy = _BT_GlobalWind_Properties.xx * r4.xy;
@@ -43957,7 +43964,7 @@ void ps_01b6bff7771463fa_impl(
   r4.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r4.zz + r4.xy;
   r4.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r4.xy;
   r4.xy = float2(0.5,0.5) * r4.xy;
-  r0.w = _LightTexture0.SampleLevel(sampler_LightTexture0, r4.xy, _BT_CloudSoftness).w;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r4.xy, _BT_CloudSoftness).w;
   r0.w = r0.w + -r2.w;
   r0.w = saturate(r0.w + r0.w);
   r1.z = r0.w * -2 + 3;
@@ -44034,7 +44041,7 @@ void ps_9802f83b01c445aa_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -44052,7 +44059,7 @@ void ps_9802f83b01c445aa_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -44063,8 +44070,8 @@ void ps_9802f83b01c445aa_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -44082,8 +44089,8 @@ void ps_9802f83b01c445aa_impl(
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r1.zzz * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -44185,7 +44192,7 @@ void ps_9802f83b01c445aa_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -44223,7 +44230,7 @@ void ps_9c45307d302eb8c7_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -44241,7 +44248,7 @@ void ps_9c45307d302eb8c7_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r1.xy = _Time.xx * -_BT_GlobalWind.xz;
   r1.xy = _BT_GlobalWind_Properties.xx * r1.xy;
@@ -44253,7 +44260,7 @@ void ps_9c45307d302eb8c7_impl(
   r1.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r1.xy;
   r1.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r1.xy;
   r1.xy = float2(0.5,0.5) * r1.xy;
-  r0.w = _LightTexture0.SampleLevel(sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
   r0.w = r0.w + -r2.y;
   r0.w = saturate(r0.w + r0.w);
   r1.x = r0.w * -2 + 3;
@@ -44270,8 +44277,8 @@ void ps_9c45307d302eb8c7_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -44289,8 +44296,8 @@ void ps_9c45307d302eb8c7_impl(
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r1.zzz * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -44392,7 +44399,7 @@ void ps_9c45307d302eb8c7_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -44430,7 +44437,7 @@ void ps_cd13d137787bcfe2_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -44448,7 +44455,7 @@ void ps_cd13d137787bcfe2_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -44459,8 +44466,8 @@ void ps_cd13d137787bcfe2_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -44478,8 +44485,8 @@ void ps_cd13d137787bcfe2_impl(
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r1.zzz * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -44531,8 +44538,8 @@ void ps_cd13d137787bcfe2_impl(
   r2.zw = cmp(r2.zw < float2(1,1));
   r3.xy = float2(1,1) + -r2.xy;
   r2.xy = r2.zw ? r2.xy : r3.xy;
-  r2.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r2.xy, 0).x;
-  r2.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r2.xy).xy;
+  r2.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r2.xy, 0).x;
+  r2.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r2.xy).xy;
   r2.xy = r2.xy * float2(2,2) + float2(-1,-1);
   r2.w = -v7.y + r2.z;
   r2.z = -1 + r2.z;
@@ -44550,8 +44557,8 @@ void ps_cd13d137787bcfe2_impl(
   r2.xz = saturate(float2(0.347826093,-0.5) * r2.xz);
   r2.y = 0.5 + -r3.y;
   r2.y = abs(r2.y) + abs(r2.y);
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
   r2.w = -r3.x + r2.w;
   r2.y = r2.y * r2.w + r3.x;
   r0.w = r2.y * r0.w;
@@ -44650,7 +44657,7 @@ void ps_94d440404abb38b6_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -44668,7 +44675,7 @@ void ps_94d440404abb38b6_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).x;
   r0.xyz = r0.xyz * r0.www;
   r1.xy = _Time.xx * -_BT_GlobalWind.xz;
   r1.xy = _BT_GlobalWind_Properties.xx * r1.xy;
@@ -44680,7 +44687,7 @@ void ps_94d440404abb38b6_impl(
   r1.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r1.xy;
   r1.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r1.xy;
   r1.xy = float2(0.5,0.5) * r1.xy;
-  r0.w = _LightTexture0.SampleLevel(sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r1.xy, _BT_CloudSoftness).w;
   r0.w = r0.w + -r2.y;
   r0.w = saturate(r0.w + r0.w);
   r1.x = r0.w * -2 + 3;
@@ -44697,8 +44704,8 @@ void ps_94d440404abb38b6_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.www * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -44716,8 +44723,8 @@ void ps_94d440404abb38b6_impl(
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r1.zzz * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -44769,8 +44776,8 @@ void ps_94d440404abb38b6_impl(
   r2.zw = cmp(r2.zw < float2(1,1));
   r3.xy = float2(1,1) + -r2.xy;
   r2.xy = r2.zw ? r2.xy : r3.xy;
-  r2.z = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r2.xy, 0).x;
-  r2.xy = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r2.xy).xy;
+  r2.z = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r2.xy, 0).x;
+  r2.xy = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r2.xy).xy;
   r2.xy = r2.xy * float2(2,2) + float2(-1,-1);
   r2.w = -v7.y + r2.z;
   r2.z = -1 + r2.z;
@@ -44788,8 +44795,8 @@ void ps_94d440404abb38b6_impl(
   r2.xz = saturate(float2(0.347826093,-0.5) * r2.xz);
   r2.y = 0.5 + -r3.y;
   r2.y = abs(r2.y) + abs(r2.y);
-  r2.w = _MainTex.Sample(sampler_MainTex, r4.zw).x;
-  r3.x = _MainTex.Sample(sampler_MainTex, r4.xy).x;
+  r2.w = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).x;
+  r3.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).x;
   r2.w = -r3.x + r2.w;
   r2.y = r2.y * r2.w + r3.x;
   r0.w = r2.y * r0.w;
@@ -44892,7 +44899,7 @@ void ps_c031443155a06fdf_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -44926,8 +44933,8 @@ void ps_c031443155a06fdf_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -44967,7 +44974,7 @@ void ps_c031443155a06fdf_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -44999,8 +45006,8 @@ void ps_c031443155a06fdf_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -45018,8 +45025,8 @@ void ps_c031443155a06fdf_impl(
   r4.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -45088,7 +45095,7 @@ void ps_c031443155a06fdf_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -45106,7 +45113,7 @@ void ps_c031443155a06fdf_impl(
   r2.xyz = r2.yzw * r2.xxx;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.x = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).x;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xyz = r1.xzw * r0.yyy;
   r0.y = 1 + -r0.z;
@@ -45151,7 +45158,7 @@ void ps_c031443155a06fdf_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -45193,7 +45200,7 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -45227,8 +45234,8 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -45268,7 +45275,7 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -45300,8 +45307,8 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -45319,8 +45326,8 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r4.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -45389,7 +45396,7 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -45407,7 +45414,7 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r2.xyz = r2.xyz * r2.www;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.x = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).x;
+  r2.x = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).x;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xy = _Time.xx * -_BT_GlobalWind.xz;
   r2.xy = _BT_GlobalWind_Properties.xx * r2.xy;
@@ -45419,7 +45426,7 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r2.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r2.zz + r2.xy;
   r2.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r2.xy;
   r2.xy = float2(0.5,0.5) * r2.xy;
-  r2.x = _LightTexture0.SampleLevel(sampler_LightTexture0, r2.xy, _BT_CloudSoftness).w;
+  r2.x = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r2.xy, _BT_CloudSoftness).w;
   r2.x = r2.x + -r3.y;
   r2.x = saturate(r2.x + r2.x);
   r2.y = r2.x * -2 + 3;
@@ -45470,7 +45477,7 @@ void ps_3dfdaa4d9d5ac66f_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r0.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).x;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).x;
   r0.w = -1 + r0.w;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -45512,7 +45519,7 @@ void ps_70522f6a47e50801_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -45546,8 +45553,8 @@ void ps_70522f6a47e50801_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -45588,7 +45595,7 @@ void ps_70522f6a47e50801_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -45621,8 +45628,8 @@ void ps_70522f6a47e50801_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -45640,8 +45647,8 @@ void ps_70522f6a47e50801_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -45699,8 +45706,8 @@ void ps_70522f6a47e50801_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r1.yz;
   r1.yz = r2.xy ? r1.yz : r2.zw;
-  r1.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.yz, 0).x;
-  r1.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.yz).xy;
+  r1.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.yz, 0).x;
+  r1.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.yz).xy;
   r1.yz = r1.yz * float2(2,2) + float2(-1,-1);
   r2.x = -v7.y + r1.w;
   r1.w = -1 + r1.w;
@@ -45716,8 +45723,8 @@ void ps_70522f6a47e50801_impl(
   r1.yw = saturate(float2(0.347826093,-0.5) * r1.yw);
   r1.z = 0.5 + -r4.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.z = _MainTex.Sample(sampler_MainTex, r2.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r2.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.xy).x;
   r2.y = r2.z + -r2.x;
   r1.z = r1.z * r2.y + r2.x;
   r0.w = r1.z * r0.w;
@@ -45753,7 +45760,7 @@ void ps_70522f6a47e50801_impl(
   r0.w = -_BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * -0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -45771,7 +45778,7 @@ void ps_70522f6a47e50801_impl(
   r4.xyz = r4.xyz * r0.www;
   r3.xyz = r4.xyz * r3.xyz;
   r2.zw = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.zw).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.zw).x;
   r3.xyz = r3.xyz * r0.www;
   r4.xyz = r3.xyz * r0.yyy;
   r0.y = r2.y * r2.y;
@@ -45846,7 +45853,7 @@ void ps_929cd75ee3aa2fb5_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -45880,8 +45887,8 @@ void ps_929cd75ee3aa2fb5_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -45922,7 +45929,7 @@ void ps_929cd75ee3aa2fb5_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -45955,8 +45962,8 @@ void ps_929cd75ee3aa2fb5_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyw;
-  r2.xyz = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyw;
+  r2.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyw;
   r3.xyz = r3.xyz + -r2.xyz;
   r2.yzw = r0.xxx * r3.xyz + r2.xyz;
   r2.x = r2.y * r2.w;
@@ -45974,8 +45981,8 @@ void ps_929cd75ee3aa2fb5_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.yzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyw;
-  r3.xyz = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyw;
+  r2.yzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyw;
+  r3.xyz = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyw;
   r2.yzw = -r3.xyz + r2.yzw;
   r3.yzw = r0.yyy * r2.yzw + r3.xyz;
   r3.x = r3.y * r3.w;
@@ -46033,8 +46040,8 @@ void ps_929cd75ee3aa2fb5_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r1.yz;
   r1.yz = r2.xy ? r1.yz : r2.zw;
-  r1.w = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.yz, 0).x;
-  r1.yz = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.yz).xy;
+  r1.w = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.yz, 0).x;
+  r1.yz = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.yz).xy;
   r1.yz = r1.yz * float2(2,2) + float2(-1,-1);
   r2.x = -v7.y + r1.w;
   r1.w = -1 + r1.w;
@@ -46050,8 +46057,8 @@ void ps_929cd75ee3aa2fb5_impl(
   r1.yw = saturate(float2(0.347826093,-0.5) * r1.yw);
   r1.z = 0.5 + -r4.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.z = _MainTex.Sample(sampler_MainTex, r2.zw).x;
-  r2.x = _MainTex.Sample(sampler_MainTex, r2.xy).x;
+  r2.z = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.zw).x;
+  r2.x = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r2.xy).x;
   r2.y = r2.z + -r2.x;
   r1.z = r1.z * r2.y + r2.x;
   r0.w = r1.z * r0.w;
@@ -46087,7 +46094,7 @@ void ps_929cd75ee3aa2fb5_impl(
   r0.w = -_BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * -0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -46105,7 +46112,7 @@ void ps_929cd75ee3aa2fb5_impl(
   r4.xyz = r4.xyz * r0.www;
   r3.xyz = r4.xyz * r3.xyz;
   r4.xy = v9.xy / v9.ww;
-  r0.w = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r4.xy).x;
+  r0.w = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r4.xy).x;
   r3.xyz = r3.xyz * r0.www;
   r4.xy = _Time.xx * -_BT_GlobalWind.xz;
   r4.xy = _BT_GlobalWind_Properties.xx * r4.xy;
@@ -46117,7 +46124,7 @@ void ps_929cd75ee3aa2fb5_impl(
   r4.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r4.zz + r4.xy;
   r4.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r4.xy;
   r4.xy = float2(0.5,0.5) * r4.xy;
-  r0.w = _LightTexture0.SampleLevel(sampler_LightTexture0, r4.xy, _BT_CloudSoftness).w;
+  r0.w = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r4.xy, _BT_CloudSoftness).w;
   r0.w = r0.w + -r2.w;
   r0.w = saturate(r0.w + r0.w);
   r1.z = r0.w * -2 + 3;
@@ -46335,24 +46342,23 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 	}
 	SubShader
 	{
-		Tags { "Queue"="Geometry" "RenderType"="Geometry" }
+		Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" "RenderType"="Geometry" }
 		Pass
 		{
-			Name "FORWARD"
-			Tags { "LightMode"="ForwardBase" }
+			Name "UniversalForward"
+			Tags { "LightMode"="UniversalForwardOnly" }
 			Blend SrcAlpha OneMinusSrcAlpha
 			ZWrite Off
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 4.0
-			#pragma multi_compile _ DIRECTIONAL
 			#pragma multi_compile _ LIGHTPROBE_SH
 			#pragma multi_compile _ _BT_CUSTOM_REFLECTION
 			#pragma multi_compile _ _EFFECTS_LOW
@@ -46360,25 +46366,31 @@ fout frag(v2f i)
 			#pragma multi_compile _ _GEN_WATER
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _OVERLAY_RAIN
+#define DIRECTIONAL 1
+
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+// URP: the BiRP built-in the forward-base programs read for the main light (URP names it _MainLightPosition); BTFogScatteringFeature publishes the sun as _WorldSpaceLightPos0 and _LightColor0 (d3-visual-fix-34, -39).
+float4 _WorldSpaceLightPos0;
 
 #define cmp -
 
-Texture2D _BT_TerrainHeight;
-SamplerState sampler_BT_TerrainHeight;
-Texture2D _CameraDepthTexture;
-SamplerState sampler_CameraDepthTexture;
-Texture2D _BT_TerrainFlow;
-SamplerState sampler_BT_TerrainFlow;
-Texture2D _BumpMap;
-SamplerState sampler_BumpMap;
-Texture2D _MainTex;
-SamplerState sampler_MainTex;
-TextureCube _BT_Reflection;
-SamplerState sampler_BT_Reflection;
-Texture2D _BT_BlurTexture;
-SamplerState sampler_BT_BlurTexture;
-Texture2D _BT_RainDrop;
-SamplerState sampler_BT_RainDrop;
+TEXTURE2D(_BT_TerrainHeight);
+SAMPLER(sampler_BT_TerrainHeight);
+TEXTURE2D(_CameraDepthTexture);
+SAMPLER(sampler_CameraDepthTexture);
+TEXTURE2D(_BT_TerrainFlow);
+SAMPLER(sampler_BT_TerrainFlow);
+TEXTURE2D(_BumpMap);
+SAMPLER(sampler_BumpMap);
+TEXTURE2D(_MainTex);
+SAMPLER(sampler_MainTex);
+TEXTURECUBE(_BT_Reflection);
+SAMPLER(sampler_BT_Reflection);
+TEXTURE2D(_BT_BlurTexture);
+SAMPLER(sampler_BT_BlurTexture);
+TEXTURE2D(_BT_RainDrop);
+SAMPLER(sampler_BT_RainDrop);
 
 float4 _BT_GlobalWind;
 float4 _LightColor0;
@@ -46654,7 +46666,7 @@ void vs_307468efcef94919_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r0.zw;
   r0.zw = r2.xy ? r0.zw : r2.zw;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).xyzw;
   r0.z = cmp(r2.x < r1.w);
   [branch] if (r0.z != 0) {
     r0.z = dot(r0.xy, r0.xy);
@@ -46818,7 +46830,7 @@ void vs_cf907010dd1d60b1_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r0.zw;
   r0.zw = r2.xy ? r0.zw : r2.zw;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).xyzw;
   r0.z = cmp(r2.x < r1.w);
   [branch] if (r0.z != 0) {
     r0.z = dot(r0.xy, r0.xy);
@@ -46952,7 +46964,7 @@ void ps_7363b3897b55c15d_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -46967,7 +46979,7 @@ void ps_7363b3897b55c15d_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -46975,7 +46987,7 @@ void ps_7363b3897b55c15d_impl(
   r0.w = r0.w * r0.w;
   r0.w = r1.z * r0.w;
   r0.z = -v8.w + r0.z;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -46983,8 +46995,8 @@ void ps_7363b3897b55c15d_impl(
   r4.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r3.zwzw * r4.xyzw + v1.xyxy;
-  r6.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
   r1.z = 0.5 + -r4.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r2.yzw = r5.xyw + -r6.xyw;
@@ -47000,8 +47012,8 @@ void ps_7363b3897b55c15d_impl(
   r4.xyzw = frac(r4.xyzw);
   r3.xyzw = r4.xyzw * r3.xyzw;
   r3.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
   r2.z = 0.5 + -r4.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r3.xyz = r3.xyw + -r5.xyw;
@@ -47025,8 +47037,8 @@ void ps_7363b3897b55c15d_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r5.xyzw = _MainTex.Sample(sampler_MainTex, r4.xy).xyzw;
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).xyzw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r1.w = r4.x + -r5.x;
@@ -47072,13 +47084,13 @@ void ps_7363b3897b55c15d_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.yz * r2.ww;
   r2.yz = r2.yz * r2.ww + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.yz).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.yz).xyzw;
   r2.y = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r2.y = 1 / r2.y;
   r2.y = cmp(v8.w < r2.y);
   r2.y = r2.y ? 1.000000 : 0;
   r0.xy = r5.xy * r2.yy + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r1.xyz, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -47106,7 +47118,7 @@ void ps_7363b3897b55c15d_impl(
   r3.w = -r0.y * 0.699999988 + 1.70000005;
   r3.w = r3.w * r0.y;
   r3.w = 6 * r3.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
   r4.w = -1 + r6.w;
   r4.w = unity_SpecCube0_HDR.w * r4.w + 1;
   r4.w = log2(r4.w);
@@ -47132,7 +47144,7 @@ void ps_7363b3897b55c15d_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r2.yzw = r8.xyz * r5.www + r9.xyz;
     }
-    r8.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r2.yzw, r3.w).xyzw;
+    r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r2.yzw, r3.w).xyzw;
     r2.y = -1 + r8.w;
     r2.y = unity_SpecCube1_HDR.w * r2.y + 1;
     r2.y = log2(r2.y);
@@ -47248,7 +47260,7 @@ void ps_85525fbfe0cf3f0f_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -47263,7 +47275,7 @@ void ps_85525fbfe0cf3f0f_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -47271,7 +47283,7 @@ void ps_85525fbfe0cf3f0f_impl(
   r0.w = r0.w * r0.w;
   r0.w = r1.z * r0.w;
   r0.z = -v8.w + r0.z;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -47279,8 +47291,8 @@ void ps_85525fbfe0cf3f0f_impl(
   r4.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r3.zwzw * r4.xyzw + v1.xyxy;
-  r6.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
   r1.z = 0.5 + -r4.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r2.yzw = r5.xyw + -r6.xyw;
@@ -47296,8 +47308,8 @@ void ps_85525fbfe0cf3f0f_impl(
   r4.xyzw = frac(r4.xyzw);
   r3.xyzw = r4.xyzw * r3.xyzw;
   r3.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
   r2.z = 0.5 + -r4.y;
   r2.z = abs(r2.z) + abs(r2.z);
   r3.xyz = r3.xyw + -r5.xyw;
@@ -47321,8 +47333,8 @@ void ps_85525fbfe0cf3f0f_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r5.xyzw = _MainTex.Sample(sampler_MainTex, r4.xy).xyzw;
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).xyzw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r1.w = r4.x + -r5.x;
@@ -47368,13 +47380,13 @@ void ps_85525fbfe0cf3f0f_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.yz;
   r2.yz = r2.yz * r3.ww + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.yz).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.yz).xyzw;
   r2.y = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r2.y = 1 / r2.y;
   r2.y = cmp(v8.w < r2.y);
   r2.y = r2.y ? 1.000000 : 0;
   r0.xy = r5.xy * r2.yy + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r1.xyz, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -47408,7 +47420,7 @@ void ps_85525fbfe0cf3f0f_impl(
   r1.w = -r0.y * 0.699999988 + 1.70000005;
   r1.w = r1.w * r0.y;
   r1.w = 6 * r1.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.w).xyzw;
   r2.y = -1 + r8.w;
   r2.y = unity_SpecCube0_HDR.w * r2.y + 1;
   r2.y = log2(r2.y);
@@ -47434,7 +47446,7 @@ void ps_85525fbfe0cf3f0f_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.zzz + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.w).xyzw;
     r1.w = -1 + r6.w;
     r1.w = unity_SpecCube1_HDR.w * r1.w + 1;
     r1.w = log2(r1.w);
@@ -47558,8 +47570,8 @@ void ps_188082bd9ca2489a_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyzw;
-  r1.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyzw;
   r2.xyz = r2.xyw + -r1.xyw;
   r1.yzw = r0.xxx * r2.xyz + r1.xyw;
   r1.x = r1.y * r1.w;
@@ -47574,8 +47586,8 @@ void ps_188082bd9ca2489a_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r1.yzw = -r3.xyw + r2.xyw;
   r2.yzw = r0.zzz * r1.yzw + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -47603,8 +47615,8 @@ void ps_188082bd9ca2489a_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = v7.y + -r2.x;
   r1.w = -v7.w + r2.x;
@@ -47626,8 +47638,8 @@ void ps_188082bd9ca2489a_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r2.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
   r1.z = -r3.x + r2.x;
   r1.y = r1.y * r1.z + r3.x;
   r0.w = r1.y * r0.w;
@@ -47724,7 +47736,7 @@ void ps_188082bd9ca2489a_impl(
   r0.w = dot(r3.xyz, r2.yzw);
   r0.w = r0.w + r0.w;
   r2.xyz = r2.yzw * -r0.www + r3.xyz;
-  r2.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
+  r2.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.w * -2 + 3;
   r1.x = r1.w * r1.w;
@@ -47736,7 +47748,7 @@ void ps_188082bd9ca2489a_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -47745,13 +47757,13 @@ void ps_188082bd9ca2489a_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -47798,8 +47810,8 @@ void ps_4adbb014cfcbcd88_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyzw;
-  r1.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyzw;
   r2.xyz = r2.xyw + -r1.xyw;
   r1.yzw = r0.xxx * r2.xyz + r1.xyw;
   r1.x = r1.y * r1.w;
@@ -47814,8 +47826,8 @@ void ps_4adbb014cfcbcd88_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r1.yzw = -r3.xyw + r2.xyw;
   r2.yzw = r0.zzz * r1.yzw + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -47843,8 +47855,8 @@ void ps_4adbb014cfcbcd88_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = v7.y + -r2.x;
   r1.w = -v7.w + r2.x;
@@ -47866,8 +47878,8 @@ void ps_4adbb014cfcbcd88_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r2.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
   r1.z = -r3.x + r2.x;
   r1.y = r1.y * r1.z + r3.x;
   r0.w = r1.y * r0.w;
@@ -47969,7 +47981,7 @@ void ps_4adbb014cfcbcd88_impl(
   r0.w = dot(r2.yzw, r3.xyz);
   r0.w = r0.w + r0.w;
   r2.xyz = r3.xyz * -r0.www + r2.yzw;
-  r2.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
+  r2.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.w * -2 + 3;
   r1.x = r1.w * r1.w;
@@ -47981,7 +47993,7 @@ void ps_4adbb014cfcbcd88_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -47990,13 +48002,13 @@ void ps_4adbb014cfcbcd88_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -48046,14 +48058,14 @@ void ps_e066194cd204d038_impl(
   r0.zw = cmp(r0.zw < float2(1,1));
   r1.xy = float2(1,1) + -r0.xy;
   r0.xy = r0.zw ? r0.xy : r1.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.xy, 0).xyzw;
   r0.z = v7.y + -r1.x;
   r0.z = -8 + r0.z;
   r0.z = saturate(-0.166666672 * r0.z);
   r0.w = r0.z * -2 + 3;
   r0.z = r0.z * r0.z;
   r0.z = r0.w * r0.z;
-  r2.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.xy).xyzw;
   r0.xy = r2.xy * float2(2,2) + float2(-1,-1);
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -48061,8 +48073,8 @@ void ps_e066194cd204d038_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r0.w = 0.5 + -r3.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r1.yzw = r4.xyw + -r5.xyw;
@@ -48078,8 +48090,8 @@ void ps_e066194cd204d038_impl(
   r3.xyzw = frac(r3.xyzw);
   r2.xyzw = r3.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r2.xyz = r2.xyw + -r4.xyw;
@@ -48103,8 +48115,8 @@ void ps_e066194cd204d038_impl(
   r2.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r0.xyxy * r2.xyzw + v1.xyxy;
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.x = r3.x + -r4.x;
@@ -48160,7 +48172,7 @@ void ps_e066194cd204d038_impl(
   r2.w = -r1.w * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.w;
   r2.w = 6 * r2.w;
-  r4.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
+  r4.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r4.xyz, r2.w).xyzw;
   r3.w = -1 + r4.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -48186,7 +48198,7 @@ void ps_e066194cd204d038_impl(
       r7.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r3.xyz = r6.xyz * r4.www + r7.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r3.xyz, r2.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r3.xyz, r2.w).xyzw;
     r2.w = -1 + r6.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -48308,14 +48320,14 @@ void ps_9ed870b4b33f9ee4_impl(
   r0.zw = cmp(r0.zw < float2(1,1));
   r1.xy = float2(1,1) + -r0.xy;
   r0.xy = r0.zw ? r0.xy : r1.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.xy, 0).xyzw;
   r0.z = v7.y + -r1.x;
   r0.z = -8 + r0.z;
   r0.z = saturate(-0.166666672 * r0.z);
   r0.w = r0.z * -2 + 3;
   r0.z = r0.z * r0.z;
   r0.z = r0.w * r0.z;
-  r2.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r0.xy).xyzw;
   r0.xy = r2.xy * float2(2,2) + float2(-1,-1);
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -48323,8 +48335,8 @@ void ps_9ed870b4b33f9ee4_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.zwzw * r3.xyzw + v1.xyxy;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r0.w = 0.5 + -r3.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r1.yzw = r4.xyw + -r5.xyw;
@@ -48340,8 +48352,8 @@ void ps_9ed870b4b33f9ee4_impl(
   r3.xyzw = frac(r3.xyzw);
   r2.xyzw = r3.xyzw * r2.xyzw;
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r2.xyz = r2.xyw + -r4.xyw;
@@ -48365,8 +48377,8 @@ void ps_9ed870b4b33f9ee4_impl(
   r2.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r2.xyzw = frac(r2.xyzw);
   r3.xyzw = r0.xyxy * r2.xyzw + v1.xyxy;
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.x = r3.x + -r4.x;
@@ -48428,7 +48440,7 @@ void ps_9ed870b4b33f9ee4_impl(
   r2.w = -r1.x * 0.699999988 + 1.70000005;
   r2.w = r2.w * r1.x;
   r2.w = 6 * r2.w;
-  r5.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r5.xyz, r2.w).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r5.xyz, r2.w).xyzw;
   r3.w = -1 + r5.w;
   r3.w = unity_SpecCube0_HDR.w * r3.w + 1;
   r3.w = log2(r3.w);
@@ -48454,7 +48466,7 @@ void ps_9ed870b4b33f9ee4_impl(
       r8.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r3.xyz = r7.xyz * r4.www + r8.xyz;
     }
-    r7.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r3.xyz, r2.w).xyzw;
+    r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r3.xyz, r2.w).xyzw;
     r2.w = -1 + r7.w;
     r2.w = unity_SpecCube1_HDR.w * r2.w + 1;
     r2.w = log2(r2.w);
@@ -48573,8 +48585,8 @@ void ps_c64600d57cba718c_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyzw;
-  r1.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyzw;
   r2.xyz = r2.xyw + -r1.xyw;
   r1.yzw = r0.xxx * r2.xyz + r1.xyw;
   r1.x = r1.y * r1.w;
@@ -48589,8 +48601,8 @@ void ps_c64600d57cba718c_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r1.yzw = -r3.xyw + r2.xyw;
   r2.yzw = r0.zzz * r1.yzw + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -48618,8 +48630,8 @@ void ps_c64600d57cba718c_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = v7.y + -r2.x;
   r1.w = -v7.w + r2.x;
@@ -48641,8 +48653,8 @@ void ps_c64600d57cba718c_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r2.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
   r1.z = -r3.x + r2.x;
   r1.y = r1.y * r1.z + r3.x;
   r0.w = r1.y * r0.w;
@@ -48738,7 +48750,7 @@ void ps_c64600d57cba718c_impl(
   r1.x = dot(r3.xyz, r0.xyz);
   r1.x = r1.x + r1.x;
   r0.xyz = r0.xyz * -r1.xxx + r3.xyz;
-  r3.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r0.xyz, 0.5).xyzw;
+  r3.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r0.xyz, 0.5).xyzw;
   r0.xyz = _BT_ReflectionIntensity.xxx * r3.xyz;
   r1.x = r1.w * -2 + 3;
   r1.z = r1.w * r1.w;
@@ -48780,8 +48792,8 @@ void ps_a7c081ce3055ba34_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyzw;
-  r1.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyzw;
   r2.xyz = r2.xyw + -r1.xyw;
   r1.yzw = r0.xxx * r2.xyz + r1.xyw;
   r1.x = r1.y * r1.w;
@@ -48796,8 +48808,8 @@ void ps_a7c081ce3055ba34_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r1.yzw = -r3.xyw + r2.xyw;
   r2.yzw = r0.zzz * r1.yzw + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -48825,8 +48837,8 @@ void ps_a7c081ce3055ba34_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = v7.y + -r2.x;
   r1.w = -v7.w + r2.x;
@@ -48848,8 +48860,8 @@ void ps_a7c081ce3055ba34_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r2.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
   r1.z = -r3.x + r2.x;
   r1.y = r1.y * r1.z + r3.x;
   r0.w = r1.y * r0.w;
@@ -48951,7 +48963,7 @@ void ps_a7c081ce3055ba34_impl(
   r1.x = dot(r2.yzw, r3.xyz);
   r1.x = r1.x + r1.x;
   r2.xyz = r3.xyz * -r1.xxx + r2.yzw;
-  r2.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
+  r2.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r1.x = r1.w * -2 + 3;
   r1.z = r1.w * r1.w;
@@ -48985,7 +48997,7 @@ void ps_c1da46412055acaf_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -49000,7 +49012,7 @@ void ps_c1da46412055acaf_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -49008,7 +49020,7 @@ void ps_c1da46412055acaf_impl(
   r0.w = r0.w * r0.w;
   r0.w = r1.z * r0.w;
   r0.z = -v8.w + r0.z;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -49016,8 +49028,8 @@ void ps_c1da46412055acaf_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r2.y = 0.5 + -r3.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r3.xyz = r4.xyw + -r5.xyw;
@@ -49033,8 +49045,8 @@ void ps_c1da46412055acaf_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r1.zwzw;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r3.yzw = r4.xyw + -r5.xyw;
@@ -49059,8 +49071,8 @@ void ps_c1da46412055acaf_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r8.xyzw = _MainTex.Sample(sampler_MainTex, r7.xy).xyzw;
-  r7.xyzw = _MainTex.Sample(sampler_MainTex, r7.zw).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).xyzw;
   r2.w = 0.5 + -r6.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r3.x = r7.x + -r8.x;
@@ -49078,7 +49090,7 @@ void ps_c1da46412055acaf_impl(
   r1.xy = v7.xz * float2(0.150000006,0.150000006) + r1.xy;
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -49104,7 +49116,7 @@ void ps_c1da46412055acaf_impl(
   r1.z = r1.z * r1.w;
   r1.zw = r3.xy * r1.zz;
   r7.xyzw = r1.xyxy * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -49130,7 +49142,7 @@ void ps_c1da46412055acaf_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r1.zw = r1.zw * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -49153,7 +49165,7 @@ void ps_c1da46412055acaf_impl(
   r1.zw = r3.xy * float2(0.349999994,0.349999994) + r1.zw;
   r1.xy = r1.xy * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -49218,13 +49230,13 @@ void ps_c1da46412055acaf_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r5.xy = r2.xx * r1.xy;
   r1.xy = r1.xy * r2.xx + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.xy).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.xy).xyzw;
   r1.x = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r1.x = 1 / r1.x;
   r1.x = cmp(v8.w < r1.x);
   r1.x = r1.x ? 1.000000 : 0;
   r0.xy = r5.xy * r1.xx + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r2.yzw, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -49252,7 +49264,7 @@ void ps_c1da46412055acaf_impl(
   r1.x = -r0.y * 0.699999988 + 1.70000005;
   r1.x = r1.x * r0.y;
   r1.x = 6 * r1.x;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r1.x).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r1.x).xyzw;
   r1.y = -1 + r7.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -49278,7 +49290,7 @@ void ps_c1da46412055acaf_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r2.xxx + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
     r1.x = -1 + r6.w;
     r1.x = unity_SpecCube1_HDR.w * r1.x + 1;
     r1.x = log2(r1.x);
@@ -49394,7 +49406,7 @@ void ps_3bd02743a96d3d38_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -49409,7 +49421,7 @@ void ps_3bd02743a96d3d38_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -49417,7 +49429,7 @@ void ps_3bd02743a96d3d38_impl(
   r0.w = r0.w * r0.w;
   r0.w = r1.z * r0.w;
   r0.z = -v8.w + r0.z;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = dot(v10.xy, v10.xy);
   r1.z = rsqrt(r1.z);
@@ -49425,8 +49437,8 @@ void ps_3bd02743a96d3d38_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r2.y = 0.5 + -r3.y;
   r2.y = abs(r2.y) + abs(r2.y);
   r3.xyz = r4.xyw + -r5.xyw;
@@ -49442,8 +49454,8 @@ void ps_3bd02743a96d3d38_impl(
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r3.xyzw * r1.zwzw;
   r4.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r4.xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r3.x = 0.5 + -r3.y;
   r3.x = abs(r3.x) + abs(r3.x);
   r3.yzw = r4.xyw + -r5.xyw;
@@ -49468,8 +49480,8 @@ void ps_3bd02743a96d3d38_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r8.xyzw = _MainTex.Sample(sampler_MainTex, r7.xy).xyzw;
-  r7.xyzw = _MainTex.Sample(sampler_MainTex, r7.zw).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).xyzw;
   r2.w = 0.5 + -r6.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r3.x = r7.x + -r8.x;
@@ -49487,7 +49499,7 @@ void ps_3bd02743a96d3d38_impl(
   r1.xy = v7.xz * float2(0.150000006,0.150000006) + r1.xy;
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r3.w = 1 + -r7.w;
@@ -49513,7 +49525,7 @@ void ps_3bd02743a96d3d38_impl(
   r1.z = r1.z * r1.w;
   r1.zw = r3.xy * r1.zz;
   r7.xyzw = r1.xyxy * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.xy = r8.yz * float2(2,2) + float2(-1,-1);
   r2.z = cmp(-0 < _WeatherAmount);
   r3.w = 1 + -r8.w;
@@ -49539,7 +49551,7 @@ void ps_3bd02743a96d3d38_impl(
   r3.xy = r3.xy * r3.ww;
   r3.xy = float2(0.349999994,0.349999994) * r3.xy;
   r1.zw = r1.zw * float2(0.349999994,0.349999994) + r3.xy;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.xy = r7.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r7.w;
   r2.w = r2.w ? r3.w : r7.w;
@@ -49562,7 +49574,7 @@ void ps_3bd02743a96d3d38_impl(
   r1.zw = r3.xy * float2(0.349999994,0.349999994) + r1.zw;
   r1.xy = r1.xy * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r3.xy = r5.yz * float2(2,2) + float2(-1,-1);
   r3.w = 1 + -r5.w;
   r2.z = r2.z ? r3.w : r5.w;
@@ -49627,13 +49639,13 @@ void ps_3bd02743a96d3d38_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r5.xy = r2.xx * r1.xy;
   r1.xy = r1.xy * r2.xx + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.xy).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.xy).xyzw;
   r1.x = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r1.x = 1 / r1.x;
   r1.x = cmp(v8.w < r1.x);
   r1.x = r1.x ? 1.000000 : 0;
   r0.xy = r5.xy * r1.xx + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -49667,7 +49679,7 @@ void ps_3bd02743a96d3d38_impl(
   r1.x = -r0.y * 0.699999988 + 1.70000005;
   r1.x = r1.x * r0.y;
   r1.x = 6 * r1.x;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.x).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.x).xyzw;
   r1.y = -1 + r8.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -49693,7 +49705,7 @@ void ps_3bd02743a96d3d38_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.xxx + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
     r1.x = -1 + r6.w;
     r1.x = unity_SpecCube1_HDR.w * r1.x + 1;
     r1.x = log2(r1.x);
@@ -49817,7 +49829,7 @@ void ps_74a433388b8bac45_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -49851,8 +49863,8 @@ void ps_74a433388b8bac45_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -49893,7 +49905,7 @@ void ps_74a433388b8bac45_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -49926,8 +49938,8 @@ void ps_74a433388b8bac45_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -49942,8 +49954,8 @@ void ps_74a433388b8bac45_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r0.yyy * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -50000,8 +50012,8 @@ void ps_74a433388b8bac45_impl(
   r3.zw = cmp(r3.zw < float2(1,1));
   r5.xy = float2(1,1) + -r3.xy;
   r3.xy = r3.zw ? r3.xy : r5.xy;
-  r5.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.xy, 0).xyzw;
-  r3.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.xy).xyzw;
   r3.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r3.z = v7.y + -r5.x;
   r3.w = -v7.w + r5.x;
@@ -50021,8 +50033,8 @@ void ps_74a433388b8bac45_impl(
   r3.x = saturate(0.347826093 * r3.x);
   r3.y = 0.5 + -r4.y;
   r3.y = abs(r3.y) + abs(r3.y);
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r5.zw).xyzw;
-  r5.xyzw = _MainTex.Sample(sampler_MainTex, r5.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).xyzw;
   r3.z = -r5.x + r4.x;
   r3.y = r3.y * r3.z + r5.x;
   r0.w = r3.y * r0.w;
@@ -50095,7 +50107,7 @@ void ps_74a433388b8bac45_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
+  r1.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r3.w * -2 + 3;
   r1.w = r3.w * r3.w;
@@ -50107,7 +50119,7 @@ void ps_74a433388b8bac45_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -50116,13 +50128,13 @@ void ps_74a433388b8bac45_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -50169,7 +50181,7 @@ void ps_d73a5e6d81e01089_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -50203,8 +50215,8 @@ void ps_d73a5e6d81e01089_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -50245,7 +50257,7 @@ void ps_d73a5e6d81e01089_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -50278,8 +50290,8 @@ void ps_d73a5e6d81e01089_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -50294,8 +50306,8 @@ void ps_d73a5e6d81e01089_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r0.yyy * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -50352,8 +50364,8 @@ void ps_d73a5e6d81e01089_impl(
   r5.xy = cmp(r5.xy < float2(1,1));
   r5.zw = float2(1,1) + -r3.yz;
   r3.yz = r5.xy ? r3.yz : r5.zw;
-  r5.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.yz, 0).xyzw;
-  r6.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.yz, 0).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.yz).xyzw;
   r3.yz = r6.xy * float2(2,2) + float2(-1,-1);
   r3.w = v7.y + -r5.x;
   r5.x = -v7.w + r5.x;
@@ -50374,8 +50386,8 @@ void ps_d73a5e6d81e01089_impl(
   r3.y = saturate(0.347826093 * r3.y);
   r3.z = 0.5 + -r4.y;
   r3.z = abs(r3.z) + abs(r3.z);
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r6.zw).xyzw;
-  r6.xyzw = _MainTex.Sample(sampler_MainTex, r6.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r6.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r6.xy).xyzw;
   r3.w = -r6.x + r4.x;
   r3.z = r3.z * r3.w + r6.x;
   r0.w = r3.z * r0.w;
@@ -50454,7 +50466,7 @@ void ps_d73a5e6d81e01089_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
+  r1.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r5.x * -2 + 3;
   r1.w = r5.x * r5.x;
@@ -50466,7 +50478,7 @@ void ps_d73a5e6d81e01089_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -50475,13 +50487,13 @@ void ps_d73a5e6d81e01089_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -50520,7 +50532,7 @@ void ps_2219702af2fd3b43_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -50535,7 +50547,7 @@ void ps_2219702af2fd3b43_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -50545,7 +50557,7 @@ void ps_2219702af2fd3b43_impl(
   r0.z = -v8.w + r0.z;
   r1.z = saturate(v2.w);
   r1.z = r1.z * 0.400000006 + 0.100000001;
-  r3.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -50553,8 +50565,8 @@ void ps_2219702af2fd3b43_impl(
   r4.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r3.zwzw * r4.xyzw + v1.xyxy;
-  r6.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
   r1.w = 0.5 + -r4.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r2.yzw = r5.xyw + -r6.xyw;
@@ -50570,8 +50582,8 @@ void ps_2219702af2fd3b43_impl(
   r4.xyzw = frac(r4.xyzw);
   r3.xyzw = r4.xyzw * r3.xyzw;
   r3.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r3.xyz = r3.xyw + -r5.xyw;
@@ -50596,8 +50608,8 @@ void ps_2219702af2fd3b43_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r5.xyzw = _MainTex.Sample(sampler_MainTex, r4.xy).xyzw;
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).xyzw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r1.w = r4.x + -r5.x;
@@ -50643,13 +50655,13 @@ void ps_2219702af2fd3b43_impl(
   r2.w = r2.w * 0.5 + 0.5;
   r5.xy = r2.yz * r2.ww;
   r2.yz = r2.yz * r2.ww + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.yz).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.yz).xyzw;
   r2.y = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r2.y = 1 / r2.y;
   r2.y = cmp(v8.w < r2.y);
   r2.y = r2.y ? 1.000000 : 0;
   r0.xy = r5.xy * r2.yy + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r1.xyz, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -50677,7 +50689,7 @@ void ps_2219702af2fd3b43_impl(
   r3.w = -r0.y * 0.699999988 + 1.70000005;
   r3.w = r3.w * r0.y;
   r3.w = 6 * r3.w;
-  r6.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r6.xyz, r3.w).xyzw;
   r4.w = -1 + r6.w;
   r4.w = unity_SpecCube0_HDR.w * r4.w + 1;
   r4.w = log2(r4.w);
@@ -50703,7 +50715,7 @@ void ps_2219702af2fd3b43_impl(
       r9.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r2.yzw = r8.xyz * r5.www + r9.xyz;
     }
-    r8.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r2.yzw, r3.w).xyzw;
+    r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r2.yzw, r3.w).xyzw;
     r2.y = -1 + r8.w;
     r2.y = unity_SpecCube1_HDR.w * r2.y + 1;
     r2.y = log2(r2.y);
@@ -50819,7 +50831,7 @@ void ps_0c0c142cce801e14_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -50834,7 +50846,7 @@ void ps_0c0c142cce801e14_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -50844,7 +50856,7 @@ void ps_0c0c142cce801e14_impl(
   r0.z = -v8.w + r0.z;
   r1.z = saturate(v2.w);
   r1.z = r1.z * 0.400000006 + 0.100000001;
-  r3.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -50852,8 +50864,8 @@ void ps_0c0c142cce801e14_impl(
   r4.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r3.zwzw * r4.xyzw + v1.xyxy;
-  r6.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
   r1.w = 0.5 + -r4.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r2.yzw = r5.xyw + -r6.xyw;
@@ -50869,8 +50881,8 @@ void ps_0c0c142cce801e14_impl(
   r4.xyzw = frac(r4.xyzw);
   r3.xyzw = r4.xyzw * r3.xyzw;
   r3.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r3.xyz = r3.xyw + -r5.xyw;
@@ -50895,8 +50907,8 @@ void ps_0c0c142cce801e14_impl(
   r3.xyzw = _Time.xxxx * float4(0.5,0.5,0.5,0.5) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r1.xyxy * r3.xyzw + v1.xyxy;
-  r5.xyzw = _MainTex.Sample(sampler_MainTex, r4.xy).xyzw;
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r4.zw).xyzw;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
   r1.w = r4.x + -r5.x;
@@ -50942,13 +50954,13 @@ void ps_0c0c142cce801e14_impl(
   r3.w = r3.w * 0.5 + 0.5;
   r5.xy = r3.ww * r2.yz;
   r2.yz = r2.yz * r3.ww + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.yz).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.yz).xyzw;
   r2.y = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r2.y = 1 / r2.y;
   r2.y = cmp(v8.w < r2.y);
   r2.y = r2.y ? 1.000000 : 0;
   r0.xy = r5.xy * r2.yy + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r1.xyz, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -50982,7 +50994,7 @@ void ps_0c0c142cce801e14_impl(
   r1.w = -r0.y * 0.699999988 + 1.70000005;
   r1.w = r1.w * r0.y;
   r1.w = 6 * r1.w;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.w).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.w).xyzw;
   r2.y = -1 + r8.w;
   r2.y = unity_SpecCube0_HDR.w * r2.y + 1;
   r2.y = log2(r2.y);
@@ -51008,7 +51020,7 @@ void ps_0c0c142cce801e14_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.zzz + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.w).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.w).xyzw;
     r1.w = -1 + r6.w;
     r1.w = unity_SpecCube1_HDR.w * r1.w + 1;
     r1.w = log2(r1.w);
@@ -51132,8 +51144,8 @@ void ps_dd681d9168ee9729_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyzw;
-  r1.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyzw;
   r2.xyz = r2.xyw + -r1.xyw;
   r1.yzw = r0.xxx * r2.xyz + r1.xyw;
   r1.x = r1.y * r1.w;
@@ -51151,8 +51163,8 @@ void ps_dd681d9168ee9729_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r0.zzz * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -51180,8 +51192,8 @@ void ps_dd681d9168ee9729_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = v7.y + -r2.x;
   r1.w = -v7.w + r2.x;
@@ -51203,8 +51215,8 @@ void ps_dd681d9168ee9729_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r2.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
   r1.z = -r3.x + r2.x;
   r1.y = r1.y * r1.z + r3.x;
   r0.w = r1.y * r0.w;
@@ -51301,7 +51313,7 @@ void ps_dd681d9168ee9729_impl(
   r0.w = dot(r3.xyz, r2.yzw);
   r0.w = r0.w + r0.w;
   r2.xyz = r2.yzw * -r0.www + r3.xyz;
-  r2.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
+  r2.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.w * -2 + 3;
   r1.x = r1.w * r1.w;
@@ -51313,7 +51325,7 @@ void ps_dd681d9168ee9729_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -51322,13 +51334,13 @@ void ps_dd681d9168ee9729_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -51375,8 +51387,8 @@ void ps_746491e4ede5822d_impl(
   r0.x = 0.5 + -r1.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r1.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r2.xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.zw).xyzw;
-  r1.xyzw = _BumpMap.Sample(sampler_BumpMap, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.zw).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r1.xy).xyzw;
   r2.xyz = r2.xyw + -r1.xyw;
   r1.yzw = r0.xxx * r2.xyz + r1.xyw;
   r1.x = r1.y * r1.w;
@@ -51394,8 +51406,8 @@ void ps_746491e4ede5822d_impl(
   r3.xyzw = r0.zwzw * r2.xyzw + v1.xyxy;
   r0.z = 0.5 + -r2.y;
   r0.z = abs(r0.z) + abs(r0.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r0.zzz * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -51423,8 +51435,8 @@ void ps_746491e4ede5822d_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
-  r1.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r1.xy * float2(2,2) + float2(-1,-1);
   r1.z = v7.y + -r2.x;
   r1.w = -v7.w + r2.x;
@@ -51446,8 +51458,8 @@ void ps_746491e4ede5822d_impl(
   r1.x = saturate(0.347826093 * r1.x);
   r1.y = 0.5 + -r2.y;
   r1.y = abs(r1.y) + abs(r1.y);
-  r2.xyzw = _MainTex.Sample(sampler_MainTex, r3.zw).xyzw;
-  r3.xyzw = _MainTex.Sample(sampler_MainTex, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r3.xy).xyzw;
   r1.z = -r3.x + r2.x;
   r1.y = r1.y * r1.z + r3.x;
   r0.w = r1.y * r0.w;
@@ -51549,7 +51561,7 @@ void ps_746491e4ede5822d_impl(
   r0.w = dot(r2.yzw, r3.xyz);
   r0.w = r0.w + r0.w;
   r2.xyz = r3.xyz * -r0.www + r2.yzw;
-  r2.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
+  r2.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r2.xyz, 0.5).xyzw;
   r2.xyz = _BT_ReflectionIntensity.xxx * r2.xyz;
   r0.w = r1.w * -2 + 3;
   r1.x = r1.w * r1.w;
@@ -51561,7 +51573,7 @@ void ps_746491e4ede5822d_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -51570,13 +51582,13 @@ void ps_746491e4ede5822d_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -51615,7 +51627,7 @@ void ps_c6ae7ac4618b4860_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -51630,7 +51642,7 @@ void ps_c6ae7ac4618b4860_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -51640,7 +51652,7 @@ void ps_c6ae7ac4618b4860_impl(
   r0.z = -v8.w + r0.z;
   r1.z = saturate(v2.w);
   r1.z = r1.z * 0.400000006 + 0.100000001;
-  r3.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -51648,8 +51660,8 @@ void ps_c6ae7ac4618b4860_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.yzyz * r3.xyzw + v1.xyxy;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r3.xyz = r4.xyw + -r5.xyw;
@@ -51665,8 +51677,8 @@ void ps_c6ae7ac4618b4860_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.yzyz;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r6.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r4.xyz = r5.xyw + -r6.xyw;
@@ -51692,8 +51704,8 @@ void ps_c6ae7ac4618b4860_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r8.xyzw = _MainTex.Sample(sampler_MainTex, r7.xy).xyzw;
-  r7.xyzw = _MainTex.Sample(sampler_MainTex, r7.zw).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).xyzw;
   r2.w = 0.5 + -r6.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r3.z = r7.x + -r8.x;
@@ -51711,7 +51723,7 @@ void ps_c6ae7ac4618b4860_impl(
   r1.xy = v7.xz * float2(0.150000006,0.150000006) + r1.xy;
   r2.yz = float2(0.100000001,0.300000012) + r1.xy;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.yz).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.yz).xyzw;
   r3.zw = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r4.x = 1 + -r7.w;
@@ -51737,7 +51749,7 @@ void ps_c6ae7ac4618b4860_impl(
   r1.w = r2.y * r1.w;
   r2.yz = r3.zw * r1.ww;
   r7.xyzw = r1.xyxy * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.zw = r8.yz * float2(2,2) + float2(-1,-1);
   r1.w = cmp(-0 < _WeatherAmount);
   r4.x = 1 + -r8.w;
@@ -51763,7 +51775,7 @@ void ps_c6ae7ac4618b4860_impl(
   r3.zw = r4.xx * r3.zw;
   r3.zw = float2(0.349999994,0.349999994) * r3.zw;
   r2.yz = r2.yz * float2(0.349999994,0.349999994) + r3.zw;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.zw = r7.yz * float2(2,2) + float2(-1,-1);
   r4.x = 1 + -r7.w;
   r2.w = r2.w ? r4.x : r7.w;
@@ -51786,7 +51798,7 @@ void ps_c6ae7ac4618b4860_impl(
   r2.yz = r3.zw * float2(0.349999994,0.349999994) + r2.yz;
   r1.xy = r1.xy * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r3.zw = r5.yz * float2(2,2) + float2(-1,-1);
   r4.x = 1 + -r5.w;
   r1.w = r1.w ? r4.x : r5.w;
@@ -51851,13 +51863,13 @@ void ps_c6ae7ac4618b4860_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r5.xy = r2.xx * r1.xy;
   r1.xy = r1.xy * r2.xx + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.xy).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.xy).xyzw;
   r1.x = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r1.x = 1 / r1.x;
   r1.x = cmp(v8.w < r1.x);
   r1.x = r1.x ? 1.000000 : 0;
   r0.xy = r5.xy * r1.xx + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r2.yzw, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -51885,7 +51897,7 @@ void ps_c6ae7ac4618b4860_impl(
   r1.x = -r0.y * 0.699999988 + 1.70000005;
   r1.x = r1.x * r0.y;
   r1.x = 6 * r1.x;
-  r7.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r7.xyz, r1.x).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r7.xyz, r1.x).xyzw;
   r1.y = -1 + r7.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -51911,7 +51923,7 @@ void ps_c6ae7ac4618b4860_impl(
       r10.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r9.xyz * r2.xxx + r10.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
     r1.x = -1 + r6.w;
     r1.x = unity_SpecCube1_HDR.w * r1.x + 1;
     r1.x = log2(r1.x);
@@ -52027,7 +52039,7 @@ void ps_41ae4f1ae724fc7c_impl(
   float4 fDest;
 
   r0.xy = v9.xy / v9.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.z = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r1.xy = float2(1024,1024) + v7.xz;
@@ -52042,7 +52054,7 @@ void ps_41ae4f1ae724fc7c_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = v7.y + -r2.x;
   r0.w = -8 + r0.w;
   r0.w = saturate(-0.166666672 * r0.w);
@@ -52052,7 +52064,7 @@ void ps_41ae4f1ae724fc7c_impl(
   r0.z = -v8.w + r0.z;
   r1.z = saturate(v2.w);
   r1.z = r1.z * 0.400000006 + 0.100000001;
-  r3.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r1.xy).xyzw;
   r1.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r1.w = dot(v10.xy, v10.xy);
   r1.w = rsqrt(r1.w);
@@ -52060,8 +52072,8 @@ void ps_41ae4f1ae724fc7c_impl(
   r3.xyzw = _Time.xxxx * float4(2,2,2,2) + float4(0,0,0.5,0.5);
   r3.xyzw = frac(r3.xyzw);
   r4.xyzw = r2.yzyz * r3.xyzw + v1.xyxy;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
   r1.w = 0.5 + -r3.y;
   r1.w = abs(r1.w) + abs(r1.w);
   r3.xyz = r4.xyw + -r5.xyw;
@@ -52077,8 +52089,8 @@ void ps_41ae4f1ae724fc7c_impl(
   r4.xyzw = frac(r4.xyzw);
   r5.xyzw = r4.xyzw * r2.yzyz;
   r5.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r5.xyzw;
-  r6.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
   r2.w = 0.5 + -r4.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r4.xyz = r5.xyw + -r6.xyw;
@@ -52104,8 +52116,8 @@ void ps_41ae4f1ae724fc7c_impl(
   r5.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r6.xyzw = frac(r5.xxyy);
   r7.xyzw = r1.xyxy * r6.xyzw + v1.xyxy;
-  r8.xyzw = _MainTex.Sample(sampler_MainTex, r7.xy).xyzw;
-  r7.xyzw = _MainTex.Sample(sampler_MainTex, r7.zw).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.xy).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r7.zw).xyzw;
   r2.w = 0.5 + -r6.y;
   r2.w = abs(r2.w) + abs(r2.w);
   r3.z = r7.x + -r8.x;
@@ -52123,7 +52135,7 @@ void ps_41ae4f1ae724fc7c_impl(
   r1.xy = v7.xz * float2(0.150000006,0.150000006) + r1.xy;
   r2.yz = float2(0.100000001,0.300000012) + r1.xy;
   r6.xyzw = float4(1.5,-1.70000005,1.89999998,-2.0999999) * _WeatherAmount.xxxx;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r2.yz).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r2.yz).xyzw;
   r3.zw = r7.yz * float2(2,2) + float2(-1,-1);
   r2.w = cmp(_WeatherAmount < 0);
   r4.x = 1 + -r7.w;
@@ -52149,7 +52161,7 @@ void ps_41ae4f1ae724fc7c_impl(
   r1.w = r2.y * r1.w;
   r2.yz = r3.zw * r1.ww;
   r7.xyzw = r1.xyxy * float4(-0.800000012,-0.800000012,1.20000005,1.20000005) + float4(0.5,-0.200000003,0.800000012,-0.300000012);
-  r8.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.xy).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.xy).xyzw;
   r3.zw = r8.yz * float2(2,2) + float2(-1,-1);
   r1.w = cmp(-0 < _WeatherAmount);
   r4.x = 1 + -r8.w;
@@ -52175,7 +52187,7 @@ void ps_41ae4f1ae724fc7c_impl(
   r3.zw = r4.xx * r3.zw;
   r3.zw = float2(0.349999994,0.349999994) * r3.zw;
   r2.yz = r2.yz * float2(0.349999994,0.349999994) + r3.zw;
-  r7.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r7.zw).xyzw;
+  r7.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r7.zw).xyzw;
   r3.zw = r7.yz * float2(2,2) + float2(-1,-1);
   r4.x = 1 + -r7.w;
   r2.w = r2.w ? r4.x : r7.w;
@@ -52198,7 +52210,7 @@ void ps_41ae4f1ae724fc7c_impl(
   r2.yz = r3.zw * float2(0.349999994,0.349999994) + r2.yz;
   r1.xy = r1.xy * float2(-0.400000006,-0.400000006) + float2(0.300000012,0.100000001);
   r2.w = _Time.y * 0.125 + 0.400000006;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r3.zw = r5.yz * float2(2,2) + float2(-1,-1);
   r4.x = 1 + -r5.w;
   r1.w = r1.w ? r4.x : r5.w;
@@ -52263,13 +52275,13 @@ void ps_41ae4f1ae724fc7c_impl(
   r2.x = r2.x * 0.5 + 0.5;
   r5.xy = r2.xx * r1.xy;
   r1.xy = r1.xy * r2.xx + r0.xy;
-  r6.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r1.xy).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r1.xy).xyzw;
   r1.x = _ZBufferParams.x * r6.x + _ZBufferParams.y;
   r1.x = 1 / r1.x;
   r1.x = cmp(v8.w < r1.x);
   r1.x = r1.x ? 1.000000 : 0;
   r0.xy = r5.xy * r1.xx + r0.xy;
-  r5.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = dot(r3.xyz, _WorldSpaceLightPos0.xyz);
   r0.x = max(0, r0.x);
   r0.y = 1 + -r0.w;
@@ -52303,7 +52315,7 @@ void ps_41ae4f1ae724fc7c_impl(
   r1.x = -r0.y * 0.699999988 + 1.70000005;
   r1.x = r1.x * r0.y;
   r1.x = 6 * r1.x;
-  r8.xyzw = unity_SpecCube0.SampleLevel(samplerunity_SpecCube0, r8.xyz, r1.x).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube0, samplerunity_SpecCube0, r8.xyz, r1.x).xyzw;
   r1.y = -1 + r8.w;
   r1.y = unity_SpecCube0_HDR.w * r1.y + 1;
   r1.y = log2(r1.y);
@@ -52329,7 +52341,7 @@ void ps_41ae4f1ae724fc7c_impl(
       r11.xyz = -unity_SpecCube1_ProbePosition.xyz + v7.xyz;
       r6.xyz = r10.xyz * r2.xxx + r11.xyz;
     }
-    r6.xyzw = unity_SpecCube1.SampleLevel(samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
+    r6.xyzw = SAMPLE_TEXTURECUBE_LOD(unity_SpecCube1, samplerunity_SpecCube0, r6.xyz, r1.x).xyzw;
     r1.x = -1 + r6.w;
     r1.x = unity_SpecCube1_HDR.w * r1.x + 1;
     r1.x = log2(r1.x);
@@ -52453,7 +52465,7 @@ void ps_5972900c18125f8a_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -52487,8 +52499,8 @@ void ps_5972900c18125f8a_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -52529,7 +52541,7 @@ void ps_5972900c18125f8a_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -52562,8 +52574,8 @@ void ps_5972900c18125f8a_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -52581,8 +52593,8 @@ void ps_5972900c18125f8a_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
   r2.yzw = -r5.xyw + r3.xyw;
   r3.yzw = r0.yyy * r2.yzw + r5.xyw;
   r3.x = r3.y * r3.w;
@@ -52639,8 +52651,8 @@ void ps_5972900c18125f8a_impl(
   r3.zw = cmp(r3.zw < float2(1,1));
   r5.xy = float2(1,1) + -r3.xy;
   r3.xy = r3.zw ? r3.xy : r5.xy;
-  r5.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.xy, 0).xyzw;
-  r3.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.xy).xyzw;
   r3.xy = r3.xy * float2(2,2) + float2(-1,-1);
   r3.z = v7.y + -r5.x;
   r3.w = -v7.w + r5.x;
@@ -52660,8 +52672,8 @@ void ps_5972900c18125f8a_impl(
   r3.x = saturate(0.347826093 * r3.x);
   r3.y = 0.5 + -r4.y;
   r3.y = abs(r3.y) + abs(r3.y);
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r5.zw).xyzw;
-  r5.xyzw = _MainTex.Sample(sampler_MainTex, r5.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r5.xy).xyzw;
   r3.z = -r5.x + r4.x;
   r3.y = r3.y * r3.z + r5.x;
   r0.w = r3.y * r0.w;
@@ -52734,7 +52746,7 @@ void ps_5972900c18125f8a_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
+  r1.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r3.w * -2 + 3;
   r1.w = r3.w * r3.w;
@@ -52746,7 +52758,7 @@ void ps_5972900c18125f8a_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -52755,13 +52767,13 @@ void ps_5972900c18125f8a_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -52808,7 +52820,7 @@ void ps_5ac1669f356fb959_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -52842,8 +52854,8 @@ void ps_5ac1669f356fb959_impl(
   r1.w = sin(r1.w);
   r4.xyzw = _Time.xxyy * float4(0.5,0.5,0.125,0.125) + float4(0,0.5,0.5,-0.200000003);
   r1.w = r1.w * 43758.5469 + r4.z;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.z = 1 + -r5.w;
   r6.x = cmp(-0 < _WeatherAmount);
   r4.z = r6.x ? r4.z : r5.w;
@@ -52884,7 +52896,7 @@ void ps_5ac1669f356fb959_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -52917,8 +52929,8 @@ void ps_5ac1669f356fb959_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.25,0.25,0.25,0.25) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -52936,8 +52948,8 @@ void ps_5ac1669f356fb959_impl(
   r5.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.zw).xyzw;
-  r5.xyzw = _BumpMap.Sample(sampler_BumpMap, r5.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r5.xy).xyzw;
   r2.yzw = -r5.xyw + r3.xyw;
   r3.yzw = r0.yyy * r2.yzw + r5.xyw;
   r3.x = r3.y * r3.w;
@@ -52994,8 +53006,8 @@ void ps_5ac1669f356fb959_impl(
   r5.xy = cmp(r5.xy < float2(1,1));
   r5.zw = float2(1,1) + -r3.yz;
   r3.yz = r5.xy ? r3.yz : r5.zw;
-  r5.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r3.yz, 0).xyzw;
-  r6.xyzw = _BT_TerrainFlow.Sample(sampler_BT_TerrainFlow, r3.yz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r3.yz, 0).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_BT_TerrainFlow, sampler_BT_TerrainFlow, r3.yz).xyzw;
   r3.yz = r6.xy * float2(2,2) + float2(-1,-1);
   r3.w = v7.y + -r5.x;
   r5.x = -v7.w + r5.x;
@@ -53016,8 +53028,8 @@ void ps_5ac1669f356fb959_impl(
   r3.y = saturate(0.347826093 * r3.y);
   r3.z = 0.5 + -r4.y;
   r3.z = abs(r3.z) + abs(r3.z);
-  r4.xyzw = _MainTex.Sample(sampler_MainTex, r6.zw).xyzw;
-  r6.xyzw = _MainTex.Sample(sampler_MainTex, r6.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r6.zw).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r6.xy).xyzw;
   r3.w = -r6.x + r4.x;
   r3.z = r3.z * r3.w + r6.x;
   r0.w = r3.z * r0.w;
@@ -53096,7 +53108,7 @@ void ps_5ac1669f356fb959_impl(
   r0.w = dot(r2.xyz, r1.xyz);
   r0.w = r0.w + r0.w;
   r1.xyz = r1.xyz * -r0.www + r2.xyz;
-  r1.xyzw = _BT_Reflection.SampleLevel(sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
+  r1.xyzw = SAMPLE_TEXTURECUBE_LOD(_BT_Reflection, sampler_BT_Reflection, r1.xyz, 0.5).xyzw;
   r1.xyz = _BT_ReflectionIntensity.xxx * r1.xyz;
   r0.w = r5.x * -2 + 3;
   r1.w = r5.x * r5.x;
@@ -53108,7 +53120,7 @@ void ps_5ac1669f356fb959_impl(
   r0.z = 0.00999999978 * v2.w;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zz;
   r2.xy = v9.xy / v9.ww;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.xy).xyzw;
   r0.z = _ZBufferParams.z * r3.x + _ZBufferParams.w;
   r0.z = 1 / r0.z;
   r0.z = -v8.w + r0.z;
@@ -53117,13 +53129,13 @@ void ps_5ac1669f356fb959_impl(
   r1.w = r1.w * 0.5 + 0.5;
   r2.zw = r0.xy * r1.ww + r2.xy;
   r0.xy = r1.ww * r0.xy;
-  r3.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r2.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r2.zw).xyzw;
   r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
   r1.w = 1 / r1.w;
   r1.w = cmp(v8.w < r1.w);
   r1.w = r1.w ? 1.000000 : 0;
   r0.xy = r0.xy * r1.ww + r2.xy;
-  r2.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   r0.x = min(2, abs(r0.z));
   r0.y = abs(r0.z) + -r0.x;
   r0.x = r0.w * r0.y + r0.x;
@@ -53383,7 +53395,7 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 		Pass
 		{
@@ -53392,7 +53404,7 @@ fout frag(v2f i)
 			Blend One One
 			ZWrite Off
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 4.0
@@ -53404,20 +53416,22 @@ fout frag(v2f i)
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _OVERLAY_RAIN
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
 #define cmp -
 
-Texture2D _BT_TerrainHeight;
-SamplerState sampler_BT_TerrainHeight;
-Texture2D _BumpMap;
-SamplerState sampler_BumpMap;
-Texture2D _TransmittanceLUT;
-SamplerState sampler_TransmittanceLUT;
-Texture2D _BT_RainDrop;
-SamplerState sampler_BT_RainDrop;
-Texture2D _ScreenSpaceShadowmap;
-SamplerState sampler_ScreenSpaceShadowmap;
-Texture2D _LightTexture0;
-SamplerState sampler_LightTexture0;
+TEXTURE2D(_BT_TerrainHeight);
+SAMPLER(sampler_BT_TerrainHeight);
+TEXTURE2D(_BumpMap);
+SAMPLER(sampler_BumpMap);
+TEXTURE2D(_TransmittanceLUT);
+SAMPLER(sampler_TransmittanceLUT);
+TEXTURE2D(_BT_RainDrop);
+SAMPLER(sampler_BT_RainDrop);
+TEXTURE2D(_ScreenSpaceShadowmap);
+SAMPLER(sampler_ScreenSpaceShadowmap);
+TEXTURE2D(_LightTexture0);
+SAMPLER(sampler_LightTexture0);
 
 float4 _BT_GlobalWind;
 float _Metallic;
@@ -53604,7 +53618,7 @@ void vs_307468efcef94919_impl(
   r2.xy = cmp(r2.xy < float2(1,1));
   r2.zw = float2(1,1) + -r0.zw;
   r0.zw = r2.xy ? r0.zw : r2.zw;
-  r2.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r0.zw, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r0.zw, 0).xyzw;
   r0.z = cmp(r2.x < r1.w);
   [branch] if (r0.z != 0) {
     r0.z = dot(r0.xy, r0.xy);
@@ -53735,7 +53749,7 @@ void ps_22f3de66d46e00f3_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -53753,7 +53767,7 @@ void ps_22f3de66d46e00f3_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r1.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -53764,8 +53778,8 @@ void ps_22f3de66d46e00f3_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.www * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -53780,8 +53794,8 @@ void ps_22f3de66d46e00f3_impl(
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
   r1.z = 0.5 + -r2.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r1.zzz * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -53883,7 +53897,7 @@ void ps_22f3de66d46e00f3_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -53921,7 +53935,7 @@ void ps_1e727cef00409de6_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -53939,7 +53953,7 @@ void ps_1e727cef00409de6_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r1.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
   r0.xyz = r1.xxx * r0.xyz;
   r1.xy = _Time.xx * -_BT_GlobalWind.xz;
   r1.xy = _BT_GlobalWind_Properties.xx * r1.xy;
@@ -53951,7 +53965,7 @@ void ps_1e727cef00409de6_impl(
   r1.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r1.xy;
   r1.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r1.xy;
   r1.xy = float2(0.5,0.5) * r1.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r1.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r1.xy, _BT_CloudSoftness).xyzw;
   r0.w = r1.w + -r2.y;
   r0.w = saturate(r0.w + r0.w);
   r1.x = r0.w * -2 + 3;
@@ -53968,8 +53982,8 @@ void ps_1e727cef00409de6_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.www * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -53984,8 +53998,8 @@ void ps_1e727cef00409de6_impl(
   r3.xyzw = r1.zwzw * r2.xyzw + v1.xyxy;
   r1.z = 0.5 + -r2.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r1.zzz * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -54087,7 +54101,7 @@ void ps_1e727cef00409de6_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -54129,7 +54143,7 @@ void ps_4e75e0b3a46a35ce_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -54163,8 +54177,8 @@ void ps_4e75e0b3a46a35ce_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -54204,7 +54218,7 @@ void ps_4e75e0b3a46a35ce_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -54236,8 +54250,8 @@ void ps_4e75e0b3a46a35ce_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -54252,8 +54266,8 @@ void ps_4e75e0b3a46a35ce_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r0.yyy * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -54322,7 +54336,7 @@ void ps_4e75e0b3a46a35ce_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -54340,7 +54354,7 @@ void ps_4e75e0b3a46a35ce_impl(
   r2.xyz = r2.yzw * r2.xxx;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xyz = r1.xzw * r0.yyy;
   r0.y = 1 + -r0.z;
@@ -54385,7 +54399,7 @@ void ps_4e75e0b3a46a35ce_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -54427,7 +54441,7 @@ void ps_42b2d07455a5bd97_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -54461,8 +54475,8 @@ void ps_42b2d07455a5bd97_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -54502,7 +54516,7 @@ void ps_42b2d07455a5bd97_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -54534,8 +54548,8 @@ void ps_42b2d07455a5bd97_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -54550,8 +54564,8 @@ void ps_42b2d07455a5bd97_impl(
   r3.xyzw = r0.yzyz * r2.xyzw + v1.xyxy;
   r0.y = 0.5 + -r2.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.zw).xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r3.xy).xyzw;
   r2.xyz = -r3.xyw + r2.xyw;
   r2.yzw = r0.yyy * r2.xyz + r3.xyw;
   r2.x = r2.y * r2.w;
@@ -54620,7 +54634,7 @@ void ps_42b2d07455a5bd97_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -54638,7 +54652,7 @@ void ps_42b2d07455a5bd97_impl(
   r2.xyz = r2.xyz * r2.www;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xy = _Time.xx * -_BT_GlobalWind.xz;
   r2.xy = _BT_GlobalWind_Properties.xx * r2.xy;
@@ -54650,7 +54664,7 @@ void ps_42b2d07455a5bd97_impl(
   r2.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r2.zz + r2.xy;
   r2.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r2.xy;
   r2.xy = float2(0.5,0.5) * r2.xy;
-  r2.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r2.xy, _BT_CloudSoftness).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r2.xy, _BT_CloudSoftness).xyzw;
   r2.x = r2.w + -r3.y;
   r2.x = saturate(r2.x + r2.x);
   r2.y = r2.x * -2 + 3;
@@ -54701,7 +54715,7 @@ void ps_42b2d07455a5bd97_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -54739,7 +54753,7 @@ void ps_fd4240f664f84b14_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -54757,7 +54771,7 @@ void ps_fd4240f664f84b14_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r1.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = dot(v10.xy, v10.xy);
   r0.w = rsqrt(r0.w);
@@ -54768,8 +54782,8 @@ void ps_fd4240f664f84b14_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.www * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -54787,8 +54801,8 @@ void ps_fd4240f664f84b14_impl(
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
   r2.yzw = -r4.xyw + r3.xyw;
   r3.yzw = r1.zzz * r2.yzw + r4.xyw;
   r3.x = r3.y * r3.w;
@@ -54890,7 +54904,7 @@ void ps_fd4240f664f84b14_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -54928,7 +54942,7 @@ void ps_81c52fcd54ef896f_impl(
   r0.x = -_BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * -0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -54946,7 +54960,7 @@ void ps_81c52fcd54ef896f_impl(
   r1.xyz = r1.xyz * r0.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v9.xy / v9.ww;
-  r1.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r1.xy).xyzw;
   r0.xyz = r1.xxx * r0.xyz;
   r1.xy = _Time.xx * -_BT_GlobalWind.xz;
   r1.xy = _BT_GlobalWind_Properties.xx * r1.xy;
@@ -54958,7 +54972,7 @@ void ps_81c52fcd54ef896f_impl(
   r1.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r1.xy;
   r1.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r1.xy;
   r1.xy = float2(0.5,0.5) * r1.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r1.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r1.xy, _BT_CloudSoftness).xyzw;
   r0.w = r1.w + -r2.y;
   r0.w = saturate(r0.w + r0.w);
   r1.x = r0.w * -2 + 3;
@@ -54975,8 +54989,8 @@ void ps_81c52fcd54ef896f_impl(
   r0.w = 0.5 + -r2.y;
   r0.w = abs(r0.w) + abs(r0.w);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.www * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -54994,8 +55008,8 @@ void ps_81c52fcd54ef896f_impl(
   r4.xyzw = r1.zwzw * r3.xyzw + v1.xyxy;
   r1.z = 0.5 + -r3.y;
   r1.z = abs(r1.z) + abs(r1.z);
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
   r2.yzw = -r4.xyw + r3.xyw;
   r3.yzw = r1.zzz * r2.yzw + r4.xyw;
   r3.x = r3.y * r3.w;
@@ -55097,7 +55111,7 @@ void ps_81c52fcd54ef896f_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -55139,7 +55153,7 @@ void ps_1f77fd79ac92651f_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -55173,8 +55187,8 @@ void ps_1f77fd79ac92651f_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -55214,7 +55228,7 @@ void ps_1f77fd79ac92651f_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -55246,8 +55260,8 @@ void ps_1f77fd79ac92651f_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -55265,8 +55279,8 @@ void ps_1f77fd79ac92651f_impl(
   r4.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
   r2.yzw = -r4.xyw + r3.xyw;
   r3.yzw = r0.yyy * r2.yzw + r4.xyw;
   r3.x = r3.y * r3.w;
@@ -55335,7 +55349,7 @@ void ps_1f77fd79ac92651f_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -55353,7 +55367,7 @@ void ps_1f77fd79ac92651f_impl(
   r2.xyz = r2.yzw * r2.xxx;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xyz = r1.xzw * r0.yyy;
   r0.y = 1 + -r0.z;
@@ -55398,7 +55412,7 @@ void ps_1f77fd79ac92651f_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -55440,7 +55454,7 @@ void ps_623413f61b8a18f7_impl(
   r1.zw = float2(0.100000001,0.300000012) + r1.xy;
   r2.xy = frac(r1.zw);
   r2.xy = -r2.xy + r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.zw).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.zw).xyzw;
   r1.zw = round(r2.xy);
   r0.w = dot(r1.zw, float2(25.9796009,156.466003));
   r0.w = sin(r0.w);
@@ -55474,8 +55488,8 @@ void ps_623413f61b8a18f7_impl(
   r1.w = sin(r1.w);
   r4.xyz = _Time.yyy * float3(0.125,0.125,0.125) + float3(0.5,-0.200000003,0.400000006);
   r1.w = r1.w * 43758.5469 + r4.x;
-  r5.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.xy).xyzw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r3.zw).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r3.zw).xyzw;
   r4.x = 1 + -r5.w;
   r4.w = cmp(-0 < _WeatherAmount);
   r4.x = r4.w ? r4.x : r5.w;
@@ -55515,7 +55529,7 @@ void ps_623413f61b8a18f7_impl(
   r0.xw = r1.zw * float2(0.349999994,0.349999994) + r0.xw;
   r1.zw = frac(r1.xy);
   r1.zw = r1.xy + -r1.zw;
-  r3.xyzw = _BT_RainDrop.Sample(sampler_BT_RainDrop, r1.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BT_RainDrop, sampler_BT_RainDrop, r1.xy).xyzw;
   r1.xy = round(r1.zw);
   r1.x = dot(r1.xy, float2(25.9796009,156.466003));
   r1.x = sin(r1.x);
@@ -55547,8 +55561,8 @@ void ps_623413f61b8a18f7_impl(
   r0.x = 0.5 + -r2.y;
   r0.x = abs(r0.x) + abs(r0.x);
   r2.xyzw = v1.xyxy * float4(0.5,0.5,0.5,0.5) + r3.xyzw;
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.zw).xyzw;
-  r2.xyzw = _BumpMap.Sample(sampler_BumpMap, r2.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r2.xy).xyzw;
   r3.xyz = r3.xyw + -r2.xyw;
   r2.yzw = r0.xxx * r3.xyz + r2.xyw;
   r2.x = r2.y * r2.w;
@@ -55566,8 +55580,8 @@ void ps_623413f61b8a18f7_impl(
   r4.xyzw = r0.yzyz * r3.xyzw + v1.xyxy;
   r0.y = 0.5 + -r3.y;
   r0.y = abs(r0.y) + abs(r0.y);
-  r3.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.zw).xyzw;
-  r4.xyzw = _BumpMap.Sample(sampler_BumpMap, r4.xy).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.zw).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, r4.xy).xyzw;
   r2.yzw = -r4.xyw + r3.xyw;
   r3.yzw = r0.yyy * r2.yzw + r4.xyw;
   r3.x = r3.y * r3.w;
@@ -55636,7 +55650,7 @@ void ps_623413f61b8a18f7_impl(
   r1.x = -_BT_SunlightDirection.y * r1.x;
   r2.x = r1.x * -0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.xzw = r2.xyz * r2.www;
   r2.x = 0.100000001 + -_BT_SunlightDirection.y;
   r2.x = saturate(5 * r2.x);
@@ -55654,7 +55668,7 @@ void ps_623413f61b8a18f7_impl(
   r2.xyz = r2.xyz * r2.www;
   r1.xzw = r2.xyz * r1.xzw;
   r2.xy = v9.xy / v9.ww;
-  r2.xyzw = _ScreenSpaceShadowmap.Sample(sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_ScreenSpaceShadowmap, sampler_ScreenSpaceShadowmap, r2.xy).xyzw;
   r1.xzw = r2.xxx * r1.xzw;
   r2.xy = _Time.xx * -_BT_GlobalWind.xz;
   r2.xy = _BT_GlobalWind_Properties.xx * r2.xy;
@@ -55666,7 +55680,7 @@ void ps_623413f61b8a18f7_impl(
   r2.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r2.zz + r2.xy;
   r2.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r2.xy;
   r2.xy = float2(0.5,0.5) * r2.xy;
-  r2.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r2.xy, _BT_CloudSoftness).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r2.xy, _BT_CloudSoftness).xyzw;
   r2.x = r2.w + -r3.y;
   r2.x = saturate(r2.x + r2.x);
   r2.y = r2.x * -2 + 3;
@@ -55717,7 +55731,7 @@ void ps_623413f61b8a18f7_impl(
   r1.zw = cmp(r1.zw < float2(1,1));
   r2.xy = float2(1,1) + -r1.xy;
   r1.xy = r1.zw ? r1.xy : r2.xy;
-  r1.xyzw = _BT_TerrainHeight.SampleLevel(sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, r1.xy, 0).xyzw;
   r0.w = -1 + r1.x;
   r0.w = -10 + abs(r0.w);
   r0.w = saturate(-0.5 * r0.w);
@@ -55848,7 +55862,7 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 	}
 }

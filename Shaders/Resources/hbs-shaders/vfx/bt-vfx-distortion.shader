@@ -13,29 +13,33 @@ Shader "BattleTech/VFX/Distortion"
 	}
 	SubShader
 	{
-		Tags { "Queue"="Overlay" }
+		Tags { "RenderPipeline"="UniversalPipeline" "Queue"="Overlay" }
 		Pass
 		{
+			Name "UniversalForward"
+			Tags { "LightMode"="UniversalForward" }
 			Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
 			ZWrite Off
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 4.0
 			#pragma multi_compile _ _FRESNEL
 			#pragma multi_compile _ _VFX_DEPTH_SAMPLE
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
 #define cmp -
 
-Texture2D _MainTex;
-SamplerState sampler_MainTex;
-Texture2D _DepthDownsampleVFX;
-SamplerState sampler_DepthDownsampleVFX;
-Texture2D _DistortTex;
-SamplerState sampler_DistortTex;
-Texture2D _BT_BlurTexture;
-SamplerState sampler_BT_BlurTexture;
+TEXTURE2D(_MainTex);
+SAMPLER(sampler_MainTex);
+TEXTURE2D(_DepthDownsampleVFX);
+SAMPLER(sampler_DepthDownsampleVFX);
+TEXTURE2D(_DistortTex);
+SAMPLER(sampler_DistortTex);
+TEXTURE2D(_BT_BlurTexture);
+SAMPLER(sampler_BT_BlurTexture);
 
 float4 _Color;
 float4 _DistortSpeed;
@@ -207,17 +211,17 @@ void ps_c10850ead3a9e132_impl(
   r0.x = _FresnelPower * r0.x;
   r0.x = exp2(r0.x);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = _Color.w * r1.w;
   r0.y = v1.w * r0.y;
   o0.w = saturate(r0.y * r0.x);
   r0.xy = _DistortSpeed.xy * _Time.xx + v2.xy;
-  r0.xyzw = _DistortTex.Sample(sampler_DistortTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DistortTex, sampler_DistortTex, r0.xy).xyzw;
   r0.xy = r0.yw * float2(2,2) + float2(-1,-1);
   r0.xy = _Refraction.xx * r0.xy;
   r0.zw = v3.xy / v3.ww;
   r0.xy = r0.xy * float2(0.0500000007,0.0500000007) + r0.zw;
-  r0.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   o0.xyz = _Color.xyz * r0.xyz;
   return;
 }
@@ -239,7 +243,7 @@ void ps_5a963e25213939fc_impl(
   float4 fDest;
 
   r0.xy = v3.xy / v3.ww;
-  r1.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.z = _ZBufferParams.x * r1.x + _ZBufferParams.y;
   r0.z = 1 / r0.z;
   r0.w = w2.x / w2.y;
@@ -248,13 +252,13 @@ void ps_5a963e25213939fc_impl(
   r0.z = cmp(r0.z < r0.w);
   clip(r0.z != 0 ? -1 : 1);
   r0.zw = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.zw).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.zw).xyzw;
   r0.zw = _DistortSpeed.xy * _Time.xx + v2.xy;
-  r2.xyzw = _DistortTex.Sample(sampler_DistortTex, r0.zw).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_DistortTex, sampler_DistortTex, r0.zw).xyzw;
   r0.zw = r2.yw * float2(2,2) + float2(-1,-1);
   r0.zw = _Refraction.xx * r0.zw;
   r0.xy = r0.zw * float2(0.0500000007,0.0500000007) + r0.xy;
-  r0.xyzw = _BT_BlurTexture.Sample(sampler_BT_BlurTexture, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_BT_BlurTexture, sampler_BT_BlurTexture, r0.xy).xyzw;
   o0.xyz = _Color.xyz * r0.xyz;
   r0.x = _Color.w * r1.w;
   r0.x = v1.w * r0.x;
@@ -336,7 +340,7 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 	}
 }

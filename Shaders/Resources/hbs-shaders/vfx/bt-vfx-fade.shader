@@ -7,28 +7,32 @@ Shader "BattleTech/VFX/BT-VFX-Fade"
 	}
 	SubShader
 	{
-		Tags { "IgnoreProjector"="true" "PreviewType"="Plane" "Queue"="Transparent" "RenderType"="Transparent" }
+		Tags { "RenderPipeline"="UniversalPipeline" "IgnoreProjector"="true" "PreviewType"="Plane" "Queue"="Transparent" "RenderType"="Transparent" }
 		Pass
 		{
+			Name "UniversalForward"
+			Tags { "LightMode"="UniversalForward" }
 			Blend SrcAlpha OneMinusSrcAlpha
 			ZWrite Off
 			Cull Off
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 4.0
 			#pragma multi_compile _ _BT_FORWARD_FOG
 			#pragma multi_compile _ _FOG_3D
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
 #define cmp -
 
-Texture2D _CameraDepthTexture;
-SamplerState sampler_CameraDepthTexture;
-Texture2D _FogIntegrationTex;
-SamplerState sampler_FogIntegrationTex;
-Texture3D _FogIntegration3D;
-SamplerState sampler_FogIntegration3D;
+TEXTURE2D(_CameraDepthTexture);
+SAMPLER(sampler_CameraDepthTexture);
+TEXTURE2D(_FogIntegrationTex);
+SAMPLER(sampler_FogIntegrationTex);
+TEXTURE3D(_FogIntegration3D);
+SAMPLER(sampler_FogIntegration3D);
 
 float4 _Color;
 float _Distance;
@@ -162,7 +166,7 @@ void ps_6f0f35250371deae_impl(
   float4 fDest;
 
   r0.xy = v2.xy / v2.ww;
-  r0.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r0.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v1.x + r0.x;
@@ -203,19 +207,19 @@ void ps_67bf5ce18b86df86_impl(
   r2.x = r1.x * _ScaleOffset.w + -1;
   r1.x = 1 / _ScaleOffset.w;
   r1.yz = r2.xy * r1.xx + r0.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.yz, 0).xyzw;
   r1.y = cmp(r0.w >= -r0.w);
   r1.z = frac(abs(r0.w));
   r3.y = floor(r0.w);
   r0.w = r1.y ? r1.z : -r1.z;
   r3.x = r0.w * _ScaleOffset.w + -1;
   r0.xy = r3.xy * r1.xx + r0.xy;
-  r1.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.xy, 0).xyzw;
   r2.xyzw = r2.xyzw + -r1.xyzw;
   r0.xyzw = r0.zzzz * r2.xyzw + r1.xyzw;
   o0.xyz = _Color.xyz * r0.www + r0.xyz;
   r0.xy = v2.xy / v2.ww;
-  r0.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r0.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v1.x + r0.x;
@@ -248,10 +252,10 @@ void ps_dfa299e03109205a_impl(
   r0.y = 8 * v3.z;
   r0.z = r0.z ? r0.y : r0.x;
   r0.xy = v3.xy / v3.ww;
-  r0.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r0.xyz).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r0.xyz).xyzw;
   o0.xyz = _Color.xyz * r0.www + r0.xyz;
   r0.xy = v2.xy / v2.ww;
-  r0.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r0.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v1.x + r0.x;
@@ -321,7 +325,7 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 	}
 }

@@ -25,6 +25,14 @@ Shader "Hidden/BT-LightLegacy"
 #define cmp -
 
 
+#ifdef SHADER_API_METAL
+#define HBS_INST_COUNT(n) 2
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
+#define HBS_INST_COUNT(n) n
+#define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
+#endif
+
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -33,7 +41,7 @@ CBUFFER_START(UnityInstancing_PerDraw0)
 	{
 		float4x4 unity_ObjectToWorldArray;
 		float4x4 unity_WorldToObjectArray;
-	} unity_Builtins0Array[500];
+	} unity_Builtins0Array[HBS_INST_COUNT(500)];
 CBUFFER_END
 
 struct appdata
@@ -115,6 +123,10 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
+#ifdef SHADER_API_METAL
+	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
+#endif
+
 // Needs manual fix for instruction:
 // unknown dcl_: dcl_input_sgv v2.x, instance_id
   float4 r0,r1,r2;
@@ -124,10 +136,10 @@ void vs_a84b5567b33f9c2a_impl(
   r0.x = (int)v2.x + asint(unity_BaseInstanceID);
   r0.x = (uint)r0.x << 3;
   r0.yzw = float3(1,1,-1) * v0.zyx;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
-  r0.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
+  r0.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
   r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
@@ -262,6 +274,14 @@ SamplerState sampler_BT_SkinTransmission;
 Texture2D _ShadowDummyTex;
 SamplerState sampler_ShadowDummyTex;
 
+#ifdef SHADER_API_METAL
+#define HBS_INST_COUNT(n) 2
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
+#define HBS_INST_COUNT(n) n
+#define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
+#endif
+
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -270,7 +290,7 @@ CBUFFER_START(UnityInstancing_PerDraw0)
 	{
 		float4x4 unity_ObjectToWorldArray;
 		float4x4 unity_WorldToObjectArray;
-	} unity_Builtins0Array[500];
+	} unity_Builtins0Array[HBS_INST_COUNT(500)];
 CBUFFER_END
 float4 _LightColor;
 float4 _LightOtherParams;
@@ -361,6 +381,10 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
+#ifdef SHADER_API_METAL
+	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
+#endif
+
 // Needs manual fix for instruction:
 // unknown dcl_: dcl_input_sgv v2.x, instance_id
   float4 r0,r1,r2;
@@ -370,10 +394,10 @@ void vs_a84b5567b33f9c2a_impl(
   r0.x = (int)v2.x + asint(unity_BaseInstanceID);
   r0.x = (uint)r0.x << 3;
   r0.yzw = float3(1,1,-1) * v0.zyx;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
-  r0.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
+  r0.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
   r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
@@ -8298,6 +8322,14 @@ SamplerState sampler_CameraDepthTexture;
 Texture2D _BT_PreIntegratedSSS;
 SamplerState sampler_BT_PreIntegratedSSS;
 
+#ifdef SHADER_API_METAL
+#define HBS_INST_COUNT(n) 2
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
+#define HBS_INST_COUNT(n) n
+#define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
+#endif
+
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -8306,7 +8338,7 @@ CBUFFER_START(UnityInstancing_PerDraw0)
 	{
 		float4x4 unity_ObjectToWorldArray;
 		float4x4 unity_WorldToObjectArray;
-	} unity_Builtins0Array[500];
+	} unity_Builtins0Array[HBS_INST_COUNT(500)];
 CBUFFER_END
 float4 _LightColor;
 float4 _LightOtherParams;
@@ -8394,6 +8426,10 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
+#ifdef SHADER_API_METAL
+	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
+#endif
+
 // Needs manual fix for instruction:
 // unknown dcl_: dcl_input_sgv v2.x, instance_id
   float4 r0,r1,r2;
@@ -8403,10 +8439,10 @@ void vs_a84b5567b33f9c2a_impl(
   r0.x = (int)v2.x + asint(unity_BaseInstanceID);
   r0.x = (uint)r0.x << 3;
   r0.yzw = float3(1,1,-1) * v0.zyx;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
-  r0.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
+  r0.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
   r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
@@ -10684,6 +10720,14 @@ fout frag(v2f i)
 #define cmp -
 
 
+#ifdef SHADER_API_METAL
+#define HBS_INST_COUNT(n) 2
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
+#define HBS_INST_COUNT(n) n
+#define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
+#endif
+
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -10692,7 +10736,7 @@ CBUFFER_START(UnityInstancing_PerDraw0)
 	{
 		float4x4 unity_ObjectToWorldArray;
 		float4x4 unity_WorldToObjectArray;
-	} unity_Builtins0Array[500];
+	} unity_Builtins0Array[HBS_INST_COUNT(500)];
 CBUFFER_END
 
 struct appdata
@@ -10774,6 +10818,10 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
+#ifdef SHADER_API_METAL
+	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
+#endif
+
 // Needs manual fix for instruction:
 // unknown dcl_: dcl_input_sgv v2.x, instance_id
   float4 r0,r1,r2;
@@ -10783,10 +10831,10 @@ void vs_a84b5567b33f9c2a_impl(
   r0.x = (int)v2.x + asint(unity_BaseInstanceID);
   r0.x = (uint)r0.x << 3;
   r0.yzw = float3(1,1,-1) * v0.zyx;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
-  r0.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
+  r0.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
   r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
@@ -10919,6 +10967,14 @@ SamplerState sampler_BT_PreIntegratedSSS;
 Texture2D _BT_SkinTransmission;
 SamplerState sampler_BT_SkinTransmission;
 
+#ifdef SHADER_API_METAL
+#define HBS_INST_COUNT(n) 2
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
+#define HBS_INST_COUNT(n) n
+#define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
+#endif
+
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -10927,7 +10983,7 @@ CBUFFER_START(UnityInstancing_PerDraw0)
 	{
 		float4x4 unity_ObjectToWorldArray;
 		float4x4 unity_WorldToObjectArray;
-	} unity_Builtins0Array[500];
+	} unity_Builtins0Array[HBS_INST_COUNT(500)];
 CBUFFER_END
 float4 _LightColor;
 float4 _LightOtherParams;
@@ -11018,6 +11074,10 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
+#ifdef SHADER_API_METAL
+	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
+#endif
+
 // Needs manual fix for instruction:
 // unknown dcl_: dcl_input_sgv v2.x, instance_id
   float4 r0,r1,r2;
@@ -11027,10 +11087,10 @@ void vs_a84b5567b33f9c2a_impl(
   r0.x = (int)v2.x + asint(unity_BaseInstanceID);
   r0.x = (uint)r0.x << 3;
   r0.yzw = float3(1,1,-1) * v0.zyx;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
-  r0.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
+  r0.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
   r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
@@ -18837,6 +18897,14 @@ SamplerState sampler_CameraDepthTexture;
 Texture2D _BT_PreIntegratedSSS;
 SamplerState sampler_BT_PreIntegratedSSS;
 
+#ifdef SHADER_API_METAL
+#define HBS_INST_COUNT(n) 2
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
+#define HBS_INST_COUNT(n) n
+#define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
+#endif
+
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -18845,7 +18913,7 @@ CBUFFER_START(UnityInstancing_PerDraw0)
 	{
 		float4x4 unity_ObjectToWorldArray;
 		float4x4 unity_WorldToObjectArray;
-	} unity_Builtins0Array[500];
+	} unity_Builtins0Array[HBS_INST_COUNT(500)];
 CBUFFER_END
 float4 _LightColor;
 float4 _LightOtherParams;
@@ -18933,6 +19001,10 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
+#ifdef SHADER_API_METAL
+	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
+#endif
+
 // Needs manual fix for instruction:
 // unknown dcl_: dcl_input_sgv v2.x, instance_id
   float4 r0,r1,r2;
@@ -18942,10 +19014,10 @@ void vs_a84b5567b33f9c2a_impl(
   r0.x = (int)v2.x + asint(unity_BaseInstanceID);
   r0.x = (uint)r0.x << 3;
   r0.yzw = float3(1,1,-1) * v0.zyx;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
-  r1.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
-  r0.xyzw = float4(unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[(uint)(r0.x) / 8u].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][1], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][1]) * r0.zzzz;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][0], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][0]) * r0.yyyy + r1.xyzw;
+  r1.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][2], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][2]) * r0.wwww + r1.xyzw;
+  r0.xyzw = float4(unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[0][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[1][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[2][3], unity_Builtins0Array[HBS_INST_INDEX(hbs_inst_index, r0.x, 8u)].unity_ObjectToWorldArray[3][3]) + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
   r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
   r1.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;

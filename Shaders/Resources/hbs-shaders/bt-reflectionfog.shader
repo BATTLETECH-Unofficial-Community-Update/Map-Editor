@@ -6,13 +6,13 @@ Shader "Unlit/BT-ReflectionFog"
 	}
 	SubShader
 	{
-		Tags { "PreviewType"="Skybox" "Queue"="Background" "RenderType"="Background" }
+		Tags { "RenderPipeline"="UniversalPipeline" "PreviewType"="Skybox" "Queue"="Background" "RenderType"="Background" }
 		Pass
 		{
 			ZWrite On
 			Cull Off
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 4.0
@@ -23,18 +23,20 @@ Shader "Unlit/BT-ReflectionFog"
 			#pragma multi_compile _ _SKY_STARS
 			#pragma multi_compile _ _SUNDISK_NONE
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
 #define cmp -
 
-Texture2D _TransmittanceLUT;
-SamplerState sampler_TransmittanceLUT;
-Texture2D _SkyLUT;
-SamplerState sampler_SkyLUT;
-Texture2D _StarTex;
-SamplerState sampler_StarTex;
-TextureCube _BT_CloudTex;
-SamplerState sampler_BT_CloudTex;
-TextureCube _BT_CloudNormal;
-SamplerState sampler_BT_CloudNormal;
+TEXTURE2D(_TransmittanceLUT);
+SAMPLER(sampler_TransmittanceLUT);
+TEXTURE2D(_SkyLUT);
+SAMPLER(sampler_SkyLUT);
+TEXTURE2D(_StarTex);
+SAMPLER(sampler_StarTex);
+TEXTURECUBE(_BT_CloudTex);
+SAMPLER(sampler_BT_CloudTex);
+TEXTURECUBE(_BT_CloudNormal);
+SAMPLER(sampler_BT_CloudNormal);
 
 float4 BT_SHAr;
 float4 BT_SHAg;
@@ -131,12 +133,12 @@ void ps_b272674b884cdf4c_impl(
   r2.x = r0.y * -0.5 + 0.5;
   r1.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r1.z = 0;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r1.xz).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.x = 1 + -r1.y;
   r1.y = 1 + -r2.x;
-  r1.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r1.xy).xyzw;
   r0.y = r0.x * -0.5 + 1.39999998;
   r0.z = -_G * _G + 1;
   r0.yz = float2(0.800000012,3) * r0.yz;
@@ -248,7 +250,7 @@ void ps_b272674b884cdf4c_impl(
   r0.xyz = _SunColor.xyz * r0.xyz;
   r0.xyz = float3(6.28318024,6.28318024,6.28318024) * r0.xyz;
   r1.xyz = _SkyTint.xyz * r0.xyz;
-  r2.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r4.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.w = 1 + -r2.x;
   r2.x = r1.w + -r4.x;
@@ -256,7 +258,7 @@ void ps_b272674b884cdf4c_impl(
   r2.w = r2.x * -2 + 3;
   r2.x = r2.x * r2.x;
   r4.x = r2.w * r2.x;
-  r5.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r7.xy = r5.xx * r5.ww;
   r7.zw = r5.yy;
   r5.xyzw = r7.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -403,12 +405,12 @@ void ps_eaf1a746575b3fbf_impl(
   r2.x = r0.y * -0.5 + 0.5;
   r1.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r1.z = 0;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r1.xz).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.x = 1 + -r1.y;
   r1.y = 1 + -r2.x;
-  r1.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r1.xy).xyzw;
   r0.y = -_G * _G + 1;
   r0.y = 3 * r0.y;
   r2.xy = _G.xx * _G.xx + float2(2,1);
@@ -530,7 +532,7 @@ void ps_eaf1a746575b3fbf_impl(
   r0.xyz = _SunColor.xyz * r0.xyz;
   r0.xyz = float3(6.28318024,6.28318024,6.28318024) * r0.xyz;
   r1.xyz = _SkyTint.xyz * r0.xyz;
-  r2.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r4.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.w = 1 + -r2.x;
   r2.x = r1.w + -r4.x;
@@ -538,7 +540,7 @@ void ps_eaf1a746575b3fbf_impl(
   r2.w = r2.x * -2 + 3;
   r2.x = r2.x * r2.x;
   r4.x = r2.w * r2.x;
-  r5.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r7.xy = r5.xx * r5.ww;
   r7.zw = r5.yy;
   r5.xyzw = r7.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -672,12 +674,12 @@ void ps_5ae1acea0143f773_impl(
   r2.x = r0.z * -0.5 + 0.5;
   r3.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r3.z = 0;
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xz).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r5.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r3.x = 1 + -r3.y;
   r3.y = 1 + -r2.x;
-  r2.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r3.xy).xyzw;
   r1.y = r1.x * -0.5 + 1.39999998;
   r1.z = -_G * _G + 1;
   r1.yz = float2(0.800000012,3) * r1.yz;
@@ -863,8 +865,8 @@ void ps_5ae1acea0143f773_impl(
   r2.y = -r1.w * 0.318309873 + 1;
   r2.xy = float2(20,10) * r2.xy;
   r2.xy = frac(r2.xy);
-  r3.xyzw = _StarTex.SampleLevel(sampler_StarTex, r0.xy, 0).xyzw;
-  r2.xyzw = _StarTex.SampleLevel(sampler_StarTex, r2.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r2.xy, 0).xyzw;
   r0.x = cmp(0.5 >= v1.y);
   r0.x = r0.x ? 1.000000 : 0;
   r0.y = r3.x + -r2.x;
@@ -873,7 +875,7 @@ void ps_5ae1acea0143f773_impl(
   r0.xyz = r0.xxx * r5.xyz;
   r0.xyz = r0.xyz * r5.www + r1.xyz;
   r2.xyz = _SkyTint.xyz * r0.xyz;
-  r3.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r3.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r5.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.w = 1 + -r3.x;
   r2.w = r1.w + -r5.x;
@@ -881,7 +883,7 @@ void ps_5ae1acea0143f773_impl(
   r3.x = r2.w * -2 + 3;
   r2.w = r2.w * r2.w;
   r3.w = r3.x * r2.w;
-  r6.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r8.xy = r6.xx * r6.ww;
   r8.zw = r6.yy;
   r6.xyzw = r8.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -1015,12 +1017,12 @@ void ps_0a86c8020464972a_impl(
   r2.x = r0.z * -0.5 + 0.5;
   r3.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r3.z = 0;
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xz).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r5.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r3.x = 1 + -r3.y;
   r3.y = 1 + -r2.x;
-  r2.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r3.xy).xyzw;
   r1.y = -_G * _G + 1;
   r1.zw = _G.xx * _G.xx + float2(2,1);
   r1.z = r1.z + r1.z;
@@ -1214,8 +1216,8 @@ void ps_0a86c8020464972a_impl(
   r3.y = -r1.y * 0.318309873 + 1;
   r3.xy = float2(20,10) * r3.xy;
   r3.xy = frac(r3.xy);
-  r6.xyzw = _StarTex.SampleLevel(sampler_StarTex, r0.xy, 0).xyzw;
-  r3.xyzw = _StarTex.SampleLevel(sampler_StarTex, r3.xy, 0).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r0.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r3.xy, 0).xyzw;
   r0.x = cmp(0.5 >= v1.y);
   r0.x = r0.x ? 1.000000 : 0;
   r0.y = r6.x + -r3.x;
@@ -1224,7 +1226,7 @@ void ps_0a86c8020464972a_impl(
   r0.xyz = r0.xxx * r5.xyz;
   r0.xyz = r0.xyz * r5.www + r2.xyz;
   r3.xyz = _SkyTint.xyz * r0.xyz;
-  r5.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r6.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.y = 1 + -r5.x;
   r2.w = r1.y + -r6.x;
@@ -1232,7 +1234,7 @@ void ps_0a86c8020464972a_impl(
   r3.w = r2.w * -2 + 3;
   r2.w = r2.w * r2.w;
   r5.x = r3.w * r2.w;
-  r8.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r9.xy = r8.xx * r8.ww;
   r9.zw = r8.yy;
   r8.xyzw = r9.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -1366,12 +1368,12 @@ void ps_615ea7f4e699585f_impl(
   r2.x = r0.y * -0.5 + 0.5;
   r1.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r1.z = 0;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r1.xz).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.x = 1 + -r1.y;
   r1.y = 1 + -r2.x;
-  r1.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r1.xy).xyzw;
   r0.y = r0.x * -0.5 + 1.39999998;
   r0.z = -_G * _G + 1;
   r0.yz = float2(0.800000012,3) * r0.yz;
@@ -1485,7 +1487,7 @@ void ps_615ea7f4e699585f_impl(
   r0.xyz = r0.xyz * r2.xyz;
   r0.xyz = float3(6.28318024,6.28318024,6.28318024) * r0.xyz;
   r1.xyz = _SkyTint.xyz * r0.xyz;
-  r4.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r4.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r5.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.w = 1 + -r4.x;
   r2.w = r1.w + -r5.x;
@@ -1493,7 +1495,7 @@ void ps_615ea7f4e699585f_impl(
   r4.x = r2.w * -2 + 3;
   r2.w = r2.w * r2.w;
   r4.w = r4.x * r2.w;
-  r7.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r8.xy = r7.xx * r7.ww;
   r8.zw = r7.yy;
   r7.xyzw = r8.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -1627,12 +1629,12 @@ void ps_6fc2f56a5f098889_impl(
   r2.x = r0.y * -0.5 + 0.5;
   r1.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r1.z = 0;
-  r3.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r1.xz).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r1.x = 1 + -r1.y;
   r1.y = 1 + -r2.x;
-  r1.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r1.xy).xyzw;
   r0.y = -_G * _G + 1;
   r0.y = 3 * r0.y;
   r2.xy = _G.xx * _G.xx + float2(2,1);
@@ -1756,7 +1758,7 @@ void ps_6fc2f56a5f098889_impl(
   r0.xyz = r0.xyz * r1.xyz;
   r0.xyz = float3(6.28318024,6.28318024,6.28318024) * r0.xyz;
   r2.xyz = _SkyTint.xyz * r0.xyz;
-  r4.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r4.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r5.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.w = 1 + -r4.x;
   r2.w = r1.w + -r5.x;
@@ -1764,7 +1766,7 @@ void ps_6fc2f56a5f098889_impl(
   r4.x = r2.w * -2 + 3;
   r2.w = r2.w * r2.w;
   r4.w = r4.x * r2.w;
-  r7.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r7.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r8.xy = r7.xx * r7.ww;
   r8.zw = r7.yy;
   r7.xyzw = r8.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -1898,12 +1900,12 @@ void ps_18d266d78f27753a_impl(
   r2.x = r0.z * -0.5 + 0.5;
   r3.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r3.z = 0;
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xz).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r5.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r3.x = 1 + -r3.y;
   r3.y = 1 + -r2.x;
-  r2.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r3.xy).xyzw;
   r1.y = r1.x * -0.5 + 1.39999998;
   r1.z = -_G * _G + 1;
   r1.yz = float2(0.800000012,3) * r1.yz;
@@ -2091,8 +2093,8 @@ void ps_18d266d78f27753a_impl(
   r2.y = -r1.w * 0.318309873 + 1;
   r2.xy = float2(20,10) * r2.xy;
   r2.xy = frac(r2.xy);
-  r6.xyzw = _StarTex.SampleLevel(sampler_StarTex, r0.xy, 0).xyzw;
-  r2.xyzw = _StarTex.SampleLevel(sampler_StarTex, r2.xy, 0).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r2.xy, 0).xyzw;
   r0.x = cmp(0.5 >= v1.y);
   r0.x = r0.x ? 1.000000 : 0;
   r0.y = r6.x + -r2.x;
@@ -2101,7 +2103,7 @@ void ps_18d266d78f27753a_impl(
   r0.xyz = r0.xxx * r5.xyz;
   r0.xyz = r0.xyz * r5.www + r1.xyz;
   r2.xyz = _SkyTint.xyz * r0.xyz;
-  r5.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r5.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r6.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.w = 1 + -r5.x;
   r2.w = r1.w + -r6.x;
@@ -2109,7 +2111,7 @@ void ps_18d266d78f27753a_impl(
   r3.w = r2.w * -2 + 3;
   r2.w = r2.w * r2.w;
   r5.x = r3.w * r2.w;
-  r8.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r8.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r9.xy = r8.xx * r8.ww;
   r9.zw = r8.yy;
   r8.xyzw = r9.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -2243,12 +2245,12 @@ void ps_78de94e2c9833e10_impl(
   r2.x = r0.z * -0.5 + 0.5;
   r3.xy = r1.yy * float2(0.5,-0.5) + float2(0.5,0.5);
   r3.z = 0;
-  r4.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r3.xz).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xz).xyzw;
   r2.y = saturate(9.99999975e-005 * _WorldSpaceCameraPos.y);
-  r5.xyzw = _TransmittanceLUT.Sample(sampler_TransmittanceLUT, r2.xy).xyzw;
+  r5.xyzw = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy).xyzw;
   r3.x = 1 + -r3.y;
   r3.y = 1 + -r2.x;
-  r2.xyzw = _SkyLUT.Sample(sampler_SkyLUT, r3.xy).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D(_SkyLUT, sampler_SkyLUT, r3.xy).xyzw;
   r1.y = -_G * _G + 1;
   r1.zw = _G.xx * _G.xx + float2(2,1);
   r1.z = r1.z + r1.z;
@@ -2444,8 +2446,8 @@ void ps_78de94e2c9833e10_impl(
   r6.y = -r1.y * 0.318309873 + 1;
   r6.xy = float2(20,10) * r6.xy;
   r6.xy = frac(r6.xy);
-  r8.xyzw = _StarTex.SampleLevel(sampler_StarTex, r0.xy, 0).xyzw;
-  r6.xyzw = _StarTex.SampleLevel(sampler_StarTex, r6.xy, 0).xyzw;
+  r8.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r0.xy, 0).xyzw;
+  r6.xyzw = SAMPLE_TEXTURE2D_LOD(_StarTex, sampler_StarTex, r6.xy, 0).xyzw;
   r0.x = cmp(0.5 >= v1.y);
   r0.x = r0.x ? 1.000000 : 0;
   r0.y = r8.x + -r6.x;
@@ -2454,7 +2456,7 @@ void ps_78de94e2c9833e10_impl(
   r0.xyz = r0.xxx * r5.xyz;
   r0.xyz = r0.xyz * r5.www + r2.xyz;
   r5.xyz = _SkyTint.xyz * r0.xyz;
-  r6.xyzw = _BT_CloudTex.Sample(sampler_BT_CloudTex, v1.xyz).xyzw;
+  r6.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudTex, sampler_BT_CloudTex, v1.xyz).xyzw;
   r8.xyzw = float4(0.200000003,-1,-0.800000012,-0.5) + _BT_CloudCover.xxxx;
   r1.y = 1 + -r6.x;
   r2.w = r1.y + -r8.x;
@@ -2462,7 +2464,7 @@ void ps_78de94e2c9833e10_impl(
   r3.w = r2.w * -2 + 3;
   r2.w = r2.w * r2.w;
   r5.w = r3.w * r2.w;
-  r9.xyzw = _BT_CloudNormal.Sample(sampler_BT_CloudNormal, v1.xyz).xyzw;
+  r9.xyzw = SAMPLE_TEXTURECUBE(_BT_CloudNormal, sampler_BT_CloudNormal, v1.xyz).xyzw;
   r10.xy = r9.xx * r9.ww;
   r10.zw = r9.yy;
   r9.xyzw = r10.xyzw * float4(2,2,2,2) + float4(-1,-1,-1,-1);
@@ -2657,7 +2659,7 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 	}
 }

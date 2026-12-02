@@ -13,366 +13,170 @@ Shader "Hidden/TerrainEngine/Details/Vertexlit"
 	}
 	SubShader
 	{
-		Tags { "RenderType"="Opaque" }
-		LOD 100
+		Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "UniversalMaterialType"="Lit" "Queue"="Geometry" }
+		HLSLINCLUDE
+		#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+		TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
+		TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
+		TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
+		TEXTURE2D(_BT_TerrainRadiance); SAMPLER(sampler_BT_TerrainRadiance);
+		float4 _Color; half _Glossiness, _Metallic, _BumpScale; float _BT_DetailDistance;
+		ENDHLSL
 		Pass
 		{
-			Name "DEFERRED"
-			Tags { "LightMode"="Deferred" }
-			ZWrite On
-
-			CGPROGRAM
-			#pragma vertex vert
+			Name "UniversalGBuffer"
+			Tags { "LightMode"="UniversalGBuffer" }
+			ZWrite On Cull Back
+			HLSLPROGRAM
+			#pragma target 4.5
+			#pragma vertex BTVertex
+			#pragma fragment fragGBuffer
+			#pragma multi_compile_fragment _ _RENDER_PASS_ENABLED
+			#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+			#pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
+			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+			#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
+			#pragma multi_compile_instancing
+			#pragma multi_compile _ _PLACED _DETAIL_BIOME
+			GBufferFragOutput fragGBuffer(BTVaryings input)
+			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				SurfaceData s = (SurfaceData)0;
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
+				s.albedo = tex.rgb * _Color.rgb;
+				s.alpha = tex.a * _Color.a;
+				s.metallic = _Metallic;
+				s.smoothness = _Glossiness;
+				s.occlusion = 1;
+				s.normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv0), _BumpScale);
+				#if defined(_PLACED)
+				half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, input.uv0);
+				s.metallic *= mg.r; s.smoothness *= mg.a;
+				#endif
+				half3 n = BTTransformNormal(s.normalTS, input.normalWS, input.tangentWS);
+				float2 radUV = (input.positionWS.xz + 1024.0) / 2048.0;
+				s.emission = SAMPLE_TEXTURE2D(_BT_TerrainRadiance, sampler_BT_TerrainRadiance, radUV).rgb * 0.02;
+				return BTGBufferFragment(input, s, n);
+			}
+			ENDHLSL
+		}
+		Pass
+		{
+			Name "UniversalForward"
+			Tags { "LightMode"="UniversalForward" }
+			ZWrite On Cull Back
+			HLSLPROGRAM
+			#pragma target 4.5
+			#pragma vertex BTVertex
 			#pragma fragment frag
-			#pragma target 4.0
-			#pragma exclude_renderers nomrt
-			#pragma multi_compile _ _DETAIL_BIOME
-			#pragma multi_compile _ _PLACED
-			#pragma multi_compile _ _PROBEARRAY
-
-#define cmp -
-
-Texture2D _MainTex;
-SamplerState sampler_MainTex;
-Texture2D _BT_DetailAlbedo;
-SamplerState sampler_BT_DetailAlbedo;
-Texture2D _BT_TerrainRadiance;
-SamplerState sampler_BT_TerrainRadiance;
-Texture2D _MetallicGlossMap;
-SamplerState sampler_MetallicGlossMap;
-Texture2D _BT_DetailMetallic;
-SamplerState sampler_BT_DetailMetallic;
-Texture2D _BumpMap;
-SamplerState sampler_BumpMap;
-Texture2D _BT_DetailNormal;
-SamplerState sampler_BT_DetailNormal;
-
-float4 _MainTex_ST;
-float4 BT_SHAr;
-float4 BT_SHAg;
-float4 BT_SHAb;
-float4 BT_SHBr;
-float4 BT_SHBg;
-float4 BT_SHBb;
-float4 BT_SHC;
-float _BT_DetailDistance;
-
-struct appdata
-{
-	float4 position0 : POSITION0;
-	float4 normal0 : NORMAL0;
-	float4 tangent0 : TANGENT0;
-	float4 texcoord0 : TEXCOORD0;
-};
-
-#if 1
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-	float4 texcoord0 : TEXCOORD0;
-	float4 texcoord1 : TEXCOORD1;
-	float4 texcoord2 : TEXCOORD2;
-	float4 texcoord3 : TEXCOORD3;
-	float4 texcoord4 : TEXCOORD4;
-	float4 texcoord5 : TEXCOORD5;
-};
-#else
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-};
-#endif
-
-struct fout
-{
-	float4 t0 : SV_Target0;
-	float4 t1 : SV_Target1;
-	float4 t2 : SV_Target2;
-	float4 t3 : SV_Target3;
-};
-
-// vs c4c6c668c2bf3725: 4 retail keyword combination(s)
-void vs_c4c6c668c2bf3725_impl(
-  float4 v0 : POSITION0,
-  float3 v1 : NORMAL0,
-  float4 v2 : TANGENT0,
-  float2 v3 : TEXCOORD0,
-  inout float2 o0 : TEXCOORD0,
-  inout float4 o1 : SV_POSITION0,
-  inout float4 o2 : TEXCOORD1,
-  inout float4 o3 : TEXCOORD2,
-  inout float4 o4 : TEXCOORD3,
-  inout float4 o5 : TEXCOORD4,
-  inout float3 o6 : TEXCOORD5)
-{
-  float4 r0,r1,r2,r3;
-  uint4 bitmask, uiDest;
-  float4 fDest;
-
-  o0.xy = v3.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyz = float3(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1]) * v0.yyy;
-  r0.xyz = float3(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0]) * v0.xxx + r0.xyz;
-  r0.xyz = float3(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2]) * v0.zzz + r0.xyz;
-  r0.xyz = float3(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3]) * v0.www + r0.xyz;
-  r1.xyz = -_WorldSpaceCameraPos.xyz + r0.xyz;
-  o6.xyz = r0.xyz;
-  r0.x = dot(r1.xyz, r1.xyz);
-  r0.x = sqrt(r0.x);
-  r0.x = -_BT_DetailDistance * 0.899999976 + r0.x;
-  r0.y = 0.100000024 * _BT_DetailDistance;
-  r0.y = 1 / r0.y;
-  r0.x = saturate(r0.x * r0.y);
-  r0.y = r0.x * -2 + 3;
-  r0.x = r0.x * r0.x;
-  r0.x = r0.y * r0.x;
-  r0.x = sqrt(r0.x);
-  r0.x = -r0.x * 2 + v0.y;
-  r0.xyzw = float4(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1], unity_ObjectToWorld[3][1]) * r0.xxxx;
-  r0.xyzw = float4(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0], unity_ObjectToWorld[3][0]) * v0.xxxx + r0.xyzw;
-  r0.xyzw = float4(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2], unity_ObjectToWorld[3][2]) * v0.zzzz + r0.xyzw;
-  r0.xyzw = float4(unity_ObjectToWorld[0][3], unity_ObjectToWorld[1][3], unity_ObjectToWorld[2][3], unity_ObjectToWorld[3][3]) + r0.xyzw;
-  r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
-  r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
-  r1.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
-  o1.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r0.wwww + r1.xyzw;
-  r0.x = dot(v1.xyz, float3(unity_WorldToObject[0][0], unity_WorldToObject[1][0], unity_WorldToObject[2][0]));
-  r0.y = dot(v1.xyz, float3(unity_WorldToObject[0][1], unity_WorldToObject[1][1], unity_WorldToObject[2][1]));
-  r0.z = dot(v1.xyz, float3(unity_WorldToObject[0][2], unity_WorldToObject[1][2], unity_WorldToObject[2][2]));
-  r0.w = dot(r0.xyz, r0.xyz);
-  r0.w = rsqrt(r0.w);
-  r0.xyz = r0.xyz * r0.www;
-  r1.x = r0.y * r0.y;
-  r1.x = r0.x * r0.x + -r1.x;
-  r2.xyzw = r0.xyzz * r0.yzzx;
-  r3.x = dot(BT_SHBr.xyzw, r2.xyzw);
-  r3.y = dot(BT_SHBg.xyzw, r2.xyzw);
-  r3.z = dot(BT_SHBb.xyzw, r2.xyzw);
-  r1.xyz = BT_SHC.xyz * r1.xxx + r3.xyz;
-  r0.w = 1;
-  r2.x = dot(BT_SHAr.xyzw, r0.xyzw);
-  r2.y = dot(BT_SHAg.xyzw, r0.xyzw);
-  r2.z = dot(BT_SHAb.xyzw, r0.xyzw);
-  o2.xyz = r2.xyz + r1.xyz;
-  r1.xyz = float3(unity_ObjectToWorld[0][1], unity_ObjectToWorld[1][1], unity_ObjectToWorld[2][1]) * v2.yyy;
-  r1.xyz = float3(unity_ObjectToWorld[0][0], unity_ObjectToWorld[1][0], unity_ObjectToWorld[2][0]) * v2.xxx + r1.xyz;
-  r1.xyz = float3(unity_ObjectToWorld[0][2], unity_ObjectToWorld[1][2], unity_ObjectToWorld[2][2]) * v2.zzz + r1.xyz;
-  r0.w = dot(r1.xyz, r1.xyz);
-  r0.w = rsqrt(r0.w);
-  r1.xyz = r1.xyz * r0.www;
-  o3.xyz = r1.xyz;
-  o3.w = 0;
-  r2.xyz = r1.yzx * r0.zxy;
-  r1.xyz = r0.yzx * r1.zxy + -r2.xyz;
-  o5.xyz = r0.xyz;
-  r0.x = unity_WorldTransformParams.w * v2.w;
-  o4.xyz = r1.xyz * r0.xxx;
-  o4.w = 0;
-  o5.w = 0;
-  return;
-}
-
-
-// ps 67d3108c6f0c052c: 1 retail keyword combination(s)
-void ps_67d3108c6f0c052c_impl(
-  float2 v0 : TEXCOORD0,
-  float4 v1 : SV_POSITION0,
-  float4 v2 : TEXCOORD1,
-  float4 v3 : TEXCOORD2,
-  float4 v4 : TEXCOORD3,
-  float4 v5 : TEXCOORD4,
-  float3 v6 : TEXCOORD5,
-  inout float4 o0 : SV_Target0,
-  inout float4 o1 : SV_Target1,
-  inout float4 o2 : SV_Target2,
-  inout float4 o3 : SV_Target3)
-{
-  float4 r0;
-  uint4 bitmask, uiDest;
-  float4 fDest;
-
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, v0.xy).xyzw;
-  o0.xyz = r0.xyz;
-  o0.w = 1;
-  o1.xyzw = float4(0,0.5,0.100000001,1);
-  o2.xyz = v5.xyz * float3(0.5,0.5,0.5) + float3(0.5,0.5,0.5);
-  o2.w = 0;
-  r0.xy = float2(1024,1024) + v6.xz;
-  r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_TerrainRadiance.Sample(sampler_BT_TerrainRadiance, r0.xy).xyzw;
-  o3.xyz = r0.xyz;
-  o3.w = 1;
-  return;
-}
-
-
-// ps c2285afd6a8dfece: 2 retail keyword combination(s)
-void ps_c2285afd6a8dfece_impl(
-  float2 v0 : TEXCOORD0,
-  float4 v1 : SV_POSITION0,
-  float4 v2 : TEXCOORD1,
-  float4 v3 : TEXCOORD2,
-  float4 v4 : TEXCOORD3,
-  float4 v5 : TEXCOORD4,
-  float3 v6 : TEXCOORD5,
-  inout float4 o0 : SV_Target0,
-  inout float4 o1 : SV_Target1,
-  inout float4 o2 : SV_Target2,
-  inout float4 o3 : SV_Target3)
-{
-  float4 r0,r1;
-  uint4 bitmask, uiDest;
-  float4 fDest;
-
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, v0.xy).xyzw;
-  o0.xyz = r0.xyz;
-  o0.w = 1;
-  r0.xyzw = _MetallicGlossMap.Sample(sampler_MetallicGlossMap, v0.xy).xyzw;
-  o1.xz = r0.xw;
-  o1.yw = float2(0.5,1);
-  r0.xyzw = _BumpMap.Sample(sampler_BumpMap, v0.xy).xyzw;
-  r0.x = r0.x * r0.w;
-  r0.xy = r0.xy * float2(2,2) + float2(-1,-1);
-  r1.xyz = v4.xyz * r0.yyy;
-  r1.xyz = v3.xyz * r0.xxx + r1.xyz;
-  r0.x = dot(r0.xy, r0.xy);
-  r0.x = min(1, r0.x);
-  r0.x = 1 + -r0.x;
-  r0.x = sqrt(r0.x);
-  r0.xyz = v5.xyz * r0.xxx + r1.xyz;
-  r0.w = dot(r0.xyz, r0.xyz);
-  r0.w = rsqrt(r0.w);
-  r0.xyz = r0.xyz * r0.www;
-  o2.xyz = r0.xyz * float3(0.5,0.5,0.5) + float3(0.5,0.5,0.5);
-  o2.w = 0;
-  r0.xy = float2(1024,1024) + v6.xz;
-  r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_TerrainRadiance.Sample(sampler_BT_TerrainRadiance, r0.xy).xyzw;
-  o3.xyz = r0.xyz;
-  o3.w = 1;
-  return;
-}
-
-
-// ps 2ac0eba03ab0e7e7: 1 retail keyword combination(s)
-void ps_2ac0eba03ab0e7e7_impl(
-  float2 v0 : TEXCOORD0,
-  float4 v1 : SV_POSITION0,
-  float4 v2 : TEXCOORD1,
-  float4 v3 : TEXCOORD2,
-  float4 v4 : TEXCOORD3,
-  float4 v5 : TEXCOORD4,
-  float3 v6 : TEXCOORD5,
-  inout float4 o0 : SV_Target0,
-  inout float4 o1 : SV_Target1,
-  inout float4 o2 : SV_Target2,
-  inout float4 o3 : SV_Target3)
-{
-  float4 r0,r1;
-  uint4 bitmask, uiDest;
-  float4 fDest;
-
-  r0.xyzw = _BT_DetailAlbedo.Sample(sampler_BT_DetailAlbedo, v0.xy).xyzw;
-  o0.xyz = r0.xyz;
-  o0.w = 1;
-  r0.xyzw = _BT_DetailMetallic.Sample(sampler_BT_DetailMetallic, v0.xy).xyzw;
-  o1.xz = r0.xw;
-  o1.yw = float2(0.5,1);
-  r0.xyzw = _BT_DetailNormal.Sample(sampler_BT_DetailNormal, v0.xy).xyzw;
-  r0.x = r0.x * r0.w;
-  r0.xy = r0.xy * float2(2,2) + float2(-1,-1);
-  r1.xyz = v4.xyz * r0.yyy;
-  r1.xyz = v3.xyz * r0.xxx + r1.xyz;
-  r0.x = dot(r0.xy, r0.xy);
-  r0.x = min(1, r0.x);
-  r0.x = 1 + -r0.x;
-  r0.x = sqrt(r0.x);
-  r0.xyz = v5.xyz * r0.xxx + r1.xyz;
-  r0.w = dot(r0.xyz, r0.xyz);
-  r0.w = rsqrt(r0.w);
-  r0.xyz = r0.xyz * r0.www;
-  o2.xyz = r0.xyz * float3(0.5,0.5,0.5) + float3(0.5,0.5,0.5);
-  o2.w = 0;
-  r0.xy = float2(1024,1024) + v6.xz;
-  r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_TerrainRadiance.Sample(sampler_BT_TerrainRadiance, r0.xy).xyzw;
-  o3.xyz = r0.xyz;
-  o3.w = 1;
-  return;
-}
-
-
-v2f vert(appdata v)
-{
-	v2f o = (v2f)0;
-#if 1
-	{
-		float2 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		float4 o4 = 0;
-		float4 o5 = 0;
-		float3 o6 = 0;
-		vs_c4c6c668c2bf3725_impl(v.position0, v.normal0.xyz, v.tangent0, v.texcoord0.xy, o0, o1, o2, o3, o4, o5, o6);
-		o.texcoord0.xy = o0;
-		o.sv_position = o1;
-		o.texcoord1 = o2;
-		o.texcoord2 = o3;
-		o.texcoord3 = o4;
-		o.texcoord4 = o5;
-		o.texcoord5.xyz = o6;
-	}
-#else
-	{ o = (v2f)0; }
-#endif
-	return o;
-}
-
-fout frag(v2f i)
-{
-	fout r;
-#if !defined(_DETAIL_BIOME) && !defined(_PLACED)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		ps_67d3108c6f0c052c_impl(i.texcoord0.xy, i.sv_position, i.texcoord1, i.texcoord2, i.texcoord3, i.texcoord4, i.texcoord5.xyz, o0, o1, o2, o3);
-		r.t0 = o0;
-		r.t1 = o1;
-		r.t2 = o2;
-		r.t3 = o3;
-	}
-#elif defined(_PLACED)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		ps_c2285afd6a8dfece_impl(i.texcoord0.xy, i.sv_position, i.texcoord1, i.texcoord2, i.texcoord3, i.texcoord4, i.texcoord5.xyz, o0, o1, o2, o3);
-		r.t0 = o0;
-		r.t1 = o1;
-		r.t2 = o2;
-		r.t3 = o3;
-	}
-#elif defined(_DETAIL_BIOME) && !defined(_PLACED)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		ps_2ac0eba03ab0e7e7_impl(i.texcoord0.xy, i.sv_position, i.texcoord1, i.texcoord2, i.texcoord3, i.texcoord4, i.texcoord5.xyz, o0, o1, o2, o3);
-		r.t0 = o0;
-		r.t1 = o1;
-		r.t2 = o2;
-		r.t3 = o3;
-	}
-#else
-	{ r = (fout)0; }
-#endif
-	return r;
-}
-			ENDCG
+			#pragma multi_compile_instancing
+			#pragma multi_compile _ _PLACED _DETAIL_BIOME
+			#pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+			#pragma multi_compile_fragment _ _SHADOWS_SOFT
+			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+			#pragma multi_compile_fog
+			half4 frag(BTVaryings input) : SV_Target
+			{
+				SurfaceData s = (SurfaceData)0;
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
+				s.albedo = tex.rgb * _Color.rgb;
+				s.alpha = tex.a * _Color.a;
+				s.metallic = _Metallic;
+				s.smoothness = _Glossiness;
+				s.occlusion = 1;
+				s.normalTS = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv0), _BumpScale);
+				#if defined(_PLACED)
+				half4 mg = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, input.uv0);
+				s.metallic *= mg.r; s.smoothness *= mg.a;
+				#endif
+				half3 n = BTTransformNormal(s.normalTS, input.normalWS, input.tangentWS);
+				float2 radUV = (input.positionWS.xz + 1024.0) / 2048.0;
+				s.emission = SAMPLE_TEXTURE2D(_BT_TerrainRadiance, sampler_BT_TerrainRadiance, radUV).rgb * 0.02;
+				return BTForwardFragment(input, s, n);
+			}
+			ENDHLSL
+		}
+		Pass
+		{
+			Name "ShadowCaster"
+			Tags { "LightMode"="ShadowCaster" }
+			ZWrite On ColorMask 0 Cull Back
+			HLSLPROGRAM
+			#pragma target 3.5
+			#pragma vertex vertShadow
+			#pragma fragment fragShadow
+			#pragma multi_compile_instancing
+			float4 vertShadow(BTAttributes input) : SV_POSITION
+			{
+				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
+				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
+				float4 cs = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, GetMainLight().direction));
+				#if UNITY_REVERSED_Z
+				cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
+				#else
+				cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
+				#endif
+				return cs;
+			}
+			half4 fragShadow() : SV_Target { return 0; }
+			ENDHLSL
+		}
+		Pass
+		{
+			Name "DepthOnly"
+			Tags { "LightMode"="DepthOnly" }
+			ZWrite On ColorMask 0 Cull Back
+			HLSLPROGRAM
+			#pragma target 3.5
+			#pragma vertex BTDepthVertex
+			#pragma fragment fragDepth
+			#pragma multi_compile_instancing
+			half4 fragDepth() : SV_Target { return 0; }
+			ENDHLSL
+		}
+		Pass
+		{
+			Name "DepthNormals"
+			Tags { "LightMode"="DepthNormals" }
+			ZWrite On Cull Back
+			HLSLPROGRAM
+			#pragma target 3.5
+			#pragma vertex BTVertex
+			#pragma fragment fragNormals
+			#pragma multi_compile_instancing
+			half4 fragNormals(BTVaryings input) : SV_Target { return half4(normalize(input.normalWS), 0); }
+			ENDHLSL
+		}
+		Pass
+		{
+			Name "Meta"
+			Tags { "LightMode"="Meta" }
+			Cull Off
+			HLSLPROGRAM
+			#pragma target 3.5
+			#pragma vertex vertMeta
+			#pragma fragment fragMeta
+			#pragma multi_compile_instancing
+			struct MetaVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+			MetaVaryings vertMeta(BTAttributes input)
+			{
+				MetaVaryings o;
+				o.positionCS = BTMetaVertex(input);
+				o.uv = input.uv0;
+				return o;
+			}
+			half4 fragMeta(MetaVaryings input) : SV_Target
+			{
+				UnityMetaInput meta;
+				meta.Albedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).rgb * _Color.rgb;
+				meta.Emission = 0;
+				return UnityMetaFragment(meta);
+			}
+			ENDHLSL
 		}
 	}
 }

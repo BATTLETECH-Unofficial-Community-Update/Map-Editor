@@ -6,446 +6,116 @@ Shader "Hidden/BT-SunFlare"
 	}
 	SubShader
 	{
+		Tags { "RenderPipeline"="UniversalPipeline" }
 		Pass
 		{
+			Name "SunFlare"
+			Tags { "LightMode"="UniversalForward" }
 			Blend One One
 			ZWrite Off
 			ZTest Always
 			Cull Off
 
-			CGPROGRAM
+			HLSLPROGRAM
+			#pragma target 4.5
 			#pragma vertex vert
 			#pragma fragment frag
-			#pragma target 4.0
 			#pragma multi_compile _ _BT_SUNLIGHT_CONTROL
 			#pragma multi_compile _ _SPACE
 
-#define cmp -
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpSpace.hlsl"
 
-Texture2D _CameraDepthTexture;
-SamplerState sampler_CameraDepthTexture;
-Texture2D _SunburstTex;
-SamplerState sampler_SunburstTex;
-Texture2D _TransmittanceLUT;
-SamplerState sampler_TransmittanceLUT;
-Texture2D _StreakTex;
-SamplerState sampler_StreakTex;
+			TEXTURE2D(_SunburstTex); SAMPLER(sampler_SunburstTex);
+			TEXTURE2D(_TransmittanceLUT); SAMPLER(sampler_TransmittanceLUT);
+			TEXTURE2D(_StreakTex); SAMPLER(sampler_StreakTex);
 
-float4 _CameraDepthTexture_TexelSize;
-float3 _BT_SunlightDirection;
-float3 _StreakColor;
-float3 _CoreColor;
-float3 _BT_SunlightFlare;
-float _BT_SunlightIntensity;
-float4 _BT_SunlightColor;
+			float4 _StreakColor;
+			float4 _CoreColor;
 
-struct appdata
-{
-	float4 position0 : POSITION0;
-	float4 texcoord0 : TEXCOORD0;
-};
+			struct Attributes
+			{
+				float4 positionOS : POSITION;
+				float2 uv         : TEXCOORD0;
+			};
 
-#if !defined(_BT_SUNLIGHT_CONTROL)
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-	float4 texcoord0 : TEXCOORD0;
-	float4 texcoord1 : TEXCOORD1;
-};
-#elif defined(_BT_SUNLIGHT_CONTROL) && !defined(_SPACE)
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-	float4 texcoord0 : TEXCOORD0;
-	float4 texcoord1 : TEXCOORD1;
-	float4 texcoord2 : TEXCOORD2;
-};
-#elif defined(_BT_SUNLIGHT_CONTROL) && defined(_SPACE)
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-	float4 texcoord0 : TEXCOORD0;
-	float4 texcoord1 : TEXCOORD1;
-	float4 texcoord2 : TEXCOORD2;
-};
-#else
-struct v2f
-{
-	float4 sv_position : SV_POSITION;
-};
-#endif
+			struct Varyings
+			{
+				float4 positionCS : SV_POSITION;
+				float4 uv         : TEXCOORD0;
+				float4 dir        : TEXCOORD1;
+				float2 sunUV      : TEXCOORD2;
+			};
 
-struct fout
-{
-	float4 t0 : SV_Target0;
-};
+			Varyings vert(Attributes input)
+			{
+				Varyings output = (Varyings)0;
 
-// vs f34f7f1f69a19899: 2 retail keyword combination(s)
-void vs_f34f7f1f69a19899_impl(
-  float4 v0 : POSITION0,
-  float2 v1 : TEXCOORD0,
-  inout float4 o0 : SV_POSITION0,
-  inout float4 o1 : TEXCOORD0,
-  inout float2 o2 : TEXCOORD1)
-{
-  float4 r0,r1,r2,r3;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+				float3 sunDir = BTSpaceSunDirection();
+				float3 sunWorld = GetCameraPositionWS() + sunDir * (_ProjectionParams.z * 0.9);
+				float4 clip = TransformWorldToHClip(sunWorld);
+				float3 ndc = clip.xyz / max(clip.w, 1e-5);
+				float4 sunScreen = ComputeScreenPos(clip);
+				float2 sunUV = sunScreen.xy / max(sunScreen.w, 1e-5);
 
-  r0.xyz = -_WorldSpaceLightPos0.xyz * _ProjectionParams.zzz;
-  r0.xyz = r0.xyz * float3(0.899999976,0.899999976,0.899999976) + _WorldSpaceCameraPos.xyz;
-  r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
-  r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) + r0.xyzw;
-  r1.xz = float2(0.5,0.5) * r0.xw;
-  r1.y = _ProjectionParams.x * r0.y;
-  r1.w = 0.5 * r1.y;
-  r1.xy = r1.xw + r1.zz;
-  r0.xyz = r0.xyz / r0.www;
-  r1.xy = r1.xy / r0.ww;
-  r0.w = _ScreenParams.x / _ScreenParams.y;
-  r2.y = v0.y * r0.w;
-  r3.xyzw = float4(-0.5,-0.5,-1,-1) + r1.xyxy;
-  r0.w = dot(r3.xy, r3.xy);
-  r0.w = rsqrt(r0.w);
-  o2.xy = r3.yx * r0.ww;
-  r1.zw = saturate(float2(20,20) * r1.xy);
-  r2.zw = r1.zw * float2(-2,-2) + float2(3,3);
-  r1.zw = r1.zw * r1.zw;
-  r1.zw = r2.zw * r1.zw;
-  r2.zw = saturate(float2(-19.9999962,-19.9999962) * r3.zw);
-  r3.xy = r2.zw * float2(-2,-2) + float2(3,3);
-  r2.zw = r2.zw * r2.zw;
-  r2.zw = r3.xy * r2.zw;
-  r0.w = r2.z * r1.z;
-  r0.w = r0.w * r1.w;
-  r0.w = r0.w * r2.w;
-  r1.z = r0.w * -2 + 4;
-  r2.xz = v0.xz;
-  r2.xy = r2.xy * r1.zz;
-  o0.xyz = r2.xyz + r0.xyz;
-  r0.xy = float2(0,-1);
-  [loop] while (true) {
-    r0.z = cmp(1 < (int)r0.y);
-    [branch] if (r0.z != 0) break;
-    r2.x = (int)r0.y;
-    r0.z = r0.x;
-    r1.z = -1;
-    [loop] while (true) {
-      r1.w = cmp(1 < (int)r1.z);
-      [branch] if (r1.w != 0) break;
-      r2.y = (int)r1.z;
-      r2.yz = _CameraDepthTexture_TexelSize.xy * r2.xy + r1.xy;
-      r3.xyzw = _CameraDepthTexture.SampleLevel(sampler_CameraDepthTexture, r2.yz, 0).xyzw;
-      r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
-      r1.w = 1 / r1.w;
-      r1.w = cmp(0.999000013 < r1.w);
-      r1.w = r1.w ? 1.000000 : 0;
-      r0.z = r1.w + r0.z;
-      r1.z = (int)r1.z + 1;
-    }
-    r0.x = r0.z;
-    r0.y = (int)r0.y + 1;
-  }
-  r0.x = r0.x * r0.w;
-  o1.z = 0.111111112 * r0.x;
-  o0.w = 1;
-  o1.xy = v1.xy;
-  return;
-}
+				float aspect = _ScreenParams.x / max(_ScreenParams.y, 1e-5);
+				float2 fromCenter = sunUV - 0.5;
+				float2 direction = fromCenter * rsqrt(max(dot(fromCenter, fromCenter), 1e-8));
 
+				float2 edgeA = saturate(20.0 * sunUV);
+				float2 edgeB = saturate(-20.0 * (sunUV - 1.0));
+				edgeA = (3.0 - 2.0 * edgeA) * edgeA * edgeA;
+				edgeB = (3.0 - 2.0 * edgeB) * edgeB * edgeB;
+				float edgeFade = edgeA.x * edgeA.y * edgeB.x * edgeB.y;
+				float quadScale = 4.0 - 2.0 * edgeFade;
 
-// vs 5de1cdffff9a6596: 1 retail keyword combination(s)
-void vs_5de1cdffff9a6596_impl(
-  float4 v0 : POSITION0,
-  float2 v1 : TEXCOORD0,
-  inout float4 o0 : SV_POSITION0,
-  inout float4 o1 : TEXCOORD0,
-  inout float4 o2 : TEXCOORD1,
-  inout float4 o3 : TEXCOORD2)
-{
-  float4 r0,r1,r2,r3;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+				float3 local = float3(input.positionOS.x, input.positionOS.y * aspect, input.positionOS.z);
+				output.positionCS = float4(ndc + float3(local.xy * quadScale, local.z), 1.0);
+				output.uv = float4(input.uv, 0.0, 0.0);
+				output.sunUV = sunUV;
+				output.dir = float4(direction, edgeFade, edgeFade);
+				return output;
+			}
 
-  r0.xyz = _ProjectionParams.zzz * -_BT_SunlightDirection.xyz;
-  r0.xyz = r0.xyz * float3(0.899999976,0.899999976,0.899999976) + _WorldSpaceCameraPos.xyz;
-  r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
-  r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) + r0.xyzw;
-  r1.xz = float2(0.5,0.5) * r0.xw;
-  r1.y = _ProjectionParams.x * r0.y;
-  r1.w = 0.5 * r1.y;
-  r1.xy = r1.xw + r1.zz;
-  r0.xyz = r0.xyz / r0.www;
-  r1.xy = r1.xy / r0.ww;
-  r0.w = _ScreenParams.x / _ScreenParams.y;
-  r2.y = v0.y * r0.w;
-  r3.xyzw = float4(-0.5,-0.5,-1,-1) + r1.xyxy;
-  r0.w = dot(r3.xy, r3.xy);
-  r0.w = rsqrt(r0.w);
-  o2.xy = r3.yx * r0.ww;
-  r1.zw = saturate(float2(20,20) * r1.xy);
-  r2.zw = r1.zw * float2(-2,-2) + float2(3,3);
-  r1.zw = r1.zw * r1.zw;
-  r1.zw = r2.zw * r1.zw;
-  r2.zw = saturate(float2(-19.9999962,-19.9999962) * r3.zw);
-  r3.xy = r2.zw * float2(-2,-2) + float2(3,3);
-  r2.zw = r2.zw * r2.zw;
-  r2.zw = r3.xy * r2.zw;
-  r0.w = r2.z * r1.z;
-  r0.w = r0.w * r1.w;
-  r0.w = r0.w * r2.w;
-  r1.z = r0.w * -2 + 4;
-  r2.xz = v0.xz;
-  r2.xy = r2.xy * r1.zz;
-  o0.xyz = r2.xyz + r0.xyz;
-  r0.xy = float2(0,-1);
-  [loop] while (true) {
-    r0.z = cmp(1 < (int)r0.y);
-    [branch] if (r0.z != 0) break;
-    r2.x = (int)r0.y;
-    r0.z = r0.x;
-    r1.z = -1;
-    [loop] while (true) {
-      r1.w = cmp(1 < (int)r1.z);
-      [branch] if (r1.w != 0) break;
-      r2.y = (int)r1.z;
-      r2.yz = _CameraDepthTexture_TexelSize.xy * r2.xy + r1.xy;
-      r3.xyzw = _CameraDepthTexture.SampleLevel(sampler_CameraDepthTexture, r2.yz, 0).xyzw;
-      r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
-      r1.w = 1 / r1.w;
-      r1.w = cmp(0.999000013 < r1.w);
-      r1.w = r1.w ? 1.000000 : 0;
-      r0.z = r1.w + r0.z;
-      r1.z = (int)r1.z + 1;
-    }
-    r0.x = r0.z;
-    r0.y = (int)r0.y + 1;
-  }
-  r0.x = r0.x * r0.w;
-  o1.z = 0.111111112 * r0.x;
-  r0.x = dot(_BT_SunlightDirection.xyz, _BT_SunlightDirection.xyz);
-  r0.x = rsqrt(r0.x);
-  r0.x = _BT_SunlightDirection.y * r0.x;
-  r0.x = r0.x * 0.5 + 0.5;
-  r0.y = 0;
-  o3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
-  o0.w = 1;
-  o1.xy = v1.xy;
-  return;
-}
+			half4 frag(Varyings input) : SV_Target
+			{
+				float2 ndc = input.uv.xy * 2.0 - 1.0;
+				float2 g = 2.5 * ndc;
 
+				float streak = SAMPLE_TEXTURE2D(_StreakTex, sampler_StreakTex, g * 0.5 + 0.5).r;
+				half3 color = _StreakColor.rgb * (0.5 * streak);
 
-// vs 1b53615338442148: 1 retail keyword combination(s)
-void vs_1b53615338442148_impl(
-  float4 v0 : POSITION0,
-  float2 v1 : TEXCOORD0,
-  inout float4 o0 : SV_POSITION0,
-  inout float4 o1 : TEXCOORD0,
-  inout float4 o2 : TEXCOORD1,
-  inout float4 o3 : TEXCOORD2)
-{
-  float4 r0,r1,r2,r3;
-  uint4 bitmask, uiDest;
-  float4 fDest;
+				float2 rotated;
+				rotated.x = g.x * input.dir.x - g.y * input.dir.y;
+				rotated.y = g.y * input.dir.x + g.x * input.dir.y;
+				half burst = SAMPLE_TEXTURE2D(_SunburstTex, sampler_SunburstTex, rotated * 0.5 + 0.5).r;
+				color += _CoreColor.rgb * burst;
 
-  r0.xyz = _ProjectionParams.zzz * -_BT_SunlightDirection.xyz;
-  r0.xyz = r0.xyz * float3(0.899999976,0.899999976,0.899999976) + _WorldSpaceCameraPos.xyz;
-  r1.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r0.yyyy;
-  r1.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r0.xxxx + r1.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r0.zzzz + r1.xyzw;
-  r0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) + r0.xyzw;
-  r1.xz = float2(0.5,0.5) * r0.xw;
-  r1.y = _ProjectionParams.x * r0.y;
-  r1.w = 0.5 * r1.y;
-  r1.xy = r1.xw + r1.zz;
-  r0.xyz = r0.xyz / r0.www;
-  r1.xy = r1.xy / r0.ww;
-  r0.w = _ScreenParams.x / _ScreenParams.y;
-  r2.y = v0.y * r0.w;
-  r3.xyzw = float4(-0.5,-0.5,-1,-1) + r1.xyxy;
-  r0.w = dot(r3.xy, r3.xy);
-  r0.w = rsqrt(r0.w);
-  o2.xy = r3.yx * r0.ww;
-  r1.zw = saturate(float2(20,20) * r1.xy);
-  r2.zw = r1.zw * float2(-2,-2) + float2(3,3);
-  r1.zw = r1.zw * r1.zw;
-  r1.zw = r2.zw * r1.zw;
-  r2.zw = saturate(float2(-19.9999962,-19.9999962) * r3.zw);
-  r3.xy = r2.zw * float2(-2,-2) + float2(3,3);
-  r2.zw = r2.zw * r2.zw;
-  r2.zw = r3.xy * r2.zw;
-  r0.w = r2.z * r1.z;
-  r0.w = r0.w * r1.w;
-  r0.w = r0.w * r2.w;
-  r1.z = r0.w * -2 + 4;
-  r2.xz = v0.xz;
-  r2.xy = r2.xy * r1.zz;
-  o0.xyz = r2.xyz + r0.xyz;
-  r0.xy = float2(0,-1);
-  [loop] while (true) {
-    r0.z = cmp(1 < (int)r0.y);
-    [branch] if (r0.z != 0) break;
-    r2.x = (int)r0.y;
-    r0.z = r0.x;
-    r1.z = -1;
-    [loop] while (true) {
-      r1.w = cmp(1 < (int)r1.z);
-      [branch] if (r1.w != 0) break;
-      r2.y = (int)r1.z;
-      r2.yz = _CameraDepthTexture_TexelSize.xy * r2.xy + r1.xy;
-      r3.xyzw = _CameraDepthTexture.SampleLevel(sampler_CameraDepthTexture, r2.yz, 0).xyzw;
-      r1.w = _ZBufferParams.x * r3.x + _ZBufferParams.y;
-      r1.w = 1 / r1.w;
-      r1.w = cmp(0.999000013 < r1.w);
-      r1.w = r1.w ? 1.000000 : 0;
-      r0.z = r1.w + r0.z;
-      r1.z = (int)r1.z + 1;
-    }
-    r0.x = r0.z;
-    r0.y = (int)r0.y + 1;
-  }
-  r0.x = r0.x * r0.w;
-  o1.z = 0.111111112 * r0.x;
-  o0.w = 1;
-  o3.xyzw = float4(1,1,1,1);
-  o1.xy = v1.xy;
-  return;
-}
+				// Retail occludes the flare by counting 9 taps of near-plane depth around the
+				// sun's screen position; the count also fades the quad near the screen edge.
+				float2 texel = _CameraDepthTexture_TexelSize.xy;
+				float visible = 0.0;
+				[loop]
+				for (int y = -1; y <= 1; y++)
+				{
+					[loop]
+					for (int x = -1; x <= 1; x++)
+					{
+						float raw = SampleSceneDepth(input.sunUV + texel * float2(x, y));
+						visible += Linear01Depth(raw, _ZBufferParams) > 0.999 ? 1.0 : 0.0;
+					}
+				}
 
+			#ifdef _BT_SUNLIGHT_CONTROL
+				half4 trans = 1.0;
+				#ifndef _SPACE
+					trans = SAMPLE_TEXTURE2D(_TransmittanceLUT, sampler_TransmittanceLUT, float2(BTSpaceSunDirection().y * 0.5 + 0.5, 0.5));
+				#endif
+				color *= _BT_SunlightColor.rgb * _BT_SunlightIntensity * trans.rgb * trans.a * _BT_SunlightFlare.rgb * 0.25;
+			#endif
 
-// ps 3aad9d21fd56616a: 2 retail keyword combination(s)
-void ps_3aad9d21fd56616a_impl(
-  float4 v0 : SV_POSITION0,
-  float4 v1 : TEXCOORD0,
-  float2 v2 : TEXCOORD1,
-  inout float4 o0 : SV_Target0)
-{
-  float4 r0,r1,r2;
-  uint4 bitmask, uiDest;
-  float4 fDest;
-
-  r0.xyzw = v1.xyxy * float4(2,2,2,2) + float4(-1,-1,-1,-1);
-  r0.xy = float2(2.5,2.5) * r0.xy;
-  r0.zw = r0.zw * float2(0.5,0.5) + float2(0.5,0.5);
-  r1.xyzw = _StreakTex.SampleLevel(sampler_StreakTex, r0.zw, 0).xyzw;
-  r0.z = 0.5 * r1.x;
-  r1.xyz = _StreakColor.xyz * r0.zzz;
-  r0.z = v2.y * r0.y;
-  r2.x = r0.x * v2.x + -r0.z;
-  r2.y = dot(r0.yx, v2.xy);
-  r0.xy = r2.xy * float2(0.5,0.5) + float2(0.5,0.5);
-  r0.xyzw = _SunburstTex.SampleLevel(sampler_SunburstTex, r0.xy, 0).xyzw;
-  r0.xyz = r0.xxx * _CoreColor.xyz + r1.xyz;
-  o0.xyz = v1.zzz * r0.xyz;
-  o0.w = 0;
-  return;
-}
-
-
-// ps d6cbbcca9d6cab11: 2 retail keyword combination(s)
-void ps_d6cbbcca9d6cab11_impl(
-  float4 v0 : SV_POSITION0,
-  float4 v1 : TEXCOORD0,
-  float4 v2 : TEXCOORD1,
-  float4 v3 : TEXCOORD2,
-  inout float4 o0 : SV_Target0)
-{
-  float4 r0,r1,r2;
-  uint4 bitmask, uiDest;
-  float4 fDest;
-
-  r0.xyzw = v1.xyxy * float4(2,2,2,2) + float4(-1,-1,-1,-1);
-  r0.xy = float2(2.5,2.5) * r0.xy;
-  r0.zw = r0.zw * float2(0.5,0.5) + float2(0.5,0.5);
-  r1.xyzw = _StreakTex.SampleLevel(sampler_StreakTex, r0.zw, 0).xyzw;
-  r0.z = 0.5 * r1.x;
-  r1.xyz = _StreakColor.xyz * r0.zzz;
-  r0.z = v2.y * r0.y;
-  r2.x = r0.x * v2.x + -r0.z;
-  r2.y = dot(r0.yx, v2.xy);
-  r0.xy = r2.xy * float2(0.5,0.5) + float2(0.5,0.5);
-  r0.xyzw = _SunburstTex.SampleLevel(sampler_SunburstTex, r0.xy, 0).xyzw;
-  r0.xyz = r0.xxx * _CoreColor.xyz + r1.xyz;
-  r1.xyz = _BT_SunlightColor.xyz * v3.xyz;
-  r1.xyz = v3.www * r1.xyz;
-  r1.xyz = _BT_SunlightIntensity.xxx * r1.xyz;
-  r0.xyz = r1.xyz * r0.xyz;
-  r0.xyz = _BT_SunlightFlare.xyz * r0.xyz;
-  r0.xyz = v1.zzz * r0.xyz;
-  o0.xyz = float3(0.25,0.25,0.25) * r0.xyz;
-  o0.w = 0;
-  return;
-}
-
-
-v2f vert(appdata v)
-{
-	v2f o = (v2f)0;
-#if !defined(_BT_SUNLIGHT_CONTROL)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float2 o2 = 0;
-		vs_f34f7f1f69a19899_impl(v.position0, v.texcoord0.xy, o0, o1, o2);
-		o.sv_position = o0;
-		o.texcoord0 = o1;
-		o.texcoord1.xy = o2;
-	}
-#elif defined(_BT_SUNLIGHT_CONTROL) && !defined(_SPACE)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		vs_5de1cdffff9a6596_impl(v.position0, v.texcoord0.xy, o0, o1, o2, o3);
-		o.sv_position = o0;
-		o.texcoord0 = o1;
-		o.texcoord1 = o2;
-		o.texcoord2 = o3;
-	}
-#elif defined(_BT_SUNLIGHT_CONTROL) && defined(_SPACE)
-	{
-		float4 o0 = 0;
-		float4 o1 = 0;
-		float4 o2 = 0;
-		float4 o3 = 0;
-		vs_1b53615338442148_impl(v.position0, v.texcoord0.xy, o0, o1, o2, o3);
-		o.sv_position = o0;
-		o.texcoord0 = o1;
-		o.texcoord1 = o2;
-		o.texcoord2 = o3;
-	}
-#else
-	{ o = (v2f)0; }
-#endif
-	return o;
-}
-
-fout frag(v2f i)
-{
-	fout r;
-#if !defined(_BT_SUNLIGHT_CONTROL)
-	{
-		float4 o0 = 0;
-		ps_3aad9d21fd56616a_impl(i.sv_position, i.texcoord0, i.texcoord1.xy, o0);
-		r.t0 = o0;
-	}
-#elif defined(_BT_SUNLIGHT_CONTROL)
-	{
-		float4 o0 = 0;
-		ps_d6cbbcca9d6cab11_impl(i.sv_position, i.texcoord0, i.texcoord1, i.texcoord2, o0);
-		r.t0 = o0;
-	}
-#else
-	{ r = (fout)0; }
-#endif
-	return r;
-}
-			ENDCG
+				return half4(color * (visible / 9.0) * input.dir.z, 0.0);
+			}
+			ENDHLSL
 		}
 	}
 }

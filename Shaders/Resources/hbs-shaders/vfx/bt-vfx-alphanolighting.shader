@@ -22,14 +22,16 @@ Shader "BattleTech/VFX/AlphaNoLighting"
 	}
 	SubShader
 	{
-		Tags { "IgnoreProjector"="true" "PreviewType"="Plane" "Queue"="Transparent+1" "RenderType"="Transparent" }
+		Tags { "RenderPipeline"="UniversalPipeline" "IgnoreProjector"="true" "PreviewType"="Plane" "Queue"="Transparent+1" "RenderType"="Transparent" }
 		Pass
 		{
+			Name "UniversalForward"
+			Tags { "LightMode"="UniversalForward" }
 			Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha
 			ZWrite Off
 			Cull Off
 
-			CGPROGRAM
+			HLSLPROGRAM
 			#pragma vertex vert
 			#pragma fragment frag
 			#pragma target 4.0
@@ -47,28 +49,35 @@ Shader "BattleTech/VFX/AlphaNoLighting"
 			#pragma multi_compile _ _VFX_DEPTH_SAMPLE
 			#pragma multi_compile _ _VISFOW
 
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+// URP: declarations of the BiRP built-in uniforms the retail programs read and URP does not declare (d3-visual-fix-37; values: see BTUrpCameraBridge).
+float4 _BT_ShadowSplitSpheres[4];
+float4 _BT_ShadowSplitSqRadii;
+float4x4 _BT_WorldToShadow[4];
+
 #define cmp -
 
-Texture2D _FilteredShadowmap;
-SamplerState sampler_FilteredShadowmap;
-Texture2D _TransmittanceLUT;
-SamplerState sampler_TransmittanceLUT;
-Texture2D _BT_FogOfWar;
-SamplerState sampler_BT_FogOfWar;
-Texture2D _MainTex;
-SamplerState sampler_MainTex;
-Texture2D _DepthDownsampleVFX;
-SamplerState sampler_DepthDownsampleVFX;
-Texture2D _LightTexture0;
-SamplerState sampler_LightTexture0;
-Texture2D _CameraDepthTexture2;
-SamplerState sampler_CameraDepthTexture2;
-Texture2D _CameraDepthTexture;
-SamplerState sampler_CameraDepthTexture;
-Texture2D _FogIntegrationTex;
-SamplerState sampler_FogIntegrationTex;
-Texture3D _FogIntegration3D;
-SamplerState sampler_FogIntegration3D;
+TEXTURE2D(_FilteredShadowmap);
+SAMPLER(sampler_FilteredShadowmap);
+TEXTURE2D(_TransmittanceLUT);
+SAMPLER(sampler_TransmittanceLUT);
+TEXTURE2D(_BT_FogOfWar);
+SAMPLER(sampler_BT_FogOfWar);
+TEXTURE2D(_MainTex);
+SAMPLER(sampler_MainTex);
+TEXTURE2D(_DepthDownsampleVFX);
+SAMPLER(sampler_DepthDownsampleVFX);
+TEXTURE2D(_LightTexture0);
+SAMPLER(sampler_LightTexture0);
+TEXTURE2D(_CameraDepthTexture2);
+SAMPLER(sampler_CameraDepthTexture2);
+TEXTURE2D(_CameraDepthTexture);
+SAMPLER(sampler_CameraDepthTexture);
+TEXTURE2D(_FogIntegrationTex);
+SAMPLER(sampler_FogIntegrationTex);
+TEXTURE3D(_FogIntegration3D);
+SAMPLER(sampler_FogIntegration3D);
 
 float4x4 unity_WorldToLight;
 float4 BT_SHAr;
@@ -1854,40 +1863,40 @@ void vs_9170aa158ca163fe_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -1902,7 +1911,7 @@ void vs_9170aa158ca163fe_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -1917,7 +1926,7 @@ void vs_9170aa158ca163fe_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -1978,40 +1987,40 @@ void vs_d2ccdaa55b8569ed_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -2026,7 +2035,7 @@ void vs_d2ccdaa55b8569ed_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -2041,7 +2050,7 @@ void vs_d2ccdaa55b8569ed_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -2115,40 +2124,40 @@ void vs_b1d3c29de8a945c8_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -2163,7 +2172,7 @@ void vs_b1d3c29de8a945c8_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -2178,7 +2187,7 @@ void vs_b1d3c29de8a945c8_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -2250,7 +2259,7 @@ void vs_80ac392b96106c8d_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -2314,7 +2323,7 @@ void vs_7a68161117771b57_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -2391,7 +2400,7 @@ void vs_88e766d61301cd28_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -2598,40 +2607,40 @@ void vs_7c3e53c4878b7c95_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -2646,7 +2655,7 @@ void vs_7c3e53c4878b7c95_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -2661,7 +2670,7 @@ void vs_7c3e53c4878b7c95_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -2722,40 +2731,40 @@ void vs_d24686246f5e07a2_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -2770,7 +2779,7 @@ void vs_d24686246f5e07a2_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -2785,7 +2794,7 @@ void vs_d24686246f5e07a2_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -2859,40 +2868,40 @@ void vs_21f5bf5cc6597359_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -2907,7 +2916,7 @@ void vs_21f5bf5cc6597359_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -2922,7 +2931,7 @@ void vs_21f5bf5cc6597359_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -2994,7 +3003,7 @@ void vs_dbad6e47431d1b21_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -3058,7 +3067,7 @@ void vs_1396af9a2aeed44a_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -3135,7 +3144,7 @@ void vs_a471f8744f61c82f_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -3202,40 +3211,40 @@ void vs_157c5586a6553116_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -3250,7 +3259,7 @@ void vs_157c5586a6553116_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -3265,7 +3274,7 @@ void vs_157c5586a6553116_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -3326,40 +3335,40 @@ void vs_14596685e8784674_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -3374,7 +3383,7 @@ void vs_14596685e8784674_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -3389,7 +3398,7 @@ void vs_14596685e8784674_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -3463,40 +3472,40 @@ void vs_fd98294c7b473149_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -3511,7 +3520,7 @@ void vs_fd98294c7b473149_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -3526,7 +3535,7 @@ void vs_fd98294c7b473149_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -3598,7 +3607,7 @@ void vs_cb0614bb749fa921_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -3662,7 +3671,7 @@ void vs_54cd27331c9ba512_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -3739,7 +3748,7 @@ void vs_25bba861c5c2d0c2_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -3806,40 +3815,40 @@ void vs_3b1e046338344f82_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -3854,7 +3863,7 @@ void vs_3b1e046338344f82_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -3869,7 +3878,7 @@ void vs_3b1e046338344f82_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -3930,40 +3939,40 @@ void vs_95f537a394d6a4e0_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -3978,7 +3987,7 @@ void vs_95f537a394d6a4e0_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -3993,7 +4002,7 @@ void vs_95f537a394d6a4e0_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -4067,40 +4076,40 @@ void vs_f56b26179d9f00c2_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -4115,7 +4124,7 @@ void vs_f56b26179d9f00c2_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -4130,7 +4139,7 @@ void vs_f56b26179d9f00c2_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -4202,7 +4211,7 @@ void vs_bc28921f8c2b57e5_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -4266,7 +4275,7 @@ void vs_404b636d033d8331_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -4343,7 +4352,7 @@ void vs_c584dd4494005224_impl(
   r1.z = _BT_SunlightDirection.y * r1.z;
   r2.x = r1.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r1.z = 0.100000001 + -_BT_SunlightDirection.y;
   r1.z = saturate(5 * r1.z);
@@ -4411,40 +4420,40 @@ void vs_ee95dfa715ba0ab8_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -4456,13 +4465,13 @@ void vs_ee95dfa715ba0ab8_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -4477,7 +4486,7 @@ void vs_ee95dfa715ba0ab8_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -4541,40 +4550,40 @@ void vs_e34bab1bcb698b47_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -4586,13 +4595,13 @@ void vs_e34bab1bcb698b47_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -4607,7 +4616,7 @@ void vs_e34bab1bcb698b47_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -4684,40 +4693,40 @@ void vs_5c4f27b9e35c5104_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -4729,13 +4738,13 @@ void vs_5c4f27b9e35c5104_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -4750,7 +4759,7 @@ void vs_5c4f27b9e35c5104_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -4817,7 +4826,7 @@ void vs_d11c92f400393a55_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -4829,7 +4838,7 @@ void vs_d11c92f400393a55_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -4887,7 +4896,7 @@ void vs_7202ff142c8f47b6_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -4900,7 +4909,7 @@ void vs_7202ff142c8f47b6_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -4969,7 +4978,7 @@ void vs_33657e59eaa0d572_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -4984,7 +4993,7 @@ void vs_33657e59eaa0d572_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -5050,7 +5059,7 @@ void vs_8544e7e62ab56c42_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -5096,7 +5105,7 @@ void vs_5597586e97eb6085_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -5154,7 +5163,7 @@ void vs_278dc83af5a88578_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -5215,40 +5224,40 @@ void vs_18d2c11eabd1c70f_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -5260,13 +5269,13 @@ void vs_18d2c11eabd1c70f_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -5281,7 +5290,7 @@ void vs_18d2c11eabd1c70f_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -5345,40 +5354,40 @@ void vs_dd0409fd7d3d8e1a_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -5390,13 +5399,13 @@ void vs_dd0409fd7d3d8e1a_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -5411,7 +5420,7 @@ void vs_dd0409fd7d3d8e1a_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -5488,40 +5497,40 @@ void vs_d2c5b1c57bc5ea51_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -5533,13 +5542,13 @@ void vs_d2c5b1c57bc5ea51_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -5554,7 +5563,7 @@ void vs_d2c5b1c57bc5ea51_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -5621,7 +5630,7 @@ void vs_2297e78d13833ca6_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -5633,7 +5642,7 @@ void vs_2297e78d13833ca6_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -5691,7 +5700,7 @@ void vs_04530152744a6c99_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -5704,7 +5713,7 @@ void vs_04530152744a6c99_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -5773,7 +5782,7 @@ void vs_30dc764820dce29a_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -5788,7 +5797,7 @@ void vs_30dc764820dce29a_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -5858,40 +5867,40 @@ void vs_989c8993cec297df_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -5903,13 +5912,13 @@ void vs_989c8993cec297df_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -5924,7 +5933,7 @@ void vs_989c8993cec297df_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -5988,40 +5997,40 @@ void vs_faa4b3ce0f05d697_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -6033,13 +6042,13 @@ void vs_faa4b3ce0f05d697_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -6054,7 +6063,7 @@ void vs_faa4b3ce0f05d697_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -6131,40 +6140,40 @@ void vs_0df1b5402b5c9fe3_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -6176,13 +6185,13 @@ void vs_0df1b5402b5c9fe3_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -6197,7 +6206,7 @@ void vs_0df1b5402b5c9fe3_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -6264,7 +6273,7 @@ void vs_2327bda217e6b95b_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -6276,7 +6285,7 @@ void vs_2327bda217e6b95b_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -6334,7 +6343,7 @@ void vs_deed1ac027a570f8_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -6347,7 +6356,7 @@ void vs_deed1ac027a570f8_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -6416,7 +6425,7 @@ void vs_995f90c6a06dd581_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -6431,7 +6440,7 @@ void vs_995f90c6a06dd581_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -6501,40 +6510,40 @@ void vs_e96c877b60f85f75_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -6546,13 +6555,13 @@ void vs_e96c877b60f85f75_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -6567,7 +6576,7 @@ void vs_e96c877b60f85f75_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -6631,40 +6640,40 @@ void vs_919697d1aff2c64b_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -6676,13 +6685,13 @@ void vs_919697d1aff2c64b_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -6697,7 +6706,7 @@ void vs_919697d1aff2c64b_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -6774,40 +6783,40 @@ void vs_741b4e1da6c0459c_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -6819,13 +6828,13 @@ void vs_741b4e1da6c0459c_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -6840,7 +6849,7 @@ void vs_741b4e1da6c0459c_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -6907,7 +6916,7 @@ void vs_0c73fc22f4697b79_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -6919,7 +6928,7 @@ void vs_0c73fc22f4697b79_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -6977,7 +6986,7 @@ void vs_cf84fdbe5514e016_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -6990,7 +6999,7 @@ void vs_cf84fdbe5514e016_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -7059,7 +7068,7 @@ void vs_d5d4663c1bc1ec94_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -7074,7 +7083,7 @@ void vs_d5d4663c1bc1ec94_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r3.x = r0.w * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r3.xyz = r3.xyz * r3.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -7144,40 +7153,40 @@ void vs_b7272865e1aa8a93_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -7189,14 +7198,14 @@ void vs_b7272865e1aa8a93_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -7211,7 +7220,7 @@ void vs_b7272865e1aa8a93_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -7273,40 +7282,40 @@ void vs_6f3d0ac3312ade3e_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -7318,14 +7327,14 @@ void vs_6f3d0ac3312ade3e_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -7340,7 +7349,7 @@ void vs_6f3d0ac3312ade3e_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -7415,40 +7424,40 @@ void vs_0665dbc6bee222f3_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -7460,14 +7469,14 @@ void vs_0665dbc6bee222f3_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -7482,7 +7491,7 @@ void vs_0665dbc6bee222f3_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -7547,7 +7556,7 @@ void vs_d3f3b14ad03b932b_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -7560,7 +7569,7 @@ void vs_d3f3b14ad03b932b_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -7616,7 +7625,7 @@ void vs_c0f9a8d25d35eb3e_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -7630,7 +7639,7 @@ void vs_c0f9a8d25d35eb3e_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -7696,7 +7705,7 @@ void vs_b864854f02ce4657_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -7712,7 +7721,7 @@ void vs_b864854f02ce4657_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -7776,7 +7785,7 @@ void vs_9767084be007470c_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -7821,7 +7830,7 @@ void vs_e880c71d27244e1d_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -7877,7 +7886,7 @@ void vs_54dbb8243dc3084a_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -7937,40 +7946,40 @@ void vs_a04a30b88be774fb_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -7982,14 +7991,14 @@ void vs_a04a30b88be774fb_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -8004,7 +8013,7 @@ void vs_a04a30b88be774fb_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -8066,40 +8075,40 @@ void vs_39b44f42dd89f7ff_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -8111,14 +8120,14 @@ void vs_39b44f42dd89f7ff_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -8133,7 +8142,7 @@ void vs_39b44f42dd89f7ff_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -8208,40 +8217,40 @@ void vs_9ebee05258183dae_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -8253,14 +8262,14 @@ void vs_9ebee05258183dae_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -8275,7 +8284,7 @@ void vs_9ebee05258183dae_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -8340,7 +8349,7 @@ void vs_eae5d5e9f28a553c_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -8353,7 +8362,7 @@ void vs_eae5d5e9f28a553c_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -8409,7 +8418,7 @@ void vs_08b99a9a122572cc_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -8423,7 +8432,7 @@ void vs_08b99a9a122572cc_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -8489,7 +8498,7 @@ void vs_4f05bb25ce133bc3_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -8505,7 +8514,7 @@ void vs_4f05bb25ce133bc3_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -8573,40 +8582,40 @@ void vs_3fd2e7ab1be8b8ed_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -8618,14 +8627,14 @@ void vs_3fd2e7ab1be8b8ed_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -8640,7 +8649,7 @@ void vs_3fd2e7ab1be8b8ed_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -8702,40 +8711,40 @@ void vs_d062dddbfdf2bb1d_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -8747,14 +8756,14 @@ void vs_d062dddbfdf2bb1d_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -8769,7 +8778,7 @@ void vs_d062dddbfdf2bb1d_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -8844,40 +8853,40 @@ void vs_5a16961056a934da_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -8889,14 +8898,14 @@ void vs_5a16961056a934da_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -8911,7 +8920,7 @@ void vs_5a16961056a934da_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -8976,7 +8985,7 @@ void vs_2e43c144f241f32f_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -8989,7 +8998,7 @@ void vs_2e43c144f241f32f_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -9045,7 +9054,7 @@ void vs_6338c3346187e19a_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -9059,7 +9068,7 @@ void vs_6338c3346187e19a_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -9125,7 +9134,7 @@ void vs_34c3c74428180ce0_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -9141,7 +9150,7 @@ void vs_34c3c74428180ce0_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -9209,40 +9218,40 @@ void vs_6672d3fb729f7b86_impl(
   o0.xyzw = float4(unity_MatrixVP[0][3], unity_MatrixVP[1][3], unity_MatrixVP[2][3], unity_MatrixVP[3][3]) * r1.wwww + r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -9254,14 +9263,14 @@ void vs_6672d3fb729f7b86_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -9276,7 +9285,7 @@ void vs_6672d3fb729f7b86_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -9338,40 +9347,40 @@ void vs_77040033b5ce055a_impl(
   o0.xyzw = r2.xyzw;
   o1.xyzw = v1.xyzw;
   o2.xy = v2.xy;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -9383,14 +9392,14 @@ void vs_77040033b5ce055a_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -9405,7 +9414,7 @@ void vs_77040033b5ce055a_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -9480,40 +9489,40 @@ void vs_0d4e77347bbf2739_impl(
   o2.xy = v2.xy;
   p2.xy = r2.zw;
   o5.w = r2.w;
-  r3.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r3.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r3.x = dot(r3.xyz, r3.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r3.y = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r3.z = dot(r4.xyz, r4.xyz);
-  r4.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r4.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r3.w = dot(r4.xyz, r4.xyz);
-  r3.xyzw = cmp(r3.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r3.xyzw = cmp(r3.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r4.xyz = r3.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r3.xyzw = r3.xyzw ? float4(1,1,1,1) : 0;
   r3.yzw = r3.yzw + r4.xyz;
   r3.yzw = max(float3(0,0,0), r3.yzw);
-  r4.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r4.xyz;
   r4.xyz = r4.xyz * r3.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r5.xyz;
   r4.xyz = r5.xyz * r3.xxx + r4.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r5.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
-  r5.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r5.xyz;
+  r5.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r5.xyz;
   r3.xyz = r5.xyz * r3.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r4.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
-  r4.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r4.xyz;
+  r4.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r4.xyz;
   r3.xyz = r4.xyz * r3.www + r3.xyz;
-  r4.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r3.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r3.xy, 0).xyzw;
   r0.w = _C * r3.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -9525,14 +9534,14 @@ void vs_0d4e77347bbf2739_impl(
   r3.xyz = r3.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r4.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r4.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r4.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r3.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r3.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r3.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r3.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r3.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -9547,7 +9556,7 @@ void vs_0d4e77347bbf2739_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r3.x = r0.y * 0.5 + 0.5;
   r3.y = 0.5;
-  r3.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r3.xy, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r3.xy, 0).xyzw;
   r0.yzw = r3.xyz * r3.www;
   r2.z = 0.100000001 + -_BT_SunlightDirection.y;
   r2.z = saturate(5 * r2.z);
@@ -9612,7 +9621,7 @@ void vs_2ddf7cc742e4d588_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o5.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -9625,7 +9634,7 @@ void vs_2ddf7cc742e4d588_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -9681,7 +9690,7 @@ void vs_8c31a35395b2c3c2_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -9695,7 +9704,7 @@ void vs_8c31a35395b2c3c2_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -9761,7 +9770,7 @@ void vs_cbcdb4541be517be_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -9777,7 +9786,7 @@ void vs_cbcdb4541be517be_impl(
   r0.z = _BT_SunlightDirection.y * r0.z;
   r2.x = r0.z * 0.5 + 0.5;
   r2.y = 0.5;
-  r2.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r2.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r2.xy, 0).xyzw;
   r2.xyz = r2.xyz * r2.www;
   r0.z = 0.100000001 + -_BT_SunlightDirection.y;
   r0.z = saturate(5 * r0.z);
@@ -9857,40 +9866,40 @@ void vs_4c87b7788c548c01_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -9905,7 +9914,7 @@ void vs_4c87b7788c548c01_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -9920,7 +9929,7 @@ void vs_4c87b7788c548c01_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -9995,40 +10004,40 @@ void vs_905ce018ebf6287a_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -10043,7 +10052,7 @@ void vs_905ce018ebf6287a_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -10058,7 +10067,7 @@ void vs_905ce018ebf6287a_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -10136,40 +10145,40 @@ void vs_c01e89839ce05281_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -10184,7 +10193,7 @@ void vs_c01e89839ce05281_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -10199,7 +10208,7 @@ void vs_c01e89839ce05281_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -10275,7 +10284,7 @@ void vs_fc66ed33a79a58cf_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -10353,7 +10362,7 @@ void vs_f11e667e768a1bfe_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -10434,7 +10443,7 @@ void vs_292d9cb32e74e1c0_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -10505,40 +10514,40 @@ void vs_f5102f5dc0008775_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -10553,7 +10562,7 @@ void vs_f5102f5dc0008775_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -10568,7 +10577,7 @@ void vs_f5102f5dc0008775_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -10643,40 +10652,40 @@ void vs_80185ccb783a24d8_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -10691,7 +10700,7 @@ void vs_80185ccb783a24d8_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -10706,7 +10715,7 @@ void vs_80185ccb783a24d8_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -10784,40 +10793,40 @@ void vs_7fc5202a0f8acc6a_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -10832,7 +10841,7 @@ void vs_7fc5202a0f8acc6a_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -10847,7 +10856,7 @@ void vs_7fc5202a0f8acc6a_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -10923,7 +10932,7 @@ void vs_2326345a00d633fa_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -11001,7 +11010,7 @@ void vs_bb4cd54ca78c7670_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -11082,7 +11091,7 @@ void vs_eb863810e477c7e0_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -11153,40 +11162,40 @@ void vs_a76d4d93a02eff20_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -11201,7 +11210,7 @@ void vs_a76d4d93a02eff20_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -11216,7 +11225,7 @@ void vs_a76d4d93a02eff20_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -11291,40 +11300,40 @@ void vs_184ce5f927575ee1_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -11339,7 +11348,7 @@ void vs_184ce5f927575ee1_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -11354,7 +11363,7 @@ void vs_184ce5f927575ee1_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -11432,40 +11441,40 @@ void vs_f4ede29736c76d59_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -11480,7 +11489,7 @@ void vs_f4ede29736c76d59_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -11495,7 +11504,7 @@ void vs_f4ede29736c76d59_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -11571,7 +11580,7 @@ void vs_37689dd928095039_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -11649,7 +11658,7 @@ void vs_dc9d2732bf042e0d_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -11730,7 +11739,7 @@ void vs_62977dba217b919b_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -11801,40 +11810,40 @@ void vs_c9296203d0b2e461_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -11849,7 +11858,7 @@ void vs_c9296203d0b2e461_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -11864,7 +11873,7 @@ void vs_c9296203d0b2e461_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -11939,40 +11948,40 @@ void vs_9a8ba4fe71bab1c2_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -11987,7 +11996,7 @@ void vs_9a8ba4fe71bab1c2_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -12002,7 +12011,7 @@ void vs_9a8ba4fe71bab1c2_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -12080,40 +12089,40 @@ void vs_5c04d6d8647de1a6_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -12128,7 +12137,7 @@ void vs_5c04d6d8647de1a6_impl(
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r0.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -12143,7 +12152,7 @@ void vs_5c04d6d8647de1a6_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -12219,7 +12228,7 @@ void vs_7bf7d8bc18f4a76c_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -12297,7 +12306,7 @@ void vs_3958f1a1e6d580a3_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -12378,7 +12387,7 @@ void vs_b5b38dfae885ec1b_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -12450,40 +12459,40 @@ void vs_c7a1379930e22a2f_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -12495,13 +12504,13 @@ void vs_c7a1379930e22a2f_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -12516,7 +12525,7 @@ void vs_c7a1379930e22a2f_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -12594,40 +12603,40 @@ void vs_26b87f341fbd4bef_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -12639,13 +12648,13 @@ void vs_26b87f341fbd4bef_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -12660,7 +12669,7 @@ void vs_26b87f341fbd4bef_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -12741,40 +12750,40 @@ void vs_115af5b271429e16_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -12786,13 +12795,13 @@ void vs_115af5b271429e16_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -12807,7 +12816,7 @@ void vs_115af5b271429e16_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -12866,7 +12875,7 @@ void vs_da0c1d413fe1aff4_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -12890,7 +12899,7 @@ void vs_da0c1d413fe1aff4_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -12949,7 +12958,7 @@ void vs_c4c23b29e5def4fb_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -12975,7 +12984,7 @@ void vs_c4c23b29e5def4fb_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -13035,7 +13044,7 @@ void vs_22365eba64d20e30_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -13063,7 +13072,7 @@ void vs_22365eba64d20e30_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -13137,40 +13146,40 @@ void vs_602e6ac83cdf68e9_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -13182,13 +13191,13 @@ void vs_602e6ac83cdf68e9_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -13203,7 +13212,7 @@ void vs_602e6ac83cdf68e9_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -13281,40 +13290,40 @@ void vs_176eaa0f735ffe41_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -13326,13 +13335,13 @@ void vs_176eaa0f735ffe41_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -13347,7 +13356,7 @@ void vs_176eaa0f735ffe41_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -13428,40 +13437,40 @@ void vs_6ac8e01c0d3bf7d9_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -13473,13 +13482,13 @@ void vs_6ac8e01c0d3bf7d9_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -13494,7 +13503,7 @@ void vs_6ac8e01c0d3bf7d9_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -13553,7 +13562,7 @@ void vs_52a1c835d6ef6535_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -13577,7 +13586,7 @@ void vs_52a1c835d6ef6535_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -13636,7 +13645,7 @@ void vs_8f540b20d7f6eb6c_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -13662,7 +13671,7 @@ void vs_8f540b20d7f6eb6c_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -13722,7 +13731,7 @@ void vs_b06f024dff36b5bd_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -13750,7 +13759,7 @@ void vs_b06f024dff36b5bd_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -13824,40 +13833,40 @@ void vs_88030bc0028073c7_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -13869,13 +13878,13 @@ void vs_88030bc0028073c7_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -13890,7 +13899,7 @@ void vs_88030bc0028073c7_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -13968,40 +13977,40 @@ void vs_f5f5ca85a601df76_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -14013,13 +14022,13 @@ void vs_f5f5ca85a601df76_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -14034,7 +14043,7 @@ void vs_f5f5ca85a601df76_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -14115,40 +14124,40 @@ void vs_59423072c6520b28_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -14160,13 +14169,13 @@ void vs_59423072c6520b28_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -14181,7 +14190,7 @@ void vs_59423072c6520b28_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -14240,7 +14249,7 @@ void vs_43328be9e63699a9_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -14264,7 +14273,7 @@ void vs_43328be9e63699a9_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -14323,7 +14332,7 @@ void vs_5677dfd9b1ab3405_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -14349,7 +14358,7 @@ void vs_5677dfd9b1ab3405_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -14409,7 +14418,7 @@ void vs_1cd1f0f04e57447a_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -14437,7 +14446,7 @@ void vs_1cd1f0f04e57447a_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -14511,40 +14520,40 @@ void vs_0f8d0a9bb40ae669_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -14556,13 +14565,13 @@ void vs_0f8d0a9bb40ae669_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -14577,7 +14586,7 @@ void vs_0f8d0a9bb40ae669_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -14655,40 +14664,40 @@ void vs_587c9cb92eef776e_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -14700,13 +14709,13 @@ void vs_587c9cb92eef776e_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -14721,7 +14730,7 @@ void vs_587c9cb92eef776e_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -14802,40 +14811,40 @@ void vs_9ec35ce28b41fc28_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -14847,13 +14856,13 @@ void vs_9ec35ce28b41fc28_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -14868,7 +14877,7 @@ void vs_9ec35ce28b41fc28_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -14927,7 +14936,7 @@ void vs_4173694d955bdaff_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -14951,7 +14960,7 @@ void vs_4173694d955bdaff_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -15010,7 +15019,7 @@ void vs_4a0664e7975d3888_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -15036,7 +15045,7 @@ void vs_4a0664e7975d3888_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -15096,7 +15105,7 @@ void vs_eb11598830c5bc39_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r2.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r2.xyzw;
   r2.xyzw = float4(unity_MatrixVP[0][2], unity_MatrixVP[1][2], unity_MatrixVP[2][2], unity_MatrixVP[3][2]) * r1.zzzz + r2.xyzw;
@@ -15124,7 +15133,7 @@ void vs_eb11598830c5bc39_impl(
   r0.w = _BT_SunlightDirection.y * r0.w;
   r1.x = r0.w * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r1.xyz = r1.xyz * r1.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -15198,40 +15207,40 @@ void vs_1f9194262c6c7816_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -15243,14 +15252,14 @@ void vs_1f9194262c6c7816_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -15265,7 +15274,7 @@ void vs_1f9194262c6c7816_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -15341,40 +15350,40 @@ void vs_f94bab6362288308_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -15386,14 +15395,14 @@ void vs_f94bab6362288308_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -15408,7 +15417,7 @@ void vs_f94bab6362288308_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -15487,40 +15496,40 @@ void vs_fe43d49810566ea6_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -15532,14 +15541,14 @@ void vs_fe43d49810566ea6_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -15554,7 +15563,7 @@ void vs_fe43d49810566ea6_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -15611,7 +15620,7 @@ void vs_6337efc56b81a94c_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -15634,7 +15643,7 @@ void vs_6337efc56b81a94c_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -15691,7 +15700,7 @@ void vs_5c52c41ba398d7b2_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -15717,7 +15726,7 @@ void vs_5c52c41ba398d7b2_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -15775,7 +15784,7 @@ void vs_6b96c2a32c218130_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -15804,7 +15813,7 @@ void vs_6b96c2a32c218130_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -15876,40 +15885,40 @@ void vs_2a01d8d4d00ffd4e_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -15921,14 +15930,14 @@ void vs_2a01d8d4d00ffd4e_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -15943,7 +15952,7 @@ void vs_2a01d8d4d00ffd4e_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -16019,40 +16028,40 @@ void vs_23f40c066c8e7257_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -16064,14 +16073,14 @@ void vs_23f40c066c8e7257_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -16086,7 +16095,7 @@ void vs_23f40c066c8e7257_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -16165,40 +16174,40 @@ void vs_cc313cb78c03cfa6_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -16210,14 +16219,14 @@ void vs_cc313cb78c03cfa6_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -16232,7 +16241,7 @@ void vs_cc313cb78c03cfa6_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -16289,7 +16298,7 @@ void vs_495ae42e95d3bf2e_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -16312,7 +16321,7 @@ void vs_495ae42e95d3bf2e_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -16369,7 +16378,7 @@ void vs_349259b22b471169_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -16395,7 +16404,7 @@ void vs_349259b22b471169_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -16453,7 +16462,7 @@ void vs_ec1ec9b7d623db01_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -16482,7 +16491,7 @@ void vs_ec1ec9b7d623db01_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -16554,40 +16563,40 @@ void vs_db0692eff7cee01e_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -16599,14 +16608,14 @@ void vs_db0692eff7cee01e_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -16621,7 +16630,7 @@ void vs_db0692eff7cee01e_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -16697,40 +16706,40 @@ void vs_aed6d7bb99b4fa0a_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -16742,14 +16751,14 @@ void vs_aed6d7bb99b4fa0a_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -16764,7 +16773,7 @@ void vs_aed6d7bb99b4fa0a_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -16843,40 +16852,40 @@ void vs_0e201b0dc0290f2b_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -16888,14 +16897,14 @@ void vs_0e201b0dc0290f2b_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -16910,7 +16919,7 @@ void vs_0e201b0dc0290f2b_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -16967,7 +16976,7 @@ void vs_656dd7948578fab7_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -16990,7 +16999,7 @@ void vs_656dd7948578fab7_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -17047,7 +17056,7 @@ void vs_e7886490d1031cf6_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -17073,7 +17082,7 @@ void vs_e7886490d1031cf6_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -17131,7 +17140,7 @@ void vs_dfa12dea9c147f66_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -17160,7 +17169,7 @@ void vs_dfa12dea9c147f66_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -17232,40 +17241,40 @@ void vs_bad0beebb607027b_impl(
   r1.xz = float2(0.5,0.5) * r2.xw;
   o3.w = r2.w;
   o3.xy = r1.xw + r1.zz;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -17277,14 +17286,14 @@ void vs_bad0beebb607027b_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -17299,7 +17308,7 @@ void vs_bad0beebb607027b_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -17375,40 +17384,40 @@ void vs_e15b033dca3e7e80_impl(
   r2.xy = r1.xw + r1.zz;
   o3.xyw = r2.xyw;
   o6.xyw = r2.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -17420,14 +17429,14 @@ void vs_e15b033dca3e7e80_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -17442,7 +17451,7 @@ void vs_e15b033dca3e7e80_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -17521,40 +17530,40 @@ void vs_c79e35ad15d07618_impl(
   r3.xy = r1.xw + r1.zz;
   o3.xyw = r3.xyw;
   o6.xyw = r3.xyw;
-  r1.xyz = -unity_ShadowSplitSpheres[0].xyz + r0.xyz;
+  r1.xyz = -_BT_ShadowSplitSpheres[0].xyz + r0.xyz;
   r1.x = dot(r1.xyz, r1.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[1].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[1].xyz + r0.xyz;
   r1.y = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[2].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[2].xyz + r0.xyz;
   r1.z = dot(r2.xyz, r2.xyz);
-  r2.xyz = -unity_ShadowSplitSpheres[3].xyz + r0.xyz;
+  r2.xyz = -_BT_ShadowSplitSpheres[3].xyz + r0.xyz;
   r1.w = dot(r2.xyz, r2.xyz);
-  r1.xyzw = cmp(r1.xyzw < unity_ShadowSplitSqRadii.xyzw);
+  r1.xyzw = cmp(r1.xyzw < _BT_ShadowSplitSqRadii.xyzw);
   r2.xyz = r1.xyz ? float3(-1,-1,-1) : float3(-0,-0,-0);
   r1.xyzw = r1.xyzw ? float4(1,1,1,1) : 0;
   r1.yzw = r1.yzw + r2.xyz;
   r1.yzw = max(float3(0,0,0), r1.yzw);
-  r2.xyz = float3(unity_WorldToShadow[1][0][1], unity_WorldToShadow[1][1][1], unity_WorldToShadow[1][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[1][0][0], unity_WorldToShadow[1][1][0], unity_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][2], unity_WorldToShadow[1][1][2], unity_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[1][0][3], unity_WorldToShadow[1][1][3], unity_WorldToShadow[1][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][1], _BT_WorldToShadow[1][1][1], _BT_WorldToShadow[1][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][0], _BT_WorldToShadow[1][1][0], _BT_WorldToShadow[1][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][2], _BT_WorldToShadow[1][1][2], _BT_WorldToShadow[1][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[1][0][3], _BT_WorldToShadow[1][1][3], _BT_WorldToShadow[1][2][3]) + r2.xyz;
   r2.xyz = r2.xyz * r1.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][1], unity_WorldToShadow[0][1][1], unity_WorldToShadow[0][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[0][0][0], unity_WorldToShadow[0][1][0], unity_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][2], unity_WorldToShadow[0][1][2], unity_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[0][0][3], unity_WorldToShadow[0][1][3], unity_WorldToShadow[0][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][1], _BT_WorldToShadow[0][1][1], _BT_WorldToShadow[0][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][0], _BT_WorldToShadow[0][1][0], _BT_WorldToShadow[0][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][2], _BT_WorldToShadow[0][1][2], _BT_WorldToShadow[0][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[0][0][3], _BT_WorldToShadow[0][1][3], _BT_WorldToShadow[0][2][3]) + r3.xyz;
   r2.xyz = r3.xyz * r1.xxx + r2.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][1], unity_WorldToShadow[2][1][1], unity_WorldToShadow[2][2][1]) * r0.yyy;
-  r3.xyz = float3(unity_WorldToShadow[2][0][0], unity_WorldToShadow[2][1][0], unity_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][2], unity_WorldToShadow[2][1][2], unity_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
-  r3.xyz = float3(unity_WorldToShadow[2][0][3], unity_WorldToShadow[2][1][3], unity_WorldToShadow[2][2][3]) + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][1], _BT_WorldToShadow[2][1][1], _BT_WorldToShadow[2][2][1]) * r0.yyy;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][0], _BT_WorldToShadow[2][1][0], _BT_WorldToShadow[2][2][0]) * r0.xxx + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][2], _BT_WorldToShadow[2][1][2], _BT_WorldToShadow[2][2][2]) * r0.zzz + r3.xyz;
+  r3.xyz = float3(_BT_WorldToShadow[2][0][3], _BT_WorldToShadow[2][1][3], _BT_WorldToShadow[2][2][3]) + r3.xyz;
   r1.xyz = r3.xyz * r1.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][1], unity_WorldToShadow[3][1][1], unity_WorldToShadow[3][2][1]) * r0.yyy;
-  r2.xyz = float3(unity_WorldToShadow[3][0][0], unity_WorldToShadow[3][1][0], unity_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][2], unity_WorldToShadow[3][1][2], unity_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
-  r2.xyz = float3(unity_WorldToShadow[3][0][3], unity_WorldToShadow[3][1][3], unity_WorldToShadow[3][2][3]) + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][1], _BT_WorldToShadow[3][1][1], _BT_WorldToShadow[3][2][1]) * r0.yyy;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][0], _BT_WorldToShadow[3][1][0], _BT_WorldToShadow[3][2][0]) * r0.xxx + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][2], _BT_WorldToShadow[3][1][2], _BT_WorldToShadow[3][2][2]) * r0.zzz + r2.xyz;
+  r2.xyz = float3(_BT_WorldToShadow[3][0][3], _BT_WorldToShadow[3][1][3], _BT_WorldToShadow[3][2][3]) + r2.xyz;
   r1.xyz = r2.xyz * r1.www + r1.xyz;
-  r2.xyzw = _FilteredShadowmap.SampleLevel(sampler_FilteredShadowmap, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FilteredShadowmap, sampler_FilteredShadowmap, r1.xy, 0).xyzw;
   r0.w = _C * r1.z;
   r0.w = 1.44269502 * r0.w;
   r0.w = exp2(r0.w);
@@ -17566,14 +17575,14 @@ void vs_c79e35ad15d07618_impl(
   r1.xyz = r1.xyz + r0.xyz;
   r0.xy = float2(1024,1024) + r0.xz;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r2.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r2.xyz;
   r0.xy = float2(unity_WorldToLight[0][1], unity_WorldToLight[1][1]) * r1.yy;
   r0.xy = float2(unity_WorldToLight[0][0], unity_WorldToLight[1][0]) * r1.xx + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][2], unity_WorldToLight[1][2]) * r1.zz + r0.xy;
   r0.xy = float2(unity_WorldToLight[0][3], unity_WorldToLight[1][3]) + r0.xy;
   r0.xy = float2(0.5,0.5) * r0.xy;
-  r1.xyzw = _LightTexture0.SampleLevel(sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_LightTexture0, sampler_LightTexture0, r0.xy, _BT_CloudSoftness).xyzw;
   r0.x = -0.25 + _BT_CloudCover;
   r0.x = r1.w + -r0.x;
   r0.x = saturate(r0.x + r0.x);
@@ -17588,7 +17597,7 @@ void vs_c79e35ad15d07618_impl(
   r0.y = _BT_SunlightDirection.y * r0.y;
   r1.x = r0.y * 0.5 + 0.5;
   r1.y = 0.5;
-  r1.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r1.xy, 0).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r1.xy, 0).xyzw;
   r0.yzw = r1.xyz * r1.www;
   r1.x = 0.100000001 + -_BT_SunlightDirection.y;
   r1.x = saturate(5 * r1.x);
@@ -17645,7 +17654,7 @@ void vs_64b5fb4397bdf3fe_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o6.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -17668,7 +17677,7 @@ void vs_64b5fb4397bdf3fe_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -17725,7 +17734,7 @@ void vs_e8a605a8083f3511_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -17751,7 +17760,7 @@ void vs_e8a605a8083f3511_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -17809,7 +17818,7 @@ void vs_daf7597cc9a88733_impl(
   r0.xy = float2(unity_ObjectToWorld[0][3], unity_ObjectToWorld[2][3]) * v0.ww + r0.xz;
   r0.xy = float2(1024,1024) + r0.xy;
   r0.xy = float2(0.00048828125,0.00048828125) * r0.xy;
-  r0.xyzw = _BT_FogOfWar.SampleLevel(sampler_BT_FogOfWar, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_BT_FogOfWar, sampler_BT_FogOfWar, r0.xy, 0).xyzw;
   o7.xyz = r0.xyz;
   r0.xyzw = float4(unity_MatrixVP[0][1], unity_MatrixVP[1][1], unity_MatrixVP[2][1], unity_MatrixVP[3][1]) * r1.yyyy;
   r0.xyzw = float4(unity_MatrixVP[0][0], unity_MatrixVP[1][0], unity_MatrixVP[2][0], unity_MatrixVP[3][0]) * r1.xxxx + r0.xyzw;
@@ -17838,7 +17847,7 @@ void vs_daf7597cc9a88733_impl(
   r0.x = _BT_SunlightDirection.y * r0.x;
   r0.x = r0.x * 0.5 + 0.5;
   r0.y = 0.5;
-  r0.xyzw = _TransmittanceLUT.SampleLevel(sampler_TransmittanceLUT, r0.xy, 0).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D_LOD(_TransmittanceLUT, sampler_TransmittanceLUT, r0.xy, 0).xyzw;
   r0.xyz = r0.xyz * r0.www;
   r0.w = 0.100000001 + -_BT_SunlightDirection.y;
   r0.w = saturate(5 * r0.w);
@@ -17883,7 +17892,7 @@ void ps_52d21320855ebc52_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -17915,7 +17924,7 @@ void ps_9de85a8f233a3a4c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -17926,7 +17935,7 @@ void ps_9de85a8f233a3a4c_impl(
   r0.xyz = r2.xyz * r0.xyz;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -17956,7 +17965,7 @@ void ps_9de85a8f233a3a4c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -17967,7 +17976,7 @@ void ps_9de85a8f233a3a4c_impl(
   r0.xyz = r2.xyz * r0.xyz;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -17995,7 +18004,7 @@ void ps_408f7bd182531f5c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18030,7 +18039,7 @@ void ps_8c195122c73e5398_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18044,7 +18053,7 @@ void ps_8c195122c73e5398_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -18074,7 +18083,7 @@ void ps_8c195122c73e5398_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18088,7 +18097,7 @@ void ps_8c195122c73e5398_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -18116,7 +18125,7 @@ void ps_6dc18d6482cb44ac_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18149,7 +18158,7 @@ void ps_9dc491efc0748481_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18161,7 +18170,7 @@ void ps_9dc491efc0748481_impl(
   r0.xyz = v3.xyz * r0.xyz;
   o0.xyz = r0.xyz * r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -18191,7 +18200,7 @@ void ps_9dc491efc0748481_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18203,7 +18212,7 @@ void ps_9dc491efc0748481_impl(
   r0.xyz = v3.xyz * r0.xyz;
   o0.xyz = r0.xyz * r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -18231,7 +18240,7 @@ void ps_59f9dd0af8730856_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18267,7 +18276,7 @@ void ps_280112abb94b7aa9_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18282,7 +18291,7 @@ void ps_280112abb94b7aa9_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = r1.xyz * r0.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -18312,7 +18321,7 @@ void ps_280112abb94b7aa9_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18327,7 +18336,7 @@ void ps_280112abb94b7aa9_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = r1.xyz * r0.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -18357,7 +18366,7 @@ void ps_26baffc908962ccc_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -18366,7 +18375,7 @@ void ps_26baffc908962ccc_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -18401,7 +18410,7 @@ void ps_e5b0d25e5e05fc6d_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -18410,7 +18419,7 @@ void ps_e5b0d25e5e05fc6d_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -18452,7 +18461,7 @@ void ps_73d29d873156521b_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -18461,7 +18470,7 @@ void ps_73d29d873156521b_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -18499,7 +18508,7 @@ void ps_34b9b16a04dd52e5_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -18508,7 +18517,7 @@ void ps_34b9b16a04dd52e5_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -18553,7 +18562,7 @@ void ps_414c969671f0e636_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -18562,7 +18571,7 @@ void ps_414c969671f0e636_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -18598,7 +18607,7 @@ void ps_c3da5fc78e4ae862_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -18607,7 +18616,7 @@ void ps_c3da5fc78e4ae862_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -18650,7 +18659,7 @@ void ps_7f3f8f38a31ea73e_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -18659,7 +18668,7 @@ void ps_7f3f8f38a31ea73e_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -18698,7 +18707,7 @@ void ps_f3a9ae8284b70bef_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -18707,7 +18716,7 @@ void ps_f3a9ae8284b70bef_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -18751,7 +18760,7 @@ void ps_298dfa831c98d53f_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18795,7 +18804,7 @@ void ps_9564b5373eba399b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18818,7 +18827,7 @@ void ps_9564b5373eba399b_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -18848,7 +18857,7 @@ void ps_9564b5373eba399b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18871,7 +18880,7 @@ void ps_9564b5373eba399b_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -18899,7 +18908,7 @@ void ps_6a2d02d2403c1820_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18946,7 +18955,7 @@ void ps_17ade429dd26cc22_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -18972,7 +18981,7 @@ void ps_17ade429dd26cc22_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -19002,7 +19011,7 @@ void ps_17ade429dd26cc22_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19028,7 +19037,7 @@ void ps_17ade429dd26cc22_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -19056,7 +19065,7 @@ void ps_87a054ab3407448d_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19101,7 +19110,7 @@ void ps_8837b011def5c9dc_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19125,7 +19134,7 @@ void ps_8837b011def5c9dc_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -19155,7 +19164,7 @@ void ps_8837b011def5c9dc_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19179,7 +19188,7 @@ void ps_8837b011def5c9dc_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -19207,7 +19216,7 @@ void ps_0d64d96d5e752403_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19255,7 +19264,7 @@ void ps_7cd67860fe0aa277_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19282,7 +19291,7 @@ void ps_7cd67860fe0aa277_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -19312,7 +19321,7 @@ void ps_7cd67860fe0aa277_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19339,7 +19348,7 @@ void ps_7cd67860fe0aa277_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -19369,7 +19378,7 @@ void ps_e1c14f4f65f4aebc_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -19378,7 +19387,7 @@ void ps_e1c14f4f65f4aebc_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -19425,7 +19434,7 @@ void ps_9a8df1d121091a56_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -19434,7 +19443,7 @@ void ps_9a8df1d121091a56_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -19488,7 +19497,7 @@ void ps_ee7eff7e48dd6119_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -19497,7 +19506,7 @@ void ps_ee7eff7e48dd6119_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -19547,7 +19556,7 @@ void ps_2752aefc187a672e_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -19556,7 +19565,7 @@ void ps_2752aefc187a672e_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -19613,7 +19622,7 @@ void ps_e568bfc24429bdbc_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -19622,7 +19631,7 @@ void ps_e568bfc24429bdbc_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -19670,7 +19679,7 @@ void ps_1bdc238262714811_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -19679,7 +19688,7 @@ void ps_1bdc238262714811_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -19734,7 +19743,7 @@ void ps_4ca068dc25b6fc45_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -19743,7 +19752,7 @@ void ps_4ca068dc25b6fc45_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -19794,7 +19803,7 @@ void ps_98ef3fd928f0e105_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -19803,7 +19812,7 @@ void ps_98ef3fd928f0e105_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -19859,7 +19868,7 @@ void ps_a18ec3807393ed56_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19891,7 +19900,7 @@ void ps_f44ad0bab12ad738_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19902,7 +19911,7 @@ void ps_f44ad0bab12ad738_impl(
   r0.xyz = r2.xyz * r0.xyz;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -19932,7 +19941,7 @@ void ps_f44ad0bab12ad738_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -19943,7 +19952,7 @@ void ps_f44ad0bab12ad738_impl(
   r0.xyz = r2.xyz * r0.xyz;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -19971,7 +19980,7 @@ void ps_fc3cafc1a808988b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20006,7 +20015,7 @@ void ps_4587a8e48b6668e6_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20020,7 +20029,7 @@ void ps_4587a8e48b6668e6_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -20050,7 +20059,7 @@ void ps_4587a8e48b6668e6_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20064,7 +20073,7 @@ void ps_4587a8e48b6668e6_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = v3.xyz * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -20092,7 +20101,7 @@ void ps_88ec96c2e54a781c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20125,7 +20134,7 @@ void ps_971040a3b43f9931_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20137,7 +20146,7 @@ void ps_971040a3b43f9931_impl(
   r0.xyz = v3.xyz * r0.xyz;
   o0.xyz = r0.xyz * r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -20167,7 +20176,7 @@ void ps_971040a3b43f9931_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20179,7 +20188,7 @@ void ps_971040a3b43f9931_impl(
   r0.xyz = v3.xyz * r0.xyz;
   o0.xyz = r0.xyz * r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -20207,7 +20216,7 @@ void ps_ae794350ce5864c0_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20243,7 +20252,7 @@ void ps_75204ef815322834_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20258,7 +20267,7 @@ void ps_75204ef815322834_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = r1.xyz * r0.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -20288,7 +20297,7 @@ void ps_75204ef815322834_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20303,7 +20312,7 @@ void ps_75204ef815322834_impl(
   r1.xyz = r1.xyz * r1.www;
   o0.xyz = r1.xyz * r0.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -20333,7 +20342,7 @@ void ps_08a3ab710e739cef_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -20342,7 +20351,7 @@ void ps_08a3ab710e739cef_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -20377,7 +20386,7 @@ void ps_581350bdaeb45d42_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -20386,7 +20395,7 @@ void ps_581350bdaeb45d42_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -20428,7 +20437,7 @@ void ps_edaf59ba3b8fd13f_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -20437,7 +20446,7 @@ void ps_edaf59ba3b8fd13f_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -20475,7 +20484,7 @@ void ps_6884d490828dcf41_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -20484,7 +20493,7 @@ void ps_6884d490828dcf41_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -20529,7 +20538,7 @@ void ps_fada963ad160caf3_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -20538,7 +20547,7 @@ void ps_fada963ad160caf3_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -20574,7 +20583,7 @@ void ps_31ade04fb8dd758a_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -20583,7 +20592,7 @@ void ps_31ade04fb8dd758a_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -20626,7 +20635,7 @@ void ps_0719653b1f50e856_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -20635,7 +20644,7 @@ void ps_0719653b1f50e856_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -20674,7 +20683,7 @@ void ps_0a32742a07a10787_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -20683,7 +20692,7 @@ void ps_0a32742a07a10787_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -20727,7 +20736,7 @@ void ps_1ea4d4b739a2be50_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20771,7 +20780,7 @@ void ps_1325e8d82a78f31c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20794,7 +20803,7 @@ void ps_1325e8d82a78f31c_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -20824,7 +20833,7 @@ void ps_1325e8d82a78f31c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20847,7 +20856,7 @@ void ps_1325e8d82a78f31c_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -20875,7 +20884,7 @@ void ps_78a89d2718422ac4_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20922,7 +20931,7 @@ void ps_fcef10949db74c9b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -20948,7 +20957,7 @@ void ps_fcef10949db74c9b_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -20978,7 +20987,7 @@ void ps_fcef10949db74c9b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21004,7 +21013,7 @@ void ps_fcef10949db74c9b_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -21032,7 +21041,7 @@ void ps_8aadca001ee88580_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21077,7 +21086,7 @@ void ps_c64b8bc660c86344_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21101,7 +21110,7 @@ void ps_c64b8bc660c86344_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -21131,7 +21140,7 @@ void ps_c64b8bc660c86344_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21155,7 +21164,7 @@ void ps_c64b8bc660c86344_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -21183,7 +21192,7 @@ void ps_6791228c5c7e8e28_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21231,7 +21240,7 @@ void ps_bf1bbbf610006022_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21258,7 +21267,7 @@ void ps_bf1bbbf610006022_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -21288,7 +21297,7 @@ void ps_bf1bbbf610006022_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21315,7 +21324,7 @@ void ps_bf1bbbf610006022_impl(
   o0.xyz = r1.xxx * r0.xyz;
   r0.x = r1.x * r0.w;
   r0.yz = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.yz).xyzw;
   r0.y = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.y = 1 / r0.y;
   r0.y = -v5.z + r0.y;
@@ -21345,7 +21354,7 @@ void ps_f68c6612f5e37b73_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -21354,7 +21363,7 @@ void ps_f68c6612f5e37b73_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -21401,7 +21410,7 @@ void ps_88e53c13a4ea95e7_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -21410,7 +21419,7 @@ void ps_88e53c13a4ea95e7_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -21464,7 +21473,7 @@ void ps_22e13df949dcc2c7_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -21473,7 +21482,7 @@ void ps_22e13df949dcc2c7_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -21523,7 +21532,7 @@ void ps_b7643ce6578e3c53_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -21532,7 +21541,7 @@ void ps_b7643ce6578e3c53_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -21589,7 +21598,7 @@ void ps_c41cf2e29a841706_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -21598,7 +21607,7 @@ void ps_c41cf2e29a841706_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -21646,7 +21655,7 @@ void ps_73b837c3073806b4_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -21655,7 +21664,7 @@ void ps_73b837c3073806b4_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -21710,7 +21719,7 @@ void ps_d1e2ffe2c56edfb8_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -21719,7 +21728,7 @@ void ps_d1e2ffe2c56edfb8_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -21770,7 +21779,7 @@ void ps_658b8aacb9e20c4f_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -21779,7 +21788,7 @@ void ps_658b8aacb9e20c4f_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -21836,7 +21845,7 @@ void ps_c18fd0be670968e7_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21889,7 +21898,7 @@ void ps_76319d5aff88faec_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21920,7 +21929,7 @@ void ps_76319d5aff88faec_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -21951,7 +21960,7 @@ void ps_76319d5aff88faec_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -21982,7 +21991,7 @@ void ps_76319d5aff88faec_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -22011,7 +22020,7 @@ void ps_93a6f042d19a4b40_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22067,7 +22076,7 @@ void ps_66b5376e3a33a875_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22101,7 +22110,7 @@ void ps_66b5376e3a33a875_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -22132,7 +22141,7 @@ void ps_66b5376e3a33a875_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22166,7 +22175,7 @@ void ps_66b5376e3a33a875_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -22195,7 +22204,7 @@ void ps_d6c8e072c4b22406_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22249,7 +22258,7 @@ void ps_b5f589fe3591fa73_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22281,7 +22290,7 @@ void ps_b5f589fe3591fa73_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -22312,7 +22321,7 @@ void ps_b5f589fe3591fa73_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22344,7 +22353,7 @@ void ps_b5f589fe3591fa73_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -22373,7 +22382,7 @@ void ps_ae677d6fefde4fb8_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22430,7 +22439,7 @@ void ps_d217493d21393b8c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22465,7 +22474,7 @@ void ps_d217493d21393b8c_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -22496,7 +22505,7 @@ void ps_d217493d21393b8c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -22531,7 +22540,7 @@ void ps_d217493d21393b8c_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -22562,7 +22571,7 @@ void ps_070313d0ed4f9d7a_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -22571,7 +22580,7 @@ void ps_070313d0ed4f9d7a_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -22627,7 +22636,7 @@ void ps_d8c0d5dd253e2d79_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -22636,7 +22645,7 @@ void ps_d8c0d5dd253e2d79_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -22699,7 +22708,7 @@ void ps_0b20d3bbea391e73_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -22708,7 +22717,7 @@ void ps_0b20d3bbea391e73_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -22767,7 +22776,7 @@ void ps_7638689060fc8132_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -22776,7 +22785,7 @@ void ps_7638689060fc8132_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -22842,7 +22851,7 @@ void ps_62c9cc689ea26ce2_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -22851,7 +22860,7 @@ void ps_62c9cc689ea26ce2_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -22908,7 +22917,7 @@ void ps_e8ebadf3c2fc870e_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -22917,7 +22926,7 @@ void ps_e8ebadf3c2fc870e_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -22981,7 +22990,7 @@ void ps_778fc46ae3bffb5a_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -22990,7 +22999,7 @@ void ps_778fc46ae3bffb5a_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -23050,7 +23059,7 @@ void ps_b3aa38ae2b1aa3ba_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -23059,7 +23068,7 @@ void ps_b3aa38ae2b1aa3ba_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -23124,7 +23133,7 @@ void ps_41a8c6ae4833c87f_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23189,7 +23198,7 @@ void ps_98c6877189f10742_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23232,7 +23241,7 @@ void ps_98c6877189f10742_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23263,7 +23272,7 @@ void ps_98c6877189f10742_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23306,7 +23315,7 @@ void ps_98c6877189f10742_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23335,7 +23344,7 @@ void ps_4909b556e2f153d4_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23403,7 +23412,7 @@ void ps_cb1f1625ca0983e4_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23449,7 +23458,7 @@ void ps_cb1f1625ca0983e4_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23480,7 +23489,7 @@ void ps_cb1f1625ca0983e4_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23526,7 +23535,7 @@ void ps_cb1f1625ca0983e4_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23555,7 +23564,7 @@ void ps_bba6c7f117bebd8e_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23621,7 +23630,7 @@ void ps_c096f64163782adf_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23665,7 +23674,7 @@ void ps_c096f64163782adf_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23696,7 +23705,7 @@ void ps_c096f64163782adf_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23740,7 +23749,7 @@ void ps_c096f64163782adf_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23769,7 +23778,7 @@ void ps_767dd5cf4f7eabcf_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23838,7 +23847,7 @@ void ps_0a311f2de77903e0_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23885,7 +23894,7 @@ void ps_0a311f2de77903e0_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23916,7 +23925,7 @@ void ps_0a311f2de77903e0_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -23963,7 +23972,7 @@ void ps_0a311f2de77903e0_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -23994,7 +24003,7 @@ void ps_563162966e1bd27b_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -24003,7 +24012,7 @@ void ps_563162966e1bd27b_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -24071,7 +24080,7 @@ void ps_f82675f803a57410_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -24080,7 +24089,7 @@ void ps_f82675f803a57410_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -24155,7 +24164,7 @@ void ps_cf8e11ec342962cd_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -24164,7 +24173,7 @@ void ps_cf8e11ec342962cd_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -24235,7 +24244,7 @@ void ps_7ac321f102fe1868_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -24244,7 +24253,7 @@ void ps_7ac321f102fe1868_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -24322,7 +24331,7 @@ void ps_33b3c78c375f4b1d_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -24331,7 +24340,7 @@ void ps_33b3c78c375f4b1d_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -24400,7 +24409,7 @@ void ps_05dc68fe49b8db8c_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -24409,7 +24418,7 @@ void ps_05dc68fe49b8db8c_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -24485,7 +24494,7 @@ void ps_21e91ed3f3ba3aa9_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -24494,7 +24503,7 @@ void ps_21e91ed3f3ba3aa9_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -24566,7 +24575,7 @@ void ps_210305fd10ab81d1_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -24575,7 +24584,7 @@ void ps_210305fd10ab81d1_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -24652,7 +24661,7 @@ void ps_bc7aa75c177fdb92_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -24705,7 +24714,7 @@ void ps_6d44074e26f0f9bb_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -24736,7 +24745,7 @@ void ps_6d44074e26f0f9bb_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -24767,7 +24776,7 @@ void ps_6d44074e26f0f9bb_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -24798,7 +24807,7 @@ void ps_6d44074e26f0f9bb_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -24827,7 +24836,7 @@ void ps_ad7300e5974f44f9_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -24883,7 +24892,7 @@ void ps_c602690967a0b639_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -24917,7 +24926,7 @@ void ps_c602690967a0b639_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -24948,7 +24957,7 @@ void ps_c602690967a0b639_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -24982,7 +24991,7 @@ void ps_c602690967a0b639_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -25011,7 +25020,7 @@ void ps_5b52633b9c92c14d_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -25065,7 +25074,7 @@ void ps_7242b226bb3a1457_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -25097,7 +25106,7 @@ void ps_7242b226bb3a1457_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -25128,7 +25137,7 @@ void ps_7242b226bb3a1457_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -25160,7 +25169,7 @@ void ps_7242b226bb3a1457_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -25189,7 +25198,7 @@ void ps_0c9ab30f1fe156bd_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -25246,7 +25255,7 @@ void ps_47bef1673abcf118_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -25281,7 +25290,7 @@ void ps_47bef1673abcf118_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -25312,7 +25321,7 @@ void ps_47bef1673abcf118_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -25347,7 +25356,7 @@ void ps_47bef1673abcf118_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -25378,7 +25387,7 @@ void ps_8dccaf854304d5e6_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -25387,7 +25396,7 @@ void ps_8dccaf854304d5e6_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -25443,7 +25452,7 @@ void ps_4ba4a99c02a93453_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -25452,7 +25461,7 @@ void ps_4ba4a99c02a93453_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -25515,7 +25524,7 @@ void ps_a1d202253b91de25_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -25524,7 +25533,7 @@ void ps_a1d202253b91de25_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -25583,7 +25592,7 @@ void ps_5eab22da590aab6d_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -25592,7 +25601,7 @@ void ps_5eab22da590aab6d_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -25658,7 +25667,7 @@ void ps_caf24b3519cd851d_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -25667,7 +25676,7 @@ void ps_caf24b3519cd851d_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -25724,7 +25733,7 @@ void ps_24627c0c66cdd323_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -25733,7 +25742,7 @@ void ps_24627c0c66cdd323_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -25797,7 +25806,7 @@ void ps_032f7ee82e75f531_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -25806,7 +25815,7 @@ void ps_032f7ee82e75f531_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -25866,7 +25875,7 @@ void ps_ced60b9d2f8b3832_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -25875,7 +25884,7 @@ void ps_ced60b9d2f8b3832_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -25940,7 +25949,7 @@ void ps_4d0630e11e080fb8_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26005,7 +26014,7 @@ void ps_6ab78bd04d3a9019_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26048,7 +26057,7 @@ void ps_6ab78bd04d3a9019_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26079,7 +26088,7 @@ void ps_6ab78bd04d3a9019_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26122,7 +26131,7 @@ void ps_6ab78bd04d3a9019_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26151,7 +26160,7 @@ void ps_583f8b85f4c42dc9_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26219,7 +26228,7 @@ void ps_45c48bf05fe22bbe_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26265,7 +26274,7 @@ void ps_45c48bf05fe22bbe_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26296,7 +26305,7 @@ void ps_45c48bf05fe22bbe_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26342,7 +26351,7 @@ void ps_45c48bf05fe22bbe_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26371,7 +26380,7 @@ void ps_3fa170f5a1c151dc_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26437,7 +26446,7 @@ void ps_5cb4fcdb9f1fd136_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26481,7 +26490,7 @@ void ps_5cb4fcdb9f1fd136_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26512,7 +26521,7 @@ void ps_5cb4fcdb9f1fd136_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26556,7 +26565,7 @@ void ps_5cb4fcdb9f1fd136_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26585,7 +26594,7 @@ void ps_b68f0c99ae6b944a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26654,7 +26663,7 @@ void ps_1ed5e5cd61d9bda7_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26701,7 +26710,7 @@ void ps_1ed5e5cd61d9bda7_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26732,7 +26741,7 @@ void ps_1ed5e5cd61d9bda7_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -26779,7 +26788,7 @@ void ps_1ed5e5cd61d9bda7_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   o0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r0.xy = v5.xy / v5.ww;
-  r1.xyzw = _CameraDepthTexture.Sample(sampler_CameraDepthTexture, r0.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture, sampler_CameraDepthTexture, r0.xy).xyzw;
   r0.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r0.x = 1 / r0.x;
   r0.x = -v5.z + r0.x;
@@ -26810,7 +26819,7 @@ void ps_d518f6c06a512893_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -26819,7 +26828,7 @@ void ps_d518f6c06a512893_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -26887,7 +26896,7 @@ void ps_e9b3e731d295d6d7_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -26896,7 +26905,7 @@ void ps_e9b3e731d295d6d7_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -26971,7 +26980,7 @@ void ps_a6287802ce8f8c7f_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -26980,7 +26989,7 @@ void ps_a6287802ce8f8c7f_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -27051,7 +27060,7 @@ void ps_b73343c71148e6f2_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -27060,7 +27069,7 @@ void ps_b73343c71148e6f2_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -27138,7 +27147,7 @@ void ps_215ec392df7f7861_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -27147,7 +27156,7 @@ void ps_215ec392df7f7861_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -27216,7 +27225,7 @@ void ps_1f1bef96b805b539_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -27225,7 +27234,7 @@ void ps_1f1bef96b805b539_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -27301,7 +27310,7 @@ void ps_cd304bbaf49fef5c_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -27310,7 +27319,7 @@ void ps_cd304bbaf49fef5c_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -27382,7 +27391,7 @@ void ps_ea7a0c4b3f662cf2_impl(
   float4 fDest;
 
   r0.xy = v5.xy / v5.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -27391,7 +27400,7 @@ void ps_ea7a0c4b3f662cf2_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -27468,7 +27477,7 @@ void ps_5aeb453e7059fe7c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27503,8 +27512,8 @@ void ps_5aeb453e7059fe7c_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -27530,7 +27539,7 @@ void ps_56483ffda2a772b5_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27541,7 +27550,7 @@ void ps_56483ffda2a772b5_impl(
   r0.xyz = r2.xyz * r0.xyz;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -27573,8 +27582,8 @@ void ps_56483ffda2a772b5_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -27599,7 +27608,7 @@ void ps_f40d13a00b3f394c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27637,8 +27646,8 @@ void ps_f40d13a00b3f394c_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -27664,7 +27673,7 @@ void ps_f4d40d86f9cb97cf_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27678,7 +27687,7 @@ void ps_f4d40d86f9cb97cf_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -27710,8 +27719,8 @@ void ps_f4d40d86f9cb97cf_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -27736,7 +27745,7 @@ void ps_21ec31de934f3308_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27772,8 +27781,8 @@ void ps_21ec31de934f3308_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -27799,7 +27808,7 @@ void ps_0552aa00737ca8b1_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27811,7 +27820,7 @@ void ps_0552aa00737ca8b1_impl(
   r0.xyz = v4.xyz * r0.xyz;
   r0.xyz = r0.xyz * r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -27843,8 +27852,8 @@ void ps_0552aa00737ca8b1_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -27869,7 +27878,7 @@ void ps_ae7e4e98a6ea0493_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27908,8 +27917,8 @@ void ps_ae7e4e98a6ea0493_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -27935,7 +27944,7 @@ void ps_8be9176eda354f92_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -27950,7 +27959,7 @@ void ps_8be9176eda354f92_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -27982,8 +27991,8 @@ void ps_8be9176eda354f92_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28010,7 +28019,7 @@ void ps_58f21b7505de7143_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -28019,7 +28028,7 @@ void ps_58f21b7505de7143_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -28057,8 +28066,8 @@ void ps_58f21b7505de7143_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28085,7 +28094,7 @@ void ps_8ae64b65182bbae7_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -28094,7 +28103,7 @@ void ps_8ae64b65182bbae7_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -28139,8 +28148,8 @@ void ps_8ae64b65182bbae7_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -28167,7 +28176,7 @@ void ps_9b67cebda559a736_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -28176,7 +28185,7 @@ void ps_9b67cebda559a736_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -28217,8 +28226,8 @@ void ps_9b67cebda559a736_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28245,7 +28254,7 @@ void ps_602cf176cea41f70_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -28254,7 +28263,7 @@ void ps_602cf176cea41f70_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -28302,8 +28311,8 @@ void ps_602cf176cea41f70_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -28330,7 +28339,7 @@ void ps_d871e5356a3a5915_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -28339,7 +28348,7 @@ void ps_d871e5356a3a5915_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -28378,8 +28387,8 @@ void ps_d871e5356a3a5915_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28406,7 +28415,7 @@ void ps_7b6747e3aff0c025_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -28415,7 +28424,7 @@ void ps_7b6747e3aff0c025_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -28461,8 +28470,8 @@ void ps_7b6747e3aff0c025_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -28489,7 +28498,7 @@ void ps_92b70426de14bf30_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -28498,7 +28507,7 @@ void ps_92b70426de14bf30_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -28540,8 +28549,8 @@ void ps_92b70426de14bf30_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28568,7 +28577,7 @@ void ps_4c8cbb3202c6e9c3_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -28577,7 +28586,7 @@ void ps_4c8cbb3202c6e9c3_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -28626,8 +28635,8 @@ void ps_4c8cbb3202c6e9c3_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -28652,7 +28661,7 @@ void ps_e1a08e7d9db26f80_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -28699,8 +28708,8 @@ void ps_e1a08e7d9db26f80_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28726,7 +28735,7 @@ void ps_3c16f2930d4a0f61_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -28749,7 +28758,7 @@ void ps_3c16f2930d4a0f61_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -28781,8 +28790,8 @@ void ps_3c16f2930d4a0f61_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28807,7 +28816,7 @@ void ps_1086a1e366c25d72_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -28857,8 +28866,8 @@ void ps_1086a1e366c25d72_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28884,7 +28893,7 @@ void ps_0ebfbb3276f3ac35_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -28910,7 +28919,7 @@ void ps_0ebfbb3276f3ac35_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -28942,8 +28951,8 @@ void ps_0ebfbb3276f3ac35_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -28968,7 +28977,7 @@ void ps_b6fa36654ea7a73b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -29016,8 +29025,8 @@ void ps_b6fa36654ea7a73b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29043,7 +29052,7 @@ void ps_1b8b831735292a54_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -29067,7 +29076,7 @@ void ps_1b8b831735292a54_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -29099,8 +29108,8 @@ void ps_1b8b831735292a54_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29125,7 +29134,7 @@ void ps_fa8b0a5aa00a4297_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -29176,8 +29185,8 @@ void ps_fa8b0a5aa00a4297_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29203,7 +29212,7 @@ void ps_c4b3d89f6783d403_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -29230,7 +29239,7 @@ void ps_c4b3d89f6783d403_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -29262,8 +29271,8 @@ void ps_c4b3d89f6783d403_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29290,7 +29299,7 @@ void ps_20045df2f12444d7_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -29299,7 +29308,7 @@ void ps_20045df2f12444d7_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -29349,8 +29358,8 @@ void ps_20045df2f12444d7_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29377,7 +29386,7 @@ void ps_f04b9e425db3a204_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -29386,7 +29395,7 @@ void ps_f04b9e425db3a204_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -29443,8 +29452,8 @@ void ps_f04b9e425db3a204_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -29471,7 +29480,7 @@ void ps_74378ad91ed6fc1a_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -29480,7 +29489,7 @@ void ps_74378ad91ed6fc1a_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -29533,8 +29542,8 @@ void ps_74378ad91ed6fc1a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29561,7 +29570,7 @@ void ps_e0d4ee38d2f6a41b_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -29570,7 +29579,7 @@ void ps_e0d4ee38d2f6a41b_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -29630,8 +29639,8 @@ void ps_e0d4ee38d2f6a41b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -29658,7 +29667,7 @@ void ps_997e19aa95783a1a_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -29667,7 +29676,7 @@ void ps_997e19aa95783a1a_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -29718,8 +29727,8 @@ void ps_997e19aa95783a1a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29746,7 +29755,7 @@ void ps_719ccb0fe229641f_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -29755,7 +29764,7 @@ void ps_719ccb0fe229641f_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -29813,8 +29822,8 @@ void ps_719ccb0fe229641f_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -29841,7 +29850,7 @@ void ps_ff8689642b8b171b_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -29850,7 +29859,7 @@ void ps_ff8689642b8b171b_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -29904,8 +29913,8 @@ void ps_ff8689642b8b171b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -29932,7 +29941,7 @@ void ps_e2439712e1e7f97c_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -29941,7 +29950,7 @@ void ps_e2439712e1e7f97c_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -30002,8 +30011,8 @@ void ps_e2439712e1e7f97c_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -30028,7 +30037,7 @@ void ps_43546abdc19a70aa_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30063,8 +30072,8 @@ void ps_43546abdc19a70aa_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30090,7 +30099,7 @@ void ps_188ac2239974d88f_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30101,7 +30110,7 @@ void ps_188ac2239974d88f_impl(
   r0.xyz = r2.xyz * r0.xyz;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -30133,8 +30142,8 @@ void ps_188ac2239974d88f_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30159,7 +30168,7 @@ void ps_becb506458c7fba7_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30197,8 +30206,8 @@ void ps_becb506458c7fba7_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30224,7 +30233,7 @@ void ps_e548a322631a964a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30238,7 +30247,7 @@ void ps_e548a322631a964a_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -30270,8 +30279,8 @@ void ps_e548a322631a964a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30296,7 +30305,7 @@ void ps_79821b5b505dcb21_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30332,8 +30341,8 @@ void ps_79821b5b505dcb21_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30359,7 +30368,7 @@ void ps_062796801cd30f53_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30371,7 +30380,7 @@ void ps_062796801cd30f53_impl(
   r0.xyz = v4.xyz * r0.xyz;
   r0.xyz = r0.xyz * r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -30403,8 +30412,8 @@ void ps_062796801cd30f53_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30429,7 +30438,7 @@ void ps_c95e4666e8bfbf98_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30468,8 +30477,8 @@ void ps_c95e4666e8bfbf98_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30495,7 +30504,7 @@ void ps_0070ce1f88907b1b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -30510,7 +30519,7 @@ void ps_0070ce1f88907b1b_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -30542,8 +30551,8 @@ void ps_0070ce1f88907b1b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30570,7 +30579,7 @@ void ps_b74620d75dc2cb74_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -30579,7 +30588,7 @@ void ps_b74620d75dc2cb74_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -30617,8 +30626,8 @@ void ps_b74620d75dc2cb74_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30645,7 +30654,7 @@ void ps_96297cc8c6b27dc5_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -30654,7 +30663,7 @@ void ps_96297cc8c6b27dc5_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -30699,8 +30708,8 @@ void ps_96297cc8c6b27dc5_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -30727,7 +30736,7 @@ void ps_8d2c900012b070c6_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -30736,7 +30745,7 @@ void ps_8d2c900012b070c6_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -30777,8 +30786,8 @@ void ps_8d2c900012b070c6_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30805,7 +30814,7 @@ void ps_f8df9797cb027cb0_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -30814,7 +30823,7 @@ void ps_f8df9797cb027cb0_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -30862,8 +30871,8 @@ void ps_f8df9797cb027cb0_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -30890,7 +30899,7 @@ void ps_de5eabdccd676078_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -30899,7 +30908,7 @@ void ps_de5eabdccd676078_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -30938,8 +30947,8 @@ void ps_de5eabdccd676078_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -30966,7 +30975,7 @@ void ps_3c4f553f192dce50_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -30975,7 +30984,7 @@ void ps_3c4f553f192dce50_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -31021,8 +31030,8 @@ void ps_3c4f553f192dce50_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -31049,7 +31058,7 @@ void ps_f2f3242c451a5cd7_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -31058,7 +31067,7 @@ void ps_f2f3242c451a5cd7_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -31100,8 +31109,8 @@ void ps_f2f3242c451a5cd7_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31128,7 +31137,7 @@ void ps_17452a812fc49f69_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -31137,7 +31146,7 @@ void ps_17452a812fc49f69_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -31186,8 +31195,8 @@ void ps_17452a812fc49f69_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -31212,7 +31221,7 @@ void ps_0e36ae53c68652d6_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31259,8 +31268,8 @@ void ps_0e36ae53c68652d6_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31286,7 +31295,7 @@ void ps_ed4ce2a2a5ea17aa_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31309,7 +31318,7 @@ void ps_ed4ce2a2a5ea17aa_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -31341,8 +31350,8 @@ void ps_ed4ce2a2a5ea17aa_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31367,7 +31376,7 @@ void ps_e7ad8d577745e528_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31417,8 +31426,8 @@ void ps_e7ad8d577745e528_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31444,7 +31453,7 @@ void ps_4cb47e585aa1df90_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31470,7 +31479,7 @@ void ps_4cb47e585aa1df90_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -31502,8 +31511,8 @@ void ps_4cb47e585aa1df90_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31528,7 +31537,7 @@ void ps_3f4038f7f576ee94_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31576,8 +31585,8 @@ void ps_3f4038f7f576ee94_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31603,7 +31612,7 @@ void ps_d25d13b2fc88ea31_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31627,7 +31636,7 @@ void ps_d25d13b2fc88ea31_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -31659,8 +31668,8 @@ void ps_d25d13b2fc88ea31_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31685,7 +31694,7 @@ void ps_4d83fcf810fe59d2_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31736,8 +31745,8 @@ void ps_4d83fcf810fe59d2_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31763,7 +31772,7 @@ void ps_fa2501978b5573c3_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -31790,7 +31799,7 @@ void ps_fa2501978b5573c3_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -31822,8 +31831,8 @@ void ps_fa2501978b5573c3_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31850,7 +31859,7 @@ void ps_30c5508237083122_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -31859,7 +31868,7 @@ void ps_30c5508237083122_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -31909,8 +31918,8 @@ void ps_30c5508237083122_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -31937,7 +31946,7 @@ void ps_491cdee592abfdd8_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -31946,7 +31955,7 @@ void ps_491cdee592abfdd8_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -32003,8 +32012,8 @@ void ps_491cdee592abfdd8_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -32031,7 +32040,7 @@ void ps_028105c30a58b466_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -32040,7 +32049,7 @@ void ps_028105c30a58b466_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -32093,8 +32102,8 @@ void ps_028105c30a58b466_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -32121,7 +32130,7 @@ void ps_542e3b40ddebc1d4_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -32130,7 +32139,7 @@ void ps_542e3b40ddebc1d4_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -32190,8 +32199,8 @@ void ps_542e3b40ddebc1d4_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -32218,7 +32227,7 @@ void ps_f01884f07930e8ec_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -32227,7 +32236,7 @@ void ps_f01884f07930e8ec_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -32278,8 +32287,8 @@ void ps_f01884f07930e8ec_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -32306,7 +32315,7 @@ void ps_4d9a65507a8e5c2f_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -32315,7 +32324,7 @@ void ps_4d9a65507a8e5c2f_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -32373,8 +32382,8 @@ void ps_4d9a65507a8e5c2f_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -32401,7 +32410,7 @@ void ps_3f4f9c1f7750fe48_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -32410,7 +32419,7 @@ void ps_3f4f9c1f7750fe48_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -32464,8 +32473,8 @@ void ps_3f4f9c1f7750fe48_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -32492,7 +32501,7 @@ void ps_bb40b52cfdbcc298_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -32501,7 +32510,7 @@ void ps_bb40b52cfdbcc298_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -32562,8 +32571,8 @@ void ps_bb40b52cfdbcc298_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -32589,7 +32598,7 @@ void ps_0b61bb72e379d472_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -32644,8 +32653,8 @@ void ps_0b61bb72e379d472_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -32672,7 +32681,7 @@ void ps_cf5f0c8b947686b5_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -32703,7 +32712,7 @@ void ps_cf5f0c8b947686b5_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -32735,8 +32744,8 @@ void ps_cf5f0c8b947686b5_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -32762,7 +32771,7 @@ void ps_41ac283e2e7fab11_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -32820,8 +32829,8 @@ void ps_41ac283e2e7fab11_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -32848,7 +32857,7 @@ void ps_fb0ea736abc38950_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -32882,7 +32891,7 @@ void ps_fb0ea736abc38950_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -32914,8 +32923,8 @@ void ps_fb0ea736abc38950_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -32941,7 +32950,7 @@ void ps_71570b64ea465806_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -32997,8 +33006,8 @@ void ps_71570b64ea465806_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -33025,7 +33034,7 @@ void ps_7bb5eb7652adddab_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -33057,7 +33066,7 @@ void ps_7bb5eb7652adddab_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -33089,8 +33098,8 @@ void ps_7bb5eb7652adddab_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -33116,7 +33125,7 @@ void ps_ea64f412d7d32199_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -33175,8 +33184,8 @@ void ps_ea64f412d7d32199_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -33203,7 +33212,7 @@ void ps_a962bd084d3e9c0a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -33238,7 +33247,7 @@ void ps_a962bd084d3e9c0a_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -33270,8 +33279,8 @@ void ps_a962bd084d3e9c0a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -33299,7 +33308,7 @@ void ps_51d1ee04cb152f35_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -33308,7 +33317,7 @@ void ps_51d1ee04cb152f35_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -33366,8 +33375,8 @@ void ps_51d1ee04cb152f35_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -33395,7 +33404,7 @@ void ps_dc81ec803a7ab20b_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -33404,7 +33413,7 @@ void ps_dc81ec803a7ab20b_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -33469,8 +33478,8 @@ void ps_dc81ec803a7ab20b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -33498,7 +33507,7 @@ void ps_00f0635d64375ef2_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -33507,7 +33516,7 @@ void ps_00f0635d64375ef2_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -33568,8 +33577,8 @@ void ps_00f0635d64375ef2_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -33597,7 +33606,7 @@ void ps_859a0e681dd69745_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -33606,7 +33615,7 @@ void ps_859a0e681dd69745_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -33674,8 +33683,8 @@ void ps_859a0e681dd69745_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -33703,7 +33712,7 @@ void ps_a1bba3d852800df2_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -33712,7 +33721,7 @@ void ps_a1bba3d852800df2_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -33771,8 +33780,8 @@ void ps_a1bba3d852800df2_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -33800,7 +33809,7 @@ void ps_0a15a569118457ff_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -33809,7 +33818,7 @@ void ps_0a15a569118457ff_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -33875,8 +33884,8 @@ void ps_0a15a569118457ff_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -33904,7 +33913,7 @@ void ps_7c83e2ab35e289cd_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -33913,7 +33922,7 @@ void ps_7c83e2ab35e289cd_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -33975,8 +33984,8 @@ void ps_7c83e2ab35e289cd_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34004,7 +34013,7 @@ void ps_235fbbddae85849b_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -34013,7 +34022,7 @@ void ps_235fbbddae85849b_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -34082,8 +34091,8 @@ void ps_235fbbddae85849b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -34109,7 +34118,7 @@ void ps_36696569e73f78dd_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34176,8 +34185,8 @@ void ps_36696569e73f78dd_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34204,7 +34213,7 @@ void ps_6da1ab5b87e63448_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34247,7 +34256,7 @@ void ps_6da1ab5b87e63448_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -34279,8 +34288,8 @@ void ps_6da1ab5b87e63448_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34306,7 +34315,7 @@ void ps_02e72639f01851fb_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34376,8 +34385,8 @@ void ps_02e72639f01851fb_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34404,7 +34413,7 @@ void ps_0bc60134354bd39f_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34450,7 +34459,7 @@ void ps_0bc60134354bd39f_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -34482,8 +34491,8 @@ void ps_0bc60134354bd39f_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34509,7 +34518,7 @@ void ps_a712fc49c999bc5a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34577,8 +34586,8 @@ void ps_a712fc49c999bc5a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34605,7 +34614,7 @@ void ps_8d219c59355dd3ad_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34649,7 +34658,7 @@ void ps_8d219c59355dd3ad_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -34681,8 +34690,8 @@ void ps_8d219c59355dd3ad_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34708,7 +34717,7 @@ void ps_11a7815448637984_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34779,8 +34788,8 @@ void ps_11a7815448637984_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34807,7 +34816,7 @@ void ps_463dab640d23c0f5_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -34854,7 +34863,7 @@ void ps_463dab640d23c0f5_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -34886,8 +34895,8 @@ void ps_463dab640d23c0f5_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -34915,7 +34924,7 @@ void ps_a60ba1d547280f9b_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -34924,7 +34933,7 @@ void ps_a60ba1d547280f9b_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -34994,8 +35003,8 @@ void ps_a60ba1d547280f9b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -35023,7 +35032,7 @@ void ps_951e083dbd0ab2ff_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -35032,7 +35041,7 @@ void ps_951e083dbd0ab2ff_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -35109,8 +35118,8 @@ void ps_951e083dbd0ab2ff_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -35138,7 +35147,7 @@ void ps_0c2f171be19af929_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -35147,7 +35156,7 @@ void ps_0c2f171be19af929_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -35220,8 +35229,8 @@ void ps_0c2f171be19af929_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -35249,7 +35258,7 @@ void ps_d9e307877dbc2093_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -35258,7 +35267,7 @@ void ps_d9e307877dbc2093_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -35338,8 +35347,8 @@ void ps_d9e307877dbc2093_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -35367,7 +35376,7 @@ void ps_8fa572f0f1ae58d5_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -35376,7 +35385,7 @@ void ps_8fa572f0f1ae58d5_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -35447,8 +35456,8 @@ void ps_8fa572f0f1ae58d5_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -35476,7 +35485,7 @@ void ps_3ee0b55a332919a7_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -35485,7 +35494,7 @@ void ps_3ee0b55a332919a7_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -35563,8 +35572,8 @@ void ps_3ee0b55a332919a7_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -35592,7 +35601,7 @@ void ps_5653ae6aef098c59_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -35601,7 +35610,7 @@ void ps_5653ae6aef098c59_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -35675,8 +35684,8 @@ void ps_5653ae6aef098c59_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -35704,7 +35713,7 @@ void ps_f0f021fee0951703_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -35713,7 +35722,7 @@ void ps_f0f021fee0951703_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -35794,8 +35803,8 @@ void ps_f0f021fee0951703_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -35821,7 +35830,7 @@ void ps_18a5acca545dc893_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -35876,8 +35885,8 @@ void ps_18a5acca545dc893_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -35904,7 +35913,7 @@ void ps_50caa8129b64ab56_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -35935,7 +35944,7 @@ void ps_50caa8129b64ab56_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -35967,8 +35976,8 @@ void ps_50caa8129b64ab56_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -35994,7 +36003,7 @@ void ps_6821894369225368_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -36052,8 +36061,8 @@ void ps_6821894369225368_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36080,7 +36089,7 @@ void ps_1e1b81246335e594_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -36114,7 +36123,7 @@ void ps_1e1b81246335e594_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -36146,8 +36155,8 @@ void ps_1e1b81246335e594_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36173,7 +36182,7 @@ void ps_6a28bc2f2d390b60_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -36229,8 +36238,8 @@ void ps_6a28bc2f2d390b60_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36257,7 +36266,7 @@ void ps_12615aa8b36bb765_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -36289,7 +36298,7 @@ void ps_12615aa8b36bb765_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -36321,8 +36330,8 @@ void ps_12615aa8b36bb765_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36348,7 +36357,7 @@ void ps_33e016ee2ac7a75b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -36407,8 +36416,8 @@ void ps_33e016ee2ac7a75b_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36435,7 +36444,7 @@ void ps_6950c21ecd50e976_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -36470,7 +36479,7 @@ void ps_6950c21ecd50e976_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -36502,8 +36511,8 @@ void ps_6950c21ecd50e976_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36531,7 +36540,7 @@ void ps_68a639c2b20adb7a_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -36540,7 +36549,7 @@ void ps_68a639c2b20adb7a_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -36598,8 +36607,8 @@ void ps_68a639c2b20adb7a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36627,7 +36636,7 @@ void ps_a44f92a0a64d60b0_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -36636,7 +36645,7 @@ void ps_a44f92a0a64d60b0_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -36701,8 +36710,8 @@ void ps_a44f92a0a64d60b0_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -36730,7 +36739,7 @@ void ps_f00e070ef00f29c8_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -36739,7 +36748,7 @@ void ps_f00e070ef00f29c8_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -36800,8 +36809,8 @@ void ps_f00e070ef00f29c8_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -36829,7 +36838,7 @@ void ps_93cbc33b9c54b3b9_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -36838,7 +36847,7 @@ void ps_93cbc33b9c54b3b9_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -36906,8 +36915,8 @@ void ps_93cbc33b9c54b3b9_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -36935,7 +36944,7 @@ void ps_e775ab4abc1d351d_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -36944,7 +36953,7 @@ void ps_e775ab4abc1d351d_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -37003,8 +37012,8 @@ void ps_e775ab4abc1d351d_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37032,7 +37041,7 @@ void ps_e51a82e44205fabc_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -37041,7 +37050,7 @@ void ps_e51a82e44205fabc_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -37107,8 +37116,8 @@ void ps_e51a82e44205fabc_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -37136,7 +37145,7 @@ void ps_3f61dd63d4bafe60_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -37145,7 +37154,7 @@ void ps_3f61dd63d4bafe60_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -37207,8 +37216,8 @@ void ps_3f61dd63d4bafe60_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37236,7 +37245,7 @@ void ps_05b86828c212494e_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -37245,7 +37254,7 @@ void ps_05b86828c212494e_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -37314,8 +37323,8 @@ void ps_05b86828c212494e_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -37341,7 +37350,7 @@ void ps_8a69e82a6e570c3a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -37408,8 +37417,8 @@ void ps_8a69e82a6e570c3a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37436,7 +37445,7 @@ void ps_01175b65f47245c8_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -37479,7 +37488,7 @@ void ps_01175b65f47245c8_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -37511,8 +37520,8 @@ void ps_01175b65f47245c8_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37538,7 +37547,7 @@ void ps_0e513bc1459f31fc_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -37608,8 +37617,8 @@ void ps_0e513bc1459f31fc_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37636,7 +37645,7 @@ void ps_09143e2f73da100f_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -37682,7 +37691,7 @@ void ps_09143e2f73da100f_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -37714,8 +37723,8 @@ void ps_09143e2f73da100f_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37741,7 +37750,7 @@ void ps_fedd42e20b6c9125_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -37809,8 +37818,8 @@ void ps_fedd42e20b6c9125_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37837,7 +37846,7 @@ void ps_83d222c0a26019db_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -37881,7 +37890,7 @@ void ps_83d222c0a26019db_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -37913,8 +37922,8 @@ void ps_83d222c0a26019db_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -37940,7 +37949,7 @@ void ps_6273e347c7b8252a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -38011,8 +38020,8 @@ void ps_6273e347c7b8252a_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -38039,7 +38048,7 @@ void ps_e0e534442af919c0_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -38086,7 +38095,7 @@ void ps_e0e534442af919c0_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -38118,8 +38127,8 @@ void ps_e0e534442af919c0_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -38147,7 +38156,7 @@ void ps_1705699353ddd518_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -38156,7 +38165,7 @@ void ps_1705699353ddd518_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -38226,8 +38235,8 @@ void ps_1705699353ddd518_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -38255,7 +38264,7 @@ void ps_7ca59098df13843f_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -38264,7 +38273,7 @@ void ps_7ca59098df13843f_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -38341,8 +38350,8 @@ void ps_7ca59098df13843f_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -38370,7 +38379,7 @@ void ps_f8cc554a5352c658_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -38379,7 +38388,7 @@ void ps_f8cc554a5352c658_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -38452,8 +38461,8 @@ void ps_f8cc554a5352c658_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -38481,7 +38490,7 @@ void ps_3fab3836ccfe8436_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -38490,7 +38499,7 @@ void ps_3fab3836ccfe8436_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -38570,8 +38579,8 @@ void ps_3fab3836ccfe8436_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -38599,7 +38608,7 @@ void ps_7daec464d9731e09_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -38608,7 +38617,7 @@ void ps_7daec464d9731e09_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -38679,8 +38688,8 @@ void ps_7daec464d9731e09_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -38708,7 +38717,7 @@ void ps_6d1fd1a07d4eb261_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -38717,7 +38726,7 @@ void ps_6d1fd1a07d4eb261_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -38795,8 +38804,8 @@ void ps_6d1fd1a07d4eb261_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -38824,7 +38833,7 @@ void ps_f1237c0606a3bc02_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -38833,7 +38842,7 @@ void ps_f1237c0606a3bc02_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -38907,8 +38916,8 @@ void ps_f1237c0606a3bc02_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r1.xy = r3.xy * r2.xx + r1.xy;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r1.xy, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r1.xy, 0).xyzw;
   r1.x = v3.z * r1.z + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r1.xyzw = r1.xxxx * r3.xyzw + r2.xyzw;
@@ -38936,7 +38945,7 @@ void ps_3925a6fc3d96e33c_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -38945,7 +38954,7 @@ void ps_3925a6fc3d96e33c_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -39026,8 +39035,8 @@ void ps_3925a6fc3d96e33c_impl(
   r3.x = r3.x * _ScaleOffset.w + -1;
   r3.y = floor(r2.w);
   r0.yz = r3.xy * r2.xx + r0.yz;
-  r2.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r2.yz, 0).xyzw;
-  r3.xyzw = _FogIntegrationTex.SampleLevel(sampler_FogIntegrationTex, r0.yz, 0).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r2.yz, 0).xyzw;
+  r3.xyzw = SAMPLE_TEXTURE2D_LOD(_FogIntegrationTex, sampler_FogIntegrationTex, r0.yz, 0).xyzw;
   r0.y = v3.z * r0.w + -r1.w;
   r3.xyzw = r3.xyzw + -r2.xyzw;
   r2.xyzw = r0.yyyy * r3.xyzw + r2.xyzw;
@@ -39052,7 +39061,7 @@ void ps_5cdf2b0d312c9c34_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39074,7 +39083,7 @@ void ps_5cdf2b0d312c9c34_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39097,7 +39106,7 @@ void ps_742d47478a74cc9c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39108,7 +39117,7 @@ void ps_742d47478a74cc9c_impl(
   r0.xyz = r2.xyz * r0.xyz;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -39127,7 +39136,7 @@ void ps_742d47478a74cc9c_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39149,7 +39158,7 @@ void ps_756f96b73644383e_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39174,7 +39183,7 @@ void ps_756f96b73644383e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39197,7 +39206,7 @@ void ps_464f86ef46870b2c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39211,7 +39220,7 @@ void ps_464f86ef46870b2c_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -39230,7 +39239,7 @@ void ps_464f86ef46870b2c_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39252,7 +39261,7 @@ void ps_5197b9592134ad66_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39275,7 +39284,7 @@ void ps_5197b9592134ad66_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39298,7 +39307,7 @@ void ps_78fad328889e718f_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39310,7 +39319,7 @@ void ps_78fad328889e718f_impl(
   r0.xyz = v4.xyz * r0.xyz;
   r0.xyz = r0.xyz * r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -39329,7 +39338,7 @@ void ps_78fad328889e718f_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39351,7 +39360,7 @@ void ps_d2aa1e9b81a7b4f5_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39377,7 +39386,7 @@ void ps_d2aa1e9b81a7b4f5_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39400,7 +39409,7 @@ void ps_e7d650cba1cd78b4_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39415,7 +39424,7 @@ void ps_e7d650cba1cd78b4_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -39434,7 +39443,7 @@ void ps_e7d650cba1cd78b4_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39458,7 +39467,7 @@ void ps_b834c41a6544a64e_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -39467,7 +39476,7 @@ void ps_b834c41a6544a64e_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -39492,7 +39501,7 @@ void ps_b834c41a6544a64e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39516,7 +39525,7 @@ void ps_fe461dbfe36ca249_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -39525,7 +39534,7 @@ void ps_fe461dbfe36ca249_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -39557,7 +39566,7 @@ void ps_fe461dbfe36ca249_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -39581,7 +39590,7 @@ void ps_90a1d9c6b6d08cd5_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -39590,7 +39599,7 @@ void ps_90a1d9c6b6d08cd5_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -39618,7 +39627,7 @@ void ps_90a1d9c6b6d08cd5_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39642,7 +39651,7 @@ void ps_ba04cf29cdbac683_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -39651,7 +39660,7 @@ void ps_ba04cf29cdbac683_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -39686,7 +39695,7 @@ void ps_ba04cf29cdbac683_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -39710,7 +39719,7 @@ void ps_c0fdae555837aebf_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -39719,7 +39728,7 @@ void ps_c0fdae555837aebf_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -39745,7 +39754,7 @@ void ps_c0fdae555837aebf_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39769,7 +39778,7 @@ void ps_9a2aeb9c2949e267_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -39778,7 +39787,7 @@ void ps_9a2aeb9c2949e267_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -39811,7 +39820,7 @@ void ps_9a2aeb9c2949e267_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -39835,7 +39844,7 @@ void ps_860c620ff0308cb1_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -39844,7 +39853,7 @@ void ps_860c620ff0308cb1_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -39873,7 +39882,7 @@ void ps_860c620ff0308cb1_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -39897,7 +39906,7 @@ void ps_df052de9d7cd3510_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -39906,7 +39915,7 @@ void ps_df052de9d7cd3510_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -39942,7 +39951,7 @@ void ps_df052de9d7cd3510_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -39964,7 +39973,7 @@ void ps_2c6b38f859cae732_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -39998,7 +40007,7 @@ void ps_2c6b38f859cae732_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40021,7 +40030,7 @@ void ps_6e8781213f61f1b4_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -40044,7 +40053,7 @@ void ps_6e8781213f61f1b4_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -40063,7 +40072,7 @@ void ps_6e8781213f61f1b4_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40085,7 +40094,7 @@ void ps_25835dff9a847a8e_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -40122,7 +40131,7 @@ void ps_25835dff9a847a8e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40145,7 +40154,7 @@ void ps_266904f841d73109_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -40171,7 +40180,7 @@ void ps_266904f841d73109_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -40190,7 +40199,7 @@ void ps_266904f841d73109_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40212,7 +40221,7 @@ void ps_52fa509918d7c312_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -40247,7 +40256,7 @@ void ps_52fa509918d7c312_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40270,7 +40279,7 @@ void ps_cfb4eb425072e548_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -40294,7 +40303,7 @@ void ps_cfb4eb425072e548_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -40313,7 +40322,7 @@ void ps_cfb4eb425072e548_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40335,7 +40344,7 @@ void ps_d1d6941239d3c5ac_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -40373,7 +40382,7 @@ void ps_d1d6941239d3c5ac_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40396,7 +40405,7 @@ void ps_c21817e004325346_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -40423,7 +40432,7 @@ void ps_c21817e004325346_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -40442,7 +40451,7 @@ void ps_c21817e004325346_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40466,7 +40475,7 @@ void ps_e9fca2ca83ea9b03_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -40475,7 +40484,7 @@ void ps_e9fca2ca83ea9b03_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -40512,7 +40521,7 @@ void ps_e9fca2ca83ea9b03_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40536,7 +40545,7 @@ void ps_a08c216a40327b3e_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -40545,7 +40554,7 @@ void ps_a08c216a40327b3e_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -40589,7 +40598,7 @@ void ps_a08c216a40327b3e_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -40613,7 +40622,7 @@ void ps_555f82ad75701134_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -40622,7 +40631,7 @@ void ps_555f82ad75701134_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -40662,7 +40671,7 @@ void ps_555f82ad75701134_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40686,7 +40695,7 @@ void ps_1810f74fd868a492_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -40695,7 +40704,7 @@ void ps_1810f74fd868a492_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -40742,7 +40751,7 @@ void ps_1810f74fd868a492_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -40766,7 +40775,7 @@ void ps_91536bd1a6ebbb17_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -40775,7 +40784,7 @@ void ps_91536bd1a6ebbb17_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -40813,7 +40822,7 @@ void ps_91536bd1a6ebbb17_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40837,7 +40846,7 @@ void ps_6bac6e6f930d7ae3_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -40846,7 +40855,7 @@ void ps_6bac6e6f930d7ae3_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -40891,7 +40900,7 @@ void ps_6bac6e6f930d7ae3_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -40915,7 +40924,7 @@ void ps_964dccbb16d4870e_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -40924,7 +40933,7 @@ void ps_964dccbb16d4870e_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -40965,7 +40974,7 @@ void ps_964dccbb16d4870e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -40989,7 +40998,7 @@ void ps_38ac94671fb551b7_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -40998,7 +41007,7 @@ void ps_38ac94671fb551b7_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -41046,7 +41055,7 @@ void ps_38ac94671fb551b7_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -41068,7 +41077,7 @@ void ps_ed2ed555b26e8ddf_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41090,7 +41099,7 @@ void ps_ed2ed555b26e8ddf_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41113,7 +41122,7 @@ void ps_c3b806a10224e1d3_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41124,7 +41133,7 @@ void ps_c3b806a10224e1d3_impl(
   r0.xyz = r2.xyz * r0.xyz;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -41143,7 +41152,7 @@ void ps_c3b806a10224e1d3_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41165,7 +41174,7 @@ void ps_eff556b51535664e_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41190,7 +41199,7 @@ void ps_eff556b51535664e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41213,7 +41222,7 @@ void ps_921ad8f42e3959f0_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41227,7 +41236,7 @@ void ps_921ad8f42e3959f0_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = v4.xyz * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -41246,7 +41255,7 @@ void ps_921ad8f42e3959f0_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41268,7 +41277,7 @@ void ps_ee259d68b5d9b874_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41291,7 +41300,7 @@ void ps_ee259d68b5d9b874_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41314,7 +41323,7 @@ void ps_3075e60387072bea_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41326,7 +41335,7 @@ void ps_3075e60387072bea_impl(
   r0.xyz = v4.xyz * r0.xyz;
   r0.xyz = r0.xyz * r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -41345,7 +41354,7 @@ void ps_3075e60387072bea_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41367,7 +41376,7 @@ void ps_0a387b860726d286_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41393,7 +41402,7 @@ void ps_0a387b860726d286_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41416,7 +41425,7 @@ void ps_77570e8f5310d16a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -41431,7 +41440,7 @@ void ps_77570e8f5310d16a_impl(
   r1.xyz = r1.xyz * r1.www;
   r0.xyz = r1.xyz * r0.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -41450,7 +41459,7 @@ void ps_77570e8f5310d16a_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41474,7 +41483,7 @@ void ps_57285beb88313997_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -41483,7 +41492,7 @@ void ps_57285beb88313997_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -41508,7 +41517,7 @@ void ps_57285beb88313997_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41532,7 +41541,7 @@ void ps_fe06a0b544fa2305_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -41541,7 +41550,7 @@ void ps_fe06a0b544fa2305_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -41573,7 +41582,7 @@ void ps_fe06a0b544fa2305_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -41597,7 +41606,7 @@ void ps_b3757442377d0165_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -41606,7 +41615,7 @@ void ps_b3757442377d0165_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -41634,7 +41643,7 @@ void ps_b3757442377d0165_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41658,7 +41667,7 @@ void ps_10e402af8004e631_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -41667,7 +41676,7 @@ void ps_10e402af8004e631_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -41702,7 +41711,7 @@ void ps_10e402af8004e631_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -41726,7 +41735,7 @@ void ps_06ccc01ae5432ecf_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -41735,7 +41744,7 @@ void ps_06ccc01ae5432ecf_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -41761,7 +41770,7 @@ void ps_06ccc01ae5432ecf_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41785,7 +41794,7 @@ void ps_e70463d842f74ba7_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -41794,7 +41803,7 @@ void ps_e70463d842f74ba7_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -41827,7 +41836,7 @@ void ps_e70463d842f74ba7_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -41851,7 +41860,7 @@ void ps_6264dbf5a3e05092_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -41860,7 +41869,7 @@ void ps_6264dbf5a3e05092_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -41889,7 +41898,7 @@ void ps_6264dbf5a3e05092_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -41913,7 +41922,7 @@ void ps_e4a2fe9b0d74a24d_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -41922,7 +41931,7 @@ void ps_e4a2fe9b0d74a24d_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -41958,7 +41967,7 @@ void ps_e4a2fe9b0d74a24d_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -41980,7 +41989,7 @@ void ps_ac122609d291fd68_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42014,7 +42023,7 @@ void ps_ac122609d291fd68_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42037,7 +42046,7 @@ void ps_eace38544f9abafd_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42060,7 +42069,7 @@ void ps_eace38544f9abafd_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -42079,7 +42088,7 @@ void ps_eace38544f9abafd_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42101,7 +42110,7 @@ void ps_e8105cc2db2f25a7_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42138,7 +42147,7 @@ void ps_e8105cc2db2f25a7_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42161,7 +42170,7 @@ void ps_41d38249d6730811_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42187,7 +42196,7 @@ void ps_41d38249d6730811_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -42206,7 +42215,7 @@ void ps_41d38249d6730811_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42228,7 +42237,7 @@ void ps_171b3d9fe59cc780_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42263,7 +42272,7 @@ void ps_171b3d9fe59cc780_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42286,7 +42295,7 @@ void ps_ab1b5690f367feaa_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42310,7 +42319,7 @@ void ps_ab1b5690f367feaa_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -42329,7 +42338,7 @@ void ps_ab1b5690f367feaa_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42351,7 +42360,7 @@ void ps_1999b1cd4ca5948d_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42389,7 +42398,7 @@ void ps_1999b1cd4ca5948d_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42412,7 +42421,7 @@ void ps_ab01e8e3510d391e_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -42439,7 +42448,7 @@ void ps_ab01e8e3510d391e_impl(
   r0.xyz = r1.xxx * r0.xyz;
   r0.w = r1.x * r0.w;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -42458,7 +42467,7 @@ void ps_ab01e8e3510d391e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42482,7 +42491,7 @@ void ps_b1d7acb61124074a_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -42491,7 +42500,7 @@ void ps_b1d7acb61124074a_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -42528,7 +42537,7 @@ void ps_b1d7acb61124074a_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42552,7 +42561,7 @@ void ps_9f77d070b31c43a8_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -42561,7 +42570,7 @@ void ps_9f77d070b31c43a8_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -42605,7 +42614,7 @@ void ps_9f77d070b31c43a8_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -42629,7 +42638,7 @@ void ps_0a96b2c7556f1076_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -42638,7 +42647,7 @@ void ps_0a96b2c7556f1076_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -42678,7 +42687,7 @@ void ps_0a96b2c7556f1076_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42702,7 +42711,7 @@ void ps_e3a3d03434468d34_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -42711,7 +42720,7 @@ void ps_e3a3d03434468d34_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -42758,7 +42767,7 @@ void ps_e3a3d03434468d34_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -42782,7 +42791,7 @@ void ps_baf1945296fa6c92_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -42791,7 +42800,7 @@ void ps_baf1945296fa6c92_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -42829,7 +42838,7 @@ void ps_baf1945296fa6c92_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -42853,7 +42862,7 @@ void ps_cd7604e4b0446809_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -42862,7 +42871,7 @@ void ps_cd7604e4b0446809_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -42907,7 +42916,7 @@ void ps_cd7604e4b0446809_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -42931,7 +42940,7 @@ void ps_0f83a53331ff5f5d_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -42940,7 +42949,7 @@ void ps_0f83a53331ff5f5d_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -42981,7 +42990,7 @@ void ps_0f83a53331ff5f5d_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43005,7 +43014,7 @@ void ps_b279211dd86969d3_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -43014,7 +43023,7 @@ void ps_b279211dd86969d3_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -43062,7 +43071,7 @@ void ps_b279211dd86969d3_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -43085,7 +43094,7 @@ void ps_d1d37b9c74a4ec34_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43127,7 +43136,7 @@ void ps_d1d37b9c74a4ec34_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43151,7 +43160,7 @@ void ps_1ff4e7b5ca4603a0_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43182,7 +43191,7 @@ void ps_1ff4e7b5ca4603a0_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -43201,7 +43210,7 @@ void ps_1ff4e7b5ca4603a0_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43224,7 +43233,7 @@ void ps_fce9a13996c07610_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43269,7 +43278,7 @@ void ps_fce9a13996c07610_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43293,7 +43302,7 @@ void ps_3a7928518fc51c16_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43327,7 +43336,7 @@ void ps_3a7928518fc51c16_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -43346,7 +43355,7 @@ void ps_3a7928518fc51c16_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43369,7 +43378,7 @@ void ps_88e360d05a3be06d_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43412,7 +43421,7 @@ void ps_88e360d05a3be06d_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43436,7 +43445,7 @@ void ps_ed5a50b89a198801_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43468,7 +43477,7 @@ void ps_ed5a50b89a198801_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -43487,7 +43496,7 @@ void ps_ed5a50b89a198801_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43510,7 +43519,7 @@ void ps_570bf04f8c014a79_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43556,7 +43565,7 @@ void ps_570bf04f8c014a79_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43580,7 +43589,7 @@ void ps_631887b4c851bc68_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -43615,7 +43624,7 @@ void ps_631887b4c851bc68_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -43634,7 +43643,7 @@ void ps_631887b4c851bc68_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43659,7 +43668,7 @@ void ps_73debab513c46223_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -43668,7 +43677,7 @@ void ps_73debab513c46223_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -43713,7 +43722,7 @@ void ps_73debab513c46223_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43738,7 +43747,7 @@ void ps_f5e8fb7bfe06adfe_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -43747,7 +43756,7 @@ void ps_f5e8fb7bfe06adfe_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -43799,7 +43808,7 @@ void ps_f5e8fb7bfe06adfe_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -43824,7 +43833,7 @@ void ps_3bf0ad19c7ba9663_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -43833,7 +43842,7 @@ void ps_3bf0ad19c7ba9663_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -43881,7 +43890,7 @@ void ps_3bf0ad19c7ba9663_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -43906,7 +43915,7 @@ void ps_b6d30b01a053b569_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -43915,7 +43924,7 @@ void ps_b6d30b01a053b569_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -43970,7 +43979,7 @@ void ps_b6d30b01a053b569_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -43995,7 +44004,7 @@ void ps_fabc9003905ecbd6_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -44004,7 +44013,7 @@ void ps_fabc9003905ecbd6_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -44050,7 +44059,7 @@ void ps_fabc9003905ecbd6_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44075,7 +44084,7 @@ void ps_e26d9416adc52b02_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -44084,7 +44093,7 @@ void ps_e26d9416adc52b02_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -44137,7 +44146,7 @@ void ps_e26d9416adc52b02_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -44162,7 +44171,7 @@ void ps_07d81d578702389d_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -44171,7 +44180,7 @@ void ps_07d81d578702389d_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -44220,7 +44229,7 @@ void ps_07d81d578702389d_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44245,7 +44254,7 @@ void ps_02871fcc43dba260_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -44254,7 +44263,7 @@ void ps_02871fcc43dba260_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -44310,7 +44319,7 @@ void ps_02871fcc43dba260_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -44333,7 +44342,7 @@ void ps_de86b385cd795a27_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44387,7 +44396,7 @@ void ps_de86b385cd795a27_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44411,7 +44420,7 @@ void ps_2449842f0c5a1b12_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44454,7 +44463,7 @@ void ps_2449842f0c5a1b12_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -44473,7 +44482,7 @@ void ps_2449842f0c5a1b12_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44496,7 +44505,7 @@ void ps_377c00c9304c3af5_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44553,7 +44562,7 @@ void ps_377c00c9304c3af5_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44577,7 +44586,7 @@ void ps_3fcd171115707ca0_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44623,7 +44632,7 @@ void ps_3fcd171115707ca0_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -44642,7 +44651,7 @@ void ps_3fcd171115707ca0_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44665,7 +44674,7 @@ void ps_846362a28e1da4a2_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44720,7 +44729,7 @@ void ps_846362a28e1da4a2_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44744,7 +44753,7 @@ void ps_07e45d29d370e38c_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44788,7 +44797,7 @@ void ps_07e45d29d370e38c_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -44807,7 +44816,7 @@ void ps_07e45d29d370e38c_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44830,7 +44839,7 @@ void ps_337e3ccff3d233ed_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44888,7 +44897,7 @@ void ps_337e3ccff3d233ed_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -44912,7 +44921,7 @@ void ps_add8440cf50f6a8e_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _TintColor.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -44959,7 +44968,7 @@ void ps_add8440cf50f6a8e_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -44978,7 +44987,7 @@ void ps_add8440cf50f6a8e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45003,7 +45012,7 @@ void ps_dc8a14ed76b1db24_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -45012,7 +45021,7 @@ void ps_dc8a14ed76b1db24_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -45069,7 +45078,7 @@ void ps_dc8a14ed76b1db24_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45094,7 +45103,7 @@ void ps_9d9c2c0ca547e904_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -45103,7 +45112,7 @@ void ps_9d9c2c0ca547e904_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -45167,7 +45176,7 @@ void ps_9d9c2c0ca547e904_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -45192,7 +45201,7 @@ void ps_91e05919774910b6_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -45201,7 +45210,7 @@ void ps_91e05919774910b6_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -45261,7 +45270,7 @@ void ps_91e05919774910b6_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45286,7 +45295,7 @@ void ps_d857c8b4363ee711_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -45295,7 +45304,7 @@ void ps_d857c8b4363ee711_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -45362,7 +45371,7 @@ void ps_d857c8b4363ee711_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -45387,7 +45396,7 @@ void ps_c20a7d29f53e0947_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -45396,7 +45405,7 @@ void ps_c20a7d29f53e0947_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -45454,7 +45463,7 @@ void ps_c20a7d29f53e0947_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45479,7 +45488,7 @@ void ps_9d1d307c141a9437_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -45488,7 +45497,7 @@ void ps_9d1d307c141a9437_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -45553,7 +45562,7 @@ void ps_9d1d307c141a9437_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -45578,7 +45587,7 @@ void ps_8304319670e53d1b_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -45587,7 +45596,7 @@ void ps_8304319670e53d1b_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _TintColor.w;
   r1.x = r1.x ? r1.y : _TintColor.w;
@@ -45648,7 +45657,7 @@ void ps_8304319670e53d1b_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45673,7 +45682,7 @@ void ps_2c54a23c970cec4c_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -45682,7 +45691,7 @@ void ps_2c54a23c970cec4c_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _TintColor.w;
   r0.y = r0.y ? r0.z : _TintColor.w;
@@ -45750,7 +45759,7 @@ void ps_2c54a23c970cec4c_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -45773,7 +45782,7 @@ void ps_a491367f75cd68bd_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -45815,7 +45824,7 @@ void ps_a491367f75cd68bd_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45839,7 +45848,7 @@ void ps_2a8f85c08bd1a901_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -45870,7 +45879,7 @@ void ps_2a8f85c08bd1a901_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -45889,7 +45898,7 @@ void ps_2a8f85c08bd1a901_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45912,7 +45921,7 @@ void ps_d0c27ebf8954c8ed_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -45957,7 +45966,7 @@ void ps_d0c27ebf8954c8ed_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -45981,7 +45990,7 @@ void ps_e61b1993b49f947a_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -46015,7 +46024,7 @@ void ps_e61b1993b49f947a_impl(
   r0.xyz = -r1.xyz + r0.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -46034,7 +46043,7 @@ void ps_e61b1993b49f947a_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46057,7 +46066,7 @@ void ps_39481afad8dea355_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -46100,7 +46109,7 @@ void ps_39481afad8dea355_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46124,7 +46133,7 @@ void ps_3dcf999cb6566012_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -46156,7 +46165,7 @@ void ps_3dcf999cb6566012_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -46175,7 +46184,7 @@ void ps_3dcf999cb6566012_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46198,7 +46207,7 @@ void ps_bcbcbcfd3d6257f8_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -46244,7 +46253,7 @@ void ps_bcbcbcfd3d6257f8_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46268,7 +46277,7 @@ void ps_b49b9259b4cccbb5_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -46303,7 +46312,7 @@ void ps_b49b9259b4cccbb5_impl(
   r0.xyz = r0.xyz * r1.xyz + -r2.xyz;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r2.xyz;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -46322,7 +46331,7 @@ void ps_b49b9259b4cccbb5_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46347,7 +46356,7 @@ void ps_4493d99f229326d2_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -46356,7 +46365,7 @@ void ps_4493d99f229326d2_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -46401,7 +46410,7 @@ void ps_4493d99f229326d2_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46426,7 +46435,7 @@ void ps_bebc4afae535b4dc_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -46435,7 +46444,7 @@ void ps_bebc4afae535b4dc_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -46487,7 +46496,7 @@ void ps_bebc4afae535b4dc_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -46512,7 +46521,7 @@ void ps_ba0715d7c74a771c_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -46521,7 +46530,7 @@ void ps_ba0715d7c74a771c_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -46569,7 +46578,7 @@ void ps_ba0715d7c74a771c_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46594,7 +46603,7 @@ void ps_9d669f0d8cb042fd_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -46603,7 +46612,7 @@ void ps_9d669f0d8cb042fd_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -46658,7 +46667,7 @@ void ps_9d669f0d8cb042fd_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -46683,7 +46692,7 @@ void ps_0a75d0db3974d87e_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -46692,7 +46701,7 @@ void ps_0a75d0db3974d87e_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -46738,7 +46747,7 @@ void ps_0a75d0db3974d87e_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46763,7 +46772,7 @@ void ps_a8d543f752c3b643_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -46772,7 +46781,7 @@ void ps_a8d543f752c3b643_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -46825,7 +46834,7 @@ void ps_a8d543f752c3b643_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -46850,7 +46859,7 @@ void ps_730ce7ac45ab782d_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -46859,7 +46868,7 @@ void ps_730ce7ac45ab782d_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -46908,7 +46917,7 @@ void ps_730ce7ac45ab782d_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -46933,7 +46942,7 @@ void ps_6dc0e25957ac6bee_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -46942,7 +46951,7 @@ void ps_6dc0e25957ac6bee_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -46998,7 +47007,7 @@ void ps_6dc0e25957ac6bee_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -47021,7 +47030,7 @@ void ps_b135d6b7dd4e809d_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47075,7 +47084,7 @@ void ps_b135d6b7dd4e809d_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47099,7 +47108,7 @@ void ps_01a0dab351568708_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47142,7 +47151,7 @@ void ps_01a0dab351568708_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -47161,7 +47170,7 @@ void ps_01a0dab351568708_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47184,7 +47193,7 @@ void ps_7617ebbc46d0aa4b_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47241,7 +47250,7 @@ void ps_7617ebbc46d0aa4b_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47265,7 +47274,7 @@ void ps_7d6aa200e1b2bc56_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47311,7 +47320,7 @@ void ps_7d6aa200e1b2bc56_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -47330,7 +47339,7 @@ void ps_7d6aa200e1b2bc56_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47353,7 +47362,7 @@ void ps_45f94ef74c2f9c2f_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47408,7 +47417,7 @@ void ps_45f94ef74c2f9c2f_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47432,7 +47441,7 @@ void ps_0c9922e6caa03e91_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47476,7 +47485,7 @@ void ps_0c9922e6caa03e91_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -47495,7 +47504,7 @@ void ps_0c9922e6caa03e91_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47518,7 +47527,7 @@ void ps_1b78f331d73c0446_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47576,7 +47585,7 @@ void ps_1b78f331d73c0446_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47600,7 +47609,7 @@ void ps_9414ca4f4f3522bc_impl(
   float4 fDest;
 
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r0.w = v1.w * r0.w;
   r0.w = _BiomeVfx.w * r0.w;
   r1.x = cmp(r0.w < 0.00999999978);
@@ -47647,7 +47656,7 @@ void ps_9414ca4f4f3522bc_impl(
   r0.xyz = r0.xyz * r1.xxx + -r1.yzw;
   r0.xyz = _MinFOWInfluence.xxx * r0.xyz + r1.yzw;
   r1.xy = v6.xy / v6.ww;
-  r1.xyzw = _CameraDepthTexture2.Sample(sampler_CameraDepthTexture2, r1.xy).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_CameraDepthTexture2, sampler_CameraDepthTexture2, r1.xy).xyzw;
   r1.x = _ZBufferParams.z * r1.x + _ZBufferParams.w;
   r1.x = 1 / r1.x;
   r1.x = -v6.z + r1.x;
@@ -47666,7 +47675,7 @@ void ps_9414ca4f4f3522bc_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47691,7 +47700,7 @@ void ps_2a78e2b047f6fa9a_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -47700,7 +47709,7 @@ void ps_2a78e2b047f6fa9a_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -47757,7 +47766,7 @@ void ps_2a78e2b047f6fa9a_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47782,7 +47791,7 @@ void ps_5aed7bdf4ef0e555_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -47791,7 +47800,7 @@ void ps_5aed7bdf4ef0e555_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -47855,7 +47864,7 @@ void ps_5aed7bdf4ef0e555_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -47880,7 +47889,7 @@ void ps_d78ba3ca9190d37b_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -47889,7 +47898,7 @@ void ps_d78ba3ca9190d37b_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -47949,7 +47958,7 @@ void ps_d78ba3ca9190d37b_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -47974,7 +47983,7 @@ void ps_1c873a2050d959f8_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -47983,7 +47992,7 @@ void ps_1c873a2050d959f8_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -48050,7 +48059,7 @@ void ps_1c873a2050d959f8_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -48075,7 +48084,7 @@ void ps_400dd3bbb0585503_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -48084,7 +48093,7 @@ void ps_400dd3bbb0585503_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -48142,7 +48151,7 @@ void ps_400dd3bbb0585503_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -48167,7 +48176,7 @@ void ps_4d013bfc579946e6_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -48176,7 +48185,7 @@ void ps_4d013bfc579946e6_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -48241,7 +48250,7 @@ void ps_4d013bfc579946e6_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -48266,7 +48275,7 @@ void ps_b2913ff4a1a887b2_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.x = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.x = 1 / r0.x;
   r0.y = w2.x / w2.y;
@@ -48275,7 +48284,7 @@ void ps_b2913ff4a1a887b2_impl(
   r0.x = cmp(r0.x < r0.y);
   clip(r0.x != 0 ? -1 : 1);
   r0.xy = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r0.xyzw = _MainTex.Sample(sampler_MainTex, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.xy).xyzw;
   r1.x = cmp(0.5 < _AlphaFix);
   r1.y = 5 * _BiomeVfx.w;
   r1.x = r1.x ? r1.y : _BiomeVfx.w;
@@ -48336,7 +48345,7 @@ void ps_b2913ff4a1a887b2_impl(
   r2.zw = r3.xy * float2(8,1.23076928) + r2.zw;
   r2.y = r2.y ? r2.z : r2.w;
   r1.z = r2.x ? r1.w : r2.y;
-  r1.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r1.xyz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r1.xyz).xyzw;
   o0.xyz = r0.xyz * r1.www + r1.xyz;
   o0.w = _StippleAlpha * r0.w;
   return;
@@ -48361,7 +48370,7 @@ void ps_7a59c4ad0d22aa9d_impl(
   float4 fDest;
 
   r0.xy = v6.xy / v6.ww;
-  r0.xyzw = _DepthDownsampleVFX.Sample(sampler_DepthDownsampleVFX, r0.xy).xyzw;
+  r0.xyzw = SAMPLE_TEXTURE2D(_DepthDownsampleVFX, sampler_DepthDownsampleVFX, r0.xy).xyzw;
   r0.y = _ZBufferParams.x * r0.x + _ZBufferParams.y;
   r0.y = 1 / r0.y;
   r0.z = w2.x / w2.y;
@@ -48370,7 +48379,7 @@ void ps_7a59c4ad0d22aa9d_impl(
   r0.y = cmp(r0.y < r0.z);
   clip(r0.y != 0 ? -1 : 1);
   r0.yz = v2.xy * _MainTex_ST.xy + _MainTex_ST.zw;
-  r1.xyzw = _MainTex.Sample(sampler_MainTex, r0.yz).xyzw;
+  r1.xyzw = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, r0.yz).xyzw;
   r0.y = cmp(0.5 < _AlphaFix);
   r0.z = 5 * _BiomeVfx.w;
   r0.y = r0.y ? r0.z : _BiomeVfx.w;
@@ -48438,7 +48447,7 @@ void ps_7a59c4ad0d22aa9d_impl(
   r3.xy = r3.zw * float2(8,1.23076928) + r3.xy;
   r0.w = r0.w ? r3.x : r3.y;
   r2.z = r0.z ? r0.y : r0.w;
-  r2.xyzw = _FogIntegration3D.Sample(sampler_FogIntegration3D, r2.xyz).xyzw;
+  r2.xyzw = SAMPLE_TEXTURE3D(_FogIntegration3D, sampler_FogIntegration3D, r2.xyz).xyzw;
   o0.xyz = r1.xyz * r2.www + r2.xyz;
   o0.w = _StippleAlpha * r0.x;
   return;
@@ -53562,7 +53571,7 @@ fout frag(v2f i)
 #endif
 	return r;
 }
-			ENDCG
+			ENDHLSL
 		}
 	}
 }
