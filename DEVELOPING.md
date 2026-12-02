@@ -16,7 +16,6 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | `setup/to_webm.py`, `setup/repair_videoclips.py` | Old-project repairs a modder runs by hand with the Editor closed: `.m4v` billboard clips to VP8 `.webm` keeping each GUID; and clips extracted before the media-staging fix (KFIX5), whose media is put back under the clip's GUID, the urban scenes repointed, then converted. Both are idempotent. | modder |
 | `setup/shader-set.tsv` | The kit's HBS shader set (75 rows: path, size, sha256, GUID, shader name, reason). The set is the kit's; sizes, hashes and names are rewritten by the UCU sync. | kit developer |
 | `Shaders/Resources/hbs-shaders/`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/` | UCU's recovered HBS shaders (URP versions), the URP feature shaders and bundle shims, the `BTUrp*.hlsl` includes and the feature computes. Synced from UCU (below), includes pointing at `Packages/com.ucu.mapkit/Shaders/URP/`. | Unity |
-| `Shaders/retail-shader-variants.tsv` | The retail variant list shipped beside the recovered shaders (the Unity 6 BiRP data). The Unity 7 kit's `Editor/KitShaderVariantStripper.cs` uses UCU's URP keyword tables instead (in the file, no data file), so nothing reads this table in the Unity 7 kit; it stays as shipped data. | Unity |
 | `UCU-SYNC.tsv` | The UCU commit the synced files came from, and each synced file's size and sha256. | UCU sync |
 | `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
 | `assetripper-patches/` | Mapkit Asset Manager: AssetRipper 1.3.14 plus the kit's patches (stable GUIDs). Built by the user; the kit makes no network call. | user, once |
@@ -29,10 +28,10 @@ file and the UCU commit it came from.
 
 - **Edit them in UCU, not here.** The next sync overwrites a synced file and deletes one it no longer writes. Everything
   else here (Editor code, `Loader~`, setup, docs) is the kit's own and is edited here.
-- **What syncs:** the paths in `UCU-SYNC.tsv`: `Shaders/Resources/hbs-shaders/` with `setup/shader-set.tsv` and
-  `Shaders/retail-shader-variants.tsv`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/`, `setup/URP~/`,
+- **What syncs:** the paths in `UCU-SYNC.tsv`: `Shaders/Resources/hbs-shaders/` with `setup/shader-set.tsv`,
+  `Shaders/Resources/urp-shaders/`, `Shaders/URP/`, `setup/URP~/`,
   `setup/urp-script-guids.tsv` and `setup/ProjectSettings~/TagManager.asset`. Adding a file is a request to the UCU side.
-- **When:** after a UCU change to a synced file (a shader, its GUID, the variant table, an include, a URP asset, the layer
+- **When:** after a UCU change to a synced file (a shader, its GUID, an include, a URP asset, the layer
   table) passes UCU's own checks, and when the kit asks for a new file. A sync is one commit on `unity7`, "Sync from UCU <sha>".
 - **Pull requests:** a pull request here is reviewed and merged here. One that changes a synced file is copied back into UCU
   first (the contributor is credited there), or the next sync undoes it.
