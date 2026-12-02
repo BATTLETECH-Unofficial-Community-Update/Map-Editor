@@ -399,7 +399,7 @@ By hand:
    Test Map in UCU builds and copies it for you. For another UCU install, build it again from `Loader~` with the .NET SDK:
 
    ```
-   dotnet build -c Release "-p:ManagedDir=<UCU>\BattleTech_Data\Managed" "-p:HarmonyDll=<UCU>\Mods\ModTek\lib\0Harmony.dll" -o "<somewhere outside the kit>\MapKitLoader"
+   dotnet build -c Release "-p:ManagedDir=<UCU>\Managed" "-p:HarmonyDll=<UCU>\Mods\ModTek\lib\0Harmony.dll" -o "<somewhere outside the kit>\MapKitLoader"
    ```
 2. Copy `MapKitOutput/<map id>/` into `<UCU>/Mods/`, so you have `<UCU>/Mods/<map id>/mod.json`.
 3. Start UCU, open **Skirmish**, pick the map. Or start it with the map's id as an argument and let `MapKitLoader` do

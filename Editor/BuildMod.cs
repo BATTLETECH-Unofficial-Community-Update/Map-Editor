@@ -56,6 +56,8 @@ namespace UCU.MapKit
         public string Description;
         public string[] DependsOn;
         public ModManifestEntry[] Manifest;
+        // Unity 7 line marker: the Unity 7 MapKitLoader skips a map without it (Unity 6 kit maps do not load in Unity 7 players).
+        public int MapKitUnity = 7;
     }
 
     public class BuildModResult
