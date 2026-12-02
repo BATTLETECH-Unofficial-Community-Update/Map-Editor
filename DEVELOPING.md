@@ -7,38 +7,38 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | Path | What it is | Who runs it |
 |---|---|---|
 | `Editor/` | The kit's Editor scripts (no asmdef: they compile into the project's `Assembly-CSharp-Editor` after setup). | Unity |
-| `setup/setup-project.ps1` | The setup step a modder runs: packages, layer table, `csc.rsp`, `MapKitSetup.cs`, `decompile.ps1`, `fix-artefacts.py`, `block-ns.py`, the kit copy, `deferred-overrides.py`, the `MapKitLoader` build, the first compile. | modder |
-| `setup/deferred-overrides.py` | GraphicsSettings `m_Deferred`, `m_DeferredReflections`, `m_ScreenSpaceShadows` → mode 2 and the kit shaders' GUIDs, the values of UCU's `Project/ProjectSettings/GraphicsSettings.asset`. Refuses unless the kit's `.meta` carries each GUID. Change it when UCU's overrides change. | setup |
-| `setup/MapKitSetup.cs` | Project settings, D3D12 first; the project's name and company (`-Name`, `-Company`; `ProjectSettings/ProjectName.txt` is the title Unity Hub shows). Wrapped in `#if MAPKIT_SETUP` so it never compiles inside the package; setup stages a copy with the define. `setup/kr-open-counts.cs` uses the same guard for a Hera snippet. | setup |
-| `setup/ProjectSettings~/TagManager.asset` | A copy of UCU's `Project/ProjectSettings/TagManager.asset`. Refresh it when UCU's layer table changes. The `~` keeps Unity from importing it inside the package. | setup |
+| `setup/setup-project.ps1` | The setup step a modder runs: packages, layer table, `csc.rsp`, `decompile.ps1`, `fix-artefacts.py`, `block-ns.py`, `urp-assets.py`, `MapKitSetup.cs`, the kit copy, the `MapKitLoader` build, the first compile. | modder |
+| `setup/urp-assets.py` | Copies the synced URP assets (`setup/URP~/*.asset` + `.meta`: `UCU_URP_Asset`, the Deferred+ and portrait renderers, the default volume profile and URP's global settings) into the project's `Assets/URP`, then writes each decompiled `UCU.URP.*` script's `.meta` GUID from `setup/urp-script-guids.tsv`, so the renderer asset's feature list resolves. The data is synced from UCU's Unity 7 game project; the kit needs it synced. Stops when either file is missing. | setup |
+| `setup/MapKitSetup.cs` | Project settings, D3D12 first; the project's name and company (`-Name`, `-Company`; `ProjectSettings/ProjectName.txt` is the title Unity Hub shows). Wrapped in `#if MAPKIT_SETUP` so it never compiles inside the package; setup stages a copy with the define. | setup |
+| `setup/ProjectSettings~/TagManager.asset` | A copy of UCU's `Project/ProjectSettings/TagManager.asset`, kept current by the UCU sync (below). The `~` keeps Unity from importing it inside the package. | setup |
+| `setup/URP~/`, `setup/urp-script-guids.tsv` | UCU's URP pipeline asset, both renderers, `DefaultVolumeProfile` and the URP global settings, with their `.meta`; and the namespace, class and GUID of each UCU URP runtime script. Synced from UCU (below). | setup |
 | `setup/*.py`, `setup/*.ps1` called by `Editor/RetailExtraction.cs` | The extraction chain (stage, export, embed, cut, import, delete). | Extract Retail Maps |
 | `setup/to_webm.py`, `setup/repair_videoclips.py` | Old-project repairs a modder runs by hand with the Editor closed: `.m4v` billboard clips to VP8 `.webm` keeping each GUID; and clips extracted before the media-staging fix (KFIX5), whose media is put back under the clip's GUID, the urban scenes repointed, then converted. Both are idempotent. | modder |
-| `setup/install_shaders.py`, `setup/shader-set.tsv` | Copies UCU's recovered shaders from a UCU checkout into `Shaders/` (SHD1). Needs the UCU repo. | kit developer |
-| `Shaders/retail-shader-variants.tsv` | The retail variant list shipped beside the recovered shaders; `Editor/KitShaderVariantStripper.cs` reads it. | Unity |
-| `Loader~/` | `MapKitLoader` source (targets net10.0; references `Assembly-CSharp`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` from the UCU install's `Managed` folder, and ModTek's `Mods/ModTek/lib/0Harmony.dll`; framework references come from the .NET SDK's net10.0 pack). Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
-| `setup/publish-kit.ps1` | Publishes the kit: `git archive` of HEAD's `tools/map-kit`, minus the developer-only files below, plus `MANIFEST.tsv` (commit, tree, each file's size and sha256). Refuses a dirty `tools/map-kit`. | kit developer |
+| `setup/shader-set.tsv` | The kit's HBS shader set (75 rows: path, size, sha256, GUID, shader name, reason). The set is the kit's; sizes, hashes and names are rewritten by the UCU sync. | kit developer |
+| `Shaders/Resources/hbs-shaders/`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/` | UCU's recovered HBS shaders (URP versions), the URP feature shaders and bundle shims, the `BTUrp*.hlsl` includes and the feature computes. Synced from UCU (below), includes pointing at `Packages/com.ucu.mapkit/Shaders/URP/`. | Unity |
+| `Shaders/retail-shader-variants.tsv` | The retail variant list shipped beside the recovered shaders (the Unity 6 BiRP data). The Unity 7 kit's `Editor/KitShaderVariantStripper.cs` uses UCU's URP keyword tables instead (in the file, no data file), so nothing reads this table in the Unity 7 kit; it stays as shipped data. | Unity |
+| `UCU-SYNC.tsv` | The UCU commit the synced files came from, and each synced file's size and sha256. | UCU sync |
+| `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
 | `assetripper-patches/` | Mapkit Asset Manager: AssetRipper 1.3.14 plus the kit's patches (stable GUIDs). Built by the user; the kit makes no network call. | user, once |
 
-## Developer-only files in `setup/` (left out of the published kit)
+## Files synced from UCU
 
-These need a UCU checkout (`tools/UcuPaths.ps1`, `tools/hera-call.ps1`, `tools/editor-lease.ps1`, git) or serve only its agent
-harness, and are not part of a modder's route. `setup/publish-kit.ps1` deletes exactly these from what it publishes (its
-`$exclude` list; it refuses when one is missing, so the list and this section stay current):
+The kit draws its shaders and render settings from UCU (BTUCU-Internal, a private repository). They arrive one way, UCU →
+this repository's `unity7` branch, through UCU's `tools/map-kit-dev/sync-map-editor.ps1`; `UCU-SYNC.tsv` lists every synced
+file and the UCU commit it came from.
 
-- `batch-unity.ps1`: one blocking batch run on a kit project (Unity path from `UcuPaths.ps1`).
-- `hx.ps1`: a Hera call on a kit Editor through `tools/hera-call.ps1`.
-- `kr-chain.ps1`, `kr-open-counts.cs`, `kr-open-counts-req.py`: the KR extraction chain run outside the picker
-  (`UcuPaths.ps1`, `hera-call.ps1`), and the per-scene open counts it takes through a Hera exec request (GameObjects,
-  missing scripts, null meshes, errors).
-- `refresh-kit-package.ps1`: installs `git archive HEAD tools/map-kit` into a kit project through a compile gate, and puts
-  the old package back when the gate fails (`editor-lease.ps1`, `batch-unity.ps1`).
-- `install_shaders.py`: copies UCU's recovered shaders from a UCU checkout's `Project/Assets` into `Shaders/`.
-- `publish-kit.ps1`: needs git and the repository.
-- `task-wait.ps1`: waits for a Hera exec operation on a kit Editor to reach a terminal state, with the log guard (agent harness).
+- **Edit them in UCU, not here.** The next sync overwrites a synced file and deletes one it no longer writes. Everything
+  else here (Editor code, `Loader~`, setup, docs) is the kit's own and is edited here.
+- **What syncs:** the paths in `UCU-SYNC.tsv`: `Shaders/Resources/hbs-shaders/` with `setup/shader-set.tsv` and
+  `Shaders/retail-shader-variants.tsv`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/`, `setup/URP~/`,
+  `setup/urp-script-guids.tsv` and `setup/ProjectSettings~/TagManager.asset`. Adding a file is a request to the UCU side.
+- **When:** after a UCU change to a synced file (a shader, its GUID, the variant table, an include, a URP asset, the layer
+  table) passes UCU's own checks, and when the kit asks for a new file. A sync is one commit on `unity7`, "Sync from UCU <sha>".
+- **Pull requests:** a pull request here is reviewed and merged here. One that changes a synced file is copied back into UCU
+  first (the contributor is credited there), or the next sync undoes it.
 
-Kept although they name UCU paths: `kr-collect.py` (reads only the kit's own extraction logs), `preview_assets.py`
-(`import_closure.py` imports its functions; only its command line takes a UCU checkout), `shader-set.tsv` (data: the
-shipped shader set with sizes, hashes and GUIDs), and comments that cite `.hermes/` records.
+The kit's developer tooling that needs a UCU checkout (batch and Hera helpers, the KR chain, `refresh-kit-package.ps1`,
+`install_shaders.py`) lives in UCU's `tools/map-kit-dev/` and is not part of this repository.
 
 ## Driving a kit Editor from an agent
 
@@ -57,21 +57,20 @@ shipped shader set with sizes, hashes and GUIDs), and comments that cite `.herme
 
 ## Testing a package change
 
-The package is tested from a `publish-kit.ps1` folder alone, outside any checkout, so nothing can lean on the repo (for
-uncommitted work, commit it in a scratch clone and publish from there, never on main): a fresh 6000.6.11f1 project
+The package is tested from a `git archive` of a commit of this repository, outside any checkout, so nothing can lean on a
+repo (for uncommitted work, commit it in a scratch clone and archive that): a fresh 7000.0.0a23 project
 (`Unity.exe -batchmode -quit -createProject <folder>`), `setup/setup-project.ps1` against a UCU install with `Mods\ModTek`
-and a retail install, the batch compile (0 `error CS`, exit 0), the read-backs (graphics APIs D3D12 first; `ProjectName.txt`; the three
-deferred overrides in `GraphicsSettings.asset`), `MapKitLoader` built and its Init in a player's ModTek log, one extraction
-of a `tundraFrozen` map, then **New Map from Template** and Map Check 0. The agents' harness for it is
+and a retail install, the batch compile (0 `error CS`, exit 0), the read-backs (graphics APIs D3D12 first; `ProjectName.txt`;
+the URP pipeline asset on `GraphicsSettings` and on every quality level; standalone static batching off; the mesh buffer
+target Raw; the Deferred+ renderer's feature list with no missing script), `MapKitLoader` built and its Init in a player's
+ModTek log, one extraction of a `tundraFrozen` map, then **New Map from Template** and Map Check 0. The agents' harness for it is
 `tools/build-probe/map-kit-package-leg.ps1` (in the UCU repository, not in the kit).
 
 ## Shader coverage (from the SHD0 census)
 
 `BattleTech Mech Standard` (dropships; 58 of the game's 94 scenes reach it) and `BattleTech/VFX/Additive` (4
-map scenes) ship in `Shaders/Resources/hbs-shaders/` as build-only imports: UCU's `Project/Assets` holds no copy of either (the
-G8 bundle build imports them temporarily), so `setup/install_shaders.py` keeps the kit's own files (the rows of
-`setup/shader-set.tsv` with reason `build-only-import`, checked against the list) and reads their keyword rows from
-`setup/build-only-variants.tsv`. `BattleTech/VFX/VFX-Deferred` (14
+map scenes) ship as UCU's URP bundle shims in `Shaders/Resources/urp-shaders/BundleShims/` (the Unity 6 kit carried its own
+build-only copies). `BattleTech/VFX/VFX-Deferred` (14
 materials in 7 Flashpoint maps; `vfx/bt-vfx-deferred.shader`) and `HBS/Horizon Displacement` (Power Structure;
 `hbs_horizon_displacement.shader`) ship in `Shaders/Resources/hbs-shaders/` and `setup/shader-set.tsv` (added in a3e544be0).
 The other 33 shaders the kit does not carry belong to the SimGame, space, starmap and portrait scenes. `setup/import_closure.py` points each extracted material at the kit's shaders
