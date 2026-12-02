@@ -107,6 +107,10 @@ def rewrite_ugui(path):
 SHADER_MAP = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shader-map.tsv')
 BUILTIN = '0000000000000000'
 
+# GUIDs of the kit's Unity 6 copies of these shaders, which the Unity 7 kit replaced with UCU's URP versions (Shaders/Resources/
+# urp-shaders/BundleShims): materials imported before that still name them, so `bind shaders` points them at the current GUID.
+RETIRED = {'b874ca317bb9a3e4a9f10f4cc5406ac0': 'BattleTech Mech Standard', 'b1cb218ebae73554da5394e9f3a79cbe': 'BattleTech/VFX/Additive'}
+
 
 def shader_map():
     """(name -> UCU GUID, Mapkit Asset Manager GUID -> UCU GUID, MAM GUID -> name), from shader-map.tsv; only shaders the kit ships bind."""
@@ -116,6 +120,8 @@ def shader_map():
             names[r['mam_guid']] = r['name']
             if r['state'] == 'kit':
                 by_name[r['name']] = r['ucu_guid']; by_mam[r['mam_guid']] = r['ucu_guid']
+    for g, n in RETIRED.items():
+        by_mam[g] = by_name[n]; names[g] = n
     return by_name, by_mam, names
 
 
