@@ -2,7 +2,7 @@
 # Target player release: UCU 3.0.0-2A (built from that commit)
 # Edit these in UCU, not here: the next sync overwrites them. path	bytes	sha256
 setup/ProjectSettings~/TagManager.asset	1075	51176dc0b3f4c1e2795dfbfd52b2a6580c330ae02ff16599cccb337fc73dd547
-setup/shader-set.tsv	13675	9b49fa15ace4f9247b640fcfb75fffadae6bc8dd982f5eef77063d487f6c7f2f
+setup/shader-set.tsv	14003	a7484e60d55ee1f19cd3326c6ccabe8298522fb561622de9038f59cb9caad9e3
 setup/URP~/DefaultVolumeProfile.asset	8388	f641e8fd661362765a65811de73a29350ce9efbb2ee03559d69419e2994ac1f0
 setup/URP~/DefaultVolumeProfile.asset.meta	189	0b43e4b94d5f88ae6214f647c9bf7a55c3d8ae051fe9e6f2c59ad4f51eafe18a
 setup/URP~/UCU_DeferredPlus_Renderer.asset	8724	28321fa339f7f06cf7d7ea6caa62213943493d5d922b8e29288042f17cec7dfe
@@ -138,6 +138,10 @@ Shaders/Resources/hbs-shaders/terrain/bt-terrain-farpass.shader	6907	5adcba54792
 Shaders/Resources/hbs-shaders/terrain/bt-terrain-farpass.shader.meta	230	4cfd126617e10765b5fcedbfa3811d96abf715b2cd686392bca6d86795e02e91
 Shaders/Resources/hbs-shaders/terrain/bt-terrain-firstpass.shader	6825	2e33cd705af32cdb366dbd1597fcb5503c6ce647d42a1b61667132ae3064fa75
 Shaders/Resources/hbs-shaders/terrain/bt-terrain-firstpass.shader.meta	230	c3ebda6883f2fa3a7e93f952946f81d19aa1250012a6f4f22765e0c74da0698c
+Shaders/Resources/hbs-shaders/unlit_texalphaascolor.shader	3217	5d868a58ef3c8d782ba4d09e03e2c3fa6416224df47fa6e4eba365282e16c06d
+Shaders/Resources/hbs-shaders/unlit_texalphaascolor.shader.meta	230	92ceee20f099aeba42705fb90ca6473a1eb927101e0699b90112dd3f1eeaf19a
+Shaders/Resources/hbs-shaders/unlit_texwithmask.shader	3213	3ca8e81359fbdd0394b7b1712e88a73309a760e48f475b1666eeb197a5f53061
+Shaders/Resources/hbs-shaders/unlit_texwithmask.shader.meta	230	8f84c34e6123116f6f344fe2efa1ab6b9c44a3fabf56679cc729dd83b4c8a097
 Shaders/Resources/hbs-shaders/urban/bt-building.shader	12796	e1127818e0a0840ff242adaf6c86de84e82d7682fb864714ba1c7d892a48e05f
 Shaders/Resources/hbs-shaders/urban/bt-building.shader.meta	230	34f69116b4c6a12ed647092f6f18414aab9c4f45a533d1bd9419d0ebd208b692
 Shaders/Resources/hbs-shaders/urban/bt-urbancloth.shader	17021	6964eae3541ecce7594279b872a1d6cf34d3ff3f72bb89222e0618311ea4d46a
