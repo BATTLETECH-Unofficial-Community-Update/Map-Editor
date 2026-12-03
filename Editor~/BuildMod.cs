@@ -201,11 +201,22 @@ namespace UCU.MapKit
         // 20261122/report.md). The map data was exported at step 2 from the scene with its masks, so it is unchanged.
         // The scene file is copied aside, the component is removed and saved only for the build, and the original bytes
         // are put back in finally: the bundled scene keeps its path and name, and the modder's scene is untouched.
+        // When the Editor dies during the build (killed, crashed), finally never runs and the stripped scene stays on disk
+        // (mapkit-urp-p3m, MIDWAY, 2026-12-02). The backup and a .path file beside it then restore the scene on the next
+        // Editor load, and before the next Build Mod takes a new backup, so a second run never backs up the stripped scene.
         static int BuildBundleWithoutDesignMasks(string scenePath, string map, string bundleDir)
         {
+            RestoreInterruptedBuilds();
             var full = Path.Combine(Path.GetDirectoryName(Application.dataPath), scenePath);
             var backup = Path.Combine(Path.GetDirectoryName(Application.dataPath), "MapKitOutput", map + ".scene-backup");
-            File.Delete(backup); File.Copy(full, backup); // delete, then copy: never write through a hard link
+            // A backup still here names no scene (left by a kit before the .path file): by its name it is this map's, and it holds
+            // the intact scene, so it is put back, never replaced by the stripped copy on disk.
+            if (File.Exists(backup)) Restore(backup, scenePath);
+            // .path first, then the backup under a temporary name moved into place: a kill at any point leaves either no backup or
+            // a complete one that names its scene.
+            File.WriteAllText(backup + ".path", scenePath);
+            File.Delete(backup + ".tmp"); File.Copy(full, backup + ".tmp"); // delete, then copy: never write through a hard link
+            File.Move(backup + ".tmp", backup);
             int removed = 0;
             try
             {
@@ -229,11 +240,42 @@ namespace UCU.MapKit
             {
                 KitShaderVariantStripper.BundleMaterialKeywords = null;
                 File.Delete(full); File.Copy(backup, full);
-                File.Delete(backup);
+                File.Delete(backup); File.Delete(backup + ".path");
                 AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceSynchronousImport);
                 EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
             }
             return removed;
+        }
+
+        [InitializeOnLoadMethod]
+        static void RestoreOnLoad() => EditorApplication.delayCall += () => { if (!BuildPipeline.isBuildingPlayer) RestoreInterruptedBuilds(); };
+
+        /// <summary>Puts back every scene a Build Mod left stripped because the Editor died before its finally ran.</summary>
+        public static int RestoreInterruptedBuilds()
+        {
+            var root = Path.GetDirectoryName(Application.dataPath);
+            var dir = Path.Combine(root, "MapKitOutput");
+            if (!Directory.Exists(dir)) return 0;
+            int n = 0;
+            foreach (var backup in Directory.GetFiles(dir, "*.scene-backup"))
+            {
+                var pathFile = backup + ".path";
+                if (!File.Exists(pathFile)) { Debug.LogWarning($"UCU Map Kit: {backup} is left from an interrupted Build Mod but names no scene; copy it over the map's scene by hand."); continue; }
+                Restore(backup, File.ReadAllText(pathFile).Trim());
+                n++;
+            }
+            return n;
+        }
+
+        static void Restore(string backup, string scenePath)
+        {
+            var full = Path.Combine(Path.GetDirectoryName(Application.dataPath), scenePath);
+            File.Delete(full); File.Copy(backup, full);
+            File.Delete(backup); File.Delete(backup + ".path");
+            AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceSynchronousImport);
+            // The Editor may have reopened the stripped scene at launch; reload it so a later save cannot write the stripped copy back.
+            if (SceneManager.GetActiveScene().path == scenePath) EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            Debug.LogWarning($"UCU Map Kit: restored {scenePath} with its design masks: a Build Mod was interrupted before it could put the scene back.");
         }
 
         /// <summary>What step 4 builds: the scene bundle, plus the map's mood bundle when it has moods (Moods.cs). Unity refuses a
