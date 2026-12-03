@@ -216,11 +216,18 @@ namespace UCU.MapKit
                     removed++;
                 }
                 EditorSceneManager.SaveScene(scene);
-                if (BuildPipeline.BuildAssetBundles(bundleDir, BundleBuilds(scenePath, map), BuildAssetBundleOptions.UncompressedAssetBundle, BuildTarget.StandaloneWindows64) == null)
+                var builds = BundleBuilds(scenePath, map);
+                // The game's VFX shaders are trimmed to the material keywords this bundle's own materials enable (KitShaderVariantStripper).
+                var mats = AssetDatabase.GetDependencies(builds.SelectMany(b => b.assetNames).ToArray(), true)
+                    .Where(p => p.EndsWith(".mat", StringComparison.OrdinalIgnoreCase)).Select(AssetDatabase.LoadAssetAtPath<Material>);
+                KitShaderVariantStripper.BundleMaterialKeywords = KitShaderVariantStripper.MaterialOnlyKeywordsIn(mats);
+                Debug.Log($"[KitVariants] {map}: bundle materials enable [{string.Join(", ", KitShaderVariantStripper.BundleMaterialKeywords.OrderBy(k => k))}] of the material-only VFX keywords");
+                if (BuildPipeline.BuildAssetBundles(bundleDir, builds, BuildAssetBundleOptions.UncompressedAssetBundle, BuildTarget.StandaloneWindows64) == null)
                     throw new InvalidOperationException("BuildPipeline.BuildAssetBundles returned no manifest; the Console lines above it say why.");
             }
             finally
             {
+                KitShaderVariantStripper.BundleMaterialKeywords = null;
                 File.Delete(full); File.Copy(backup, full);
                 File.Delete(backup);
                 AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceSynchronousImport);

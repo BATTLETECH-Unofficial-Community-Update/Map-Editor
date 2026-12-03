@@ -142,6 +142,40 @@ namespace UCU.MapKit
                 ["Urban/Urban Ground Plate"] = new HashSet<string>(StringComparer.Ordinal) { KwAlphaTestOn },
             };
 
+        // Per-bundle trim of the game's VFX shaders (mapkit-urp-p3m). The kit embeds them in each map bundle, as the DLC bundles do, and
+        // their 13-keyword ladder is about 115k compiles. Six of those keywords are material-only: no C# sets them, only .mat files
+        // enable them (.hermes/reports/mapkit-urp-p3/shader-question.md, keyword census). Build Mod sets BundleMaterialKeywords to the
+        // union of these six that the bundle's own materials enable; a variant needing one outside that union cannot be drawn by the
+        // bundle and is stripped. null (any build that is not Build Mod) trims nothing.
+        static readonly HashSet<string> MaterialOnlyVfxKeywords = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "_BIOME_VFX", "_MULTEMISSIVE", "_STROBE", "_VERTCOLOR", "_VISFOW", "_COUNTEREXPOSURE",
+        };
+        static readonly HashSet<string> GameVfxShaders = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "BattleTech/VFX/Alpha", "BattleTech/VFX/AlphaNoLighting",
+        };
+        public static HashSet<string> BundleMaterialKeywords;
+
+        /// <summary>The material-only VFX keywords the given materials enable (Build Mod's pre-scan).</summary>
+        public static HashSet<string> MaterialOnlyKeywordsIn(IEnumerable<Material> materials)
+        {
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var m in materials)
+                if (m != null)
+                    foreach (var k in m.shaderKeywords)
+                        if (MaterialOnlyVfxKeywords.Contains(k)) used.Add(k);
+            return used;
+        }
+
+        static bool NeedsKeywordOutsideBundle(string shaderName, string[] keywords)
+        {
+            if (BundleMaterialKeywords == null || !GameVfxShaders.Contains(shaderName)) return false;
+            foreach (var k in keywords)
+                if (MaterialOnlyVfxKeywords.Contains(k) && !BundleMaterialKeywords.Contains(k)) return true;
+            return false;
+        }
+
         public int callbackOrder => 0;
 
         public void OnProcessShader(Shader shader, ShaderSnippetData snippet, IList<ShaderCompilerData> data)
@@ -198,6 +232,8 @@ namespace UCU.MapKit
             int kept = 0;
             for (int i = 0; i < total; i++)
             {
+                if (NeedsKeywordOutsideBundle(shaderName, variantKeywords[i]))
+                    continue;
                 if (ShouldStripVariant(shaderName, variantKeywords[i], stripMac, isGBufferPass, isForwardPass,
                         passDeclaresShadowRecv, passDeclaresAdditionalLights, passDeclaresClusterLightLoop,
                         deadPragmaShader, deadPragmaPass, retailUnusedMat))
