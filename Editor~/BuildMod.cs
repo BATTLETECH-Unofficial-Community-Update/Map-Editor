@@ -104,6 +104,12 @@ namespace UCU.MapKit
                 r.outputDir = Path.Combine(Path.GetDirectoryName(Application.dataPath), "MapKitOutput", r.map);
                 Done(r, step, r.map);
 
+                // A scene an interrupted Build Mod left stripped is put back before Map Check reads it: the stripped scene has no SplatMapInfo and
+                // fails Map Check (mapkit-urp-p3m, MIDWAY, 2026-12-03: a legacy backup with no .path was only restored at step 4, after Map Check).
+                var legacyBackup = Path.Combine(Path.GetDirectoryName(Application.dataPath), "MapKitOutput", r.map + ".scene-backup");
+                if (File.Exists(legacyBackup) && !File.Exists(legacyBackup + ".path")) { Restore(legacyBackup, scenePath); scene = SceneManager.GetActiveScene(); }
+                else if (RestoreInterruptedBuilds() > 0) scene = SceneManager.GetActiveScene();
+
                 step = "2/6 Check and export";
                 // Map Check (UCU Map Kit/Map Check) first: its errors stop the build, its warnings are listed and pass.
                 var check = MapCheck.Run();
@@ -248,7 +254,14 @@ namespace UCU.MapKit
         }
 
         [InitializeOnLoadMethod]
-        static void RestoreOnLoad() => EditorApplication.delayCall += () => { if (!BuildPipeline.isBuildingPlayer) RestoreInterruptedBuilds(); };
+        // An update callback, not delayCall: a backgrounded or minimized Editor (a23, agent runs, a modder with the window behind another) never pumps delayCall,
+        // so the restore never ran after a kill (mapkit-urp-p3m, MIDWAY, 2026-12-03: delayCall 0 of 10 s, update callback 20 ms). It runs on the first update tick.
+        static void RestoreOnLoad()
+        {
+            EditorApplication.CallbackFunction once = null;
+            once = () => { EditorApplication.update -= once; if (!BuildPipeline.isBuildingPlayer) RestoreInterruptedBuilds(); };
+            EditorApplication.update += once;
+        }
 
         /// <summary>Puts back every scene a Build Mod left stripped because the Editor died before its finally ran.</summary>
         public static int RestoreInterruptedBuilds()
