@@ -125,13 +125,33 @@ def shader_map():
     return by_name, by_mam, names
 
 
+# Built-in shaders (unity_builtin_extra, by fileID) that UCU's Unity 7 player replaces with a URP shim it ships
+# (BattleTech-Unity7 tools/shader-recovery/g8-bundle-u7/U7ShaderBundleBuild.cs, ShaderOrigin.BuiltinUrpShim). The kit carries the
+# shims from the UCU sync (Shaders/Resources/urp-shaders/BundleShims); a material on the built-in is magenta under URP.
+BUILTIN_SHIMS = {46: 'standard-urp-shim.shader'}  # Standard (the Region_Occupy markers' Player material)
+SHIM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Shaders', 'Resources', 'urp-shaders', 'BundleShims')
+BUILTIN_REF = re.compile(rb'\{fileID: (\d+), guid: 0000000000000000f000000000000000, type: 0\}')
+
+
+def builtin_shims():
+    """fileID of a built-in shader -> GUID of the kit's URP shim for it."""
+    out = {}
+    for fid, f in BUILTIN_SHIMS.items():
+        with open(os.path.join(SHIM_DIR, f + '.meta'), encoding='utf-8') as h:
+            out[fid] = re.search(r'^guid: ([0-9a-f]{32})', h.read(), re.M).group(1)
+    return out
+
+
 def rewrite_materials(paths, remap):
     """Points the shader reference of each material at UCU's shader. Returns (materials changed, references rewritten, still-unbound shader GUIDs)."""
-    changed = refs = 0; left = collections.Counter()
+    changed = refs = 0; left = collections.Counter(); shims = builtin_shims()
     for p in paths:
         with open(p, 'rb') as h:
             data = h.read()
         new, n = rewrite_shader_refs(data, remap)
+        new, _ = BUILTIN_REF.subn(lambda m: b'{fileID: 4800000, guid: ' + shims[int(m.group(1))].encode() + b', type: 3}'
+                                  if int(m.group(1)) in shims else m.group(0), new)
+        n += sum(1 for m in BUILTIN_REF.finditer(data) if int(m.group(1)) in shims)
         if n:
             with open(p, 'wb') as h:
                 h.write(new)
