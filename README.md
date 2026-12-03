@@ -2,6 +2,8 @@
 
 > **Status: Beta: in development. Requires UCU to use and to play modded maps.**
 
+> **The UCU team's MapKit work is now on the [`unity7`](https://github.com/BATTLETECH-Unofficial-Community-Update/Map-Editor/tree/unity7) branch**, which moves the kit to Unity 7, the Unity version UCU 3.x is built on. This `main` branch is the Unity 6 kit and gets no further updates for now. `unity7` will be merged into `main` once it is stable.
+
 The UCU Map Kit lets you make a new map for BATTLETECH and play a contract on it. It is a set of tools that runs inside
 the Unity Editor (the program BATTLETECH was built with). You build the map in Unity, select a couple of buttons on the menu, and the kit
 writes a mod folder. Copy that folder into your game and the new map shows up in the game.
