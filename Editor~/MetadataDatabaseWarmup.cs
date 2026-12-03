@@ -27,6 +27,15 @@ namespace UCU.MapKit
         static MetadataDatabaseWarmup()
         {
             if (Application.isBatchMode || AssetDatabase.IsAssetImportWorkerProcess()) return;
+            // At once as well, not only in sceneOpening: at Editor start the last open scene is restored without a sceneOpening this
+            // class sees, so a retail map left open reached the constructor first and the preview could not open until a script
+            // reload (mapkit-urp-p3m, MIDWAY, 2026-12-03). Here is the main thread, outside any constructor.
+            if (!EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                done = true;
+                try { RuntimeHelpers.RunClassConstructor(typeof(MetadataDatabase).TypeHandle); }
+                catch (System.Exception e) { Debug.LogError($"UCU Map Kit: MetadataDatabase failed to initialize at load: {e.GetBaseException().Message}"); }
+            }
             EditorSceneManager.sceneOpening += (path, mode) =>
             {
                 if (done || EditorApplication.isPlayingOrWillChangePlaymode) return;

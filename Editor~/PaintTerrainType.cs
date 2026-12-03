@@ -356,7 +356,7 @@ namespace UCU.MapKit
                 if (Pending.Length > 0 && !paths.Any(p => p.EndsWith(".unity", StringComparison.OrdinalIgnoreCase)))
                 {
                     WritePending();
-                    EditorApplication.delayCall += ImportWritten;
+                    NextTick.Run(ImportWritten); // not delayCall: see NextTick.cs
                 }
                 return paths;
             }

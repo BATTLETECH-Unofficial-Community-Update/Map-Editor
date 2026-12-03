@@ -96,12 +96,12 @@ namespace UCU.MapKit
             EditorApplication.playModeStateChanged += s =>
             {
                 if (s == PlayModeStateChange.ExitingEditMode) Close(defer: true);
-                else if (s == PlayModeStateChange.EnteredEditMode) EditorApplication.delayCall += ReopenPending;
+                else if (s == PlayModeStateChange.EnteredEditMode) NextTick.Run(ReopenPending); // not delayCall: see NextTick.cs
             };
             // The scene is going away: nothing of it is kept, so there is nothing to reopen.
             EditorSceneManager.sceneClosing += (s, removing) => { if (!reopening) Close(reopen: false); };
             EditorSceneManager.activeSceneChangedInEditMode += (a, b) => { if (!reopening) Close(); };
-            if (!EditorApplication.isPlayingOrWillChangePlaymode) EditorApplication.delayCall += ReopenPending;
+            if (!EditorApplication.isPlayingOrWillChangePlaymode) NextTick.Run(ReopenPending);
             // The player's per-map Surface Cache GI rule (BTUrpScgiHelper.SyncScgiForActiveScene, which the player runs at every scene
             // load) for the Scene view too: off on a terrain map. Left on, its surface-cache world takes in BTDecal's index-less
             // "Decal Mesh" and the Scene view's first render of the map logs a Render Graph error. Applied before the first render of
