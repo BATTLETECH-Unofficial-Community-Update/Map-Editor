@@ -364,9 +364,18 @@ GBufferFragOutput BTTerrainGBuffer(BTTerrainVaryings input, SurfaceData surfaceD
     BRDFData brdf = InitializeBRDFData(surfaceData, false, false);
     Light mainLight = GetMainLight(inputData.shadowCoord, inputData.positionWS, inputData.shadowMask, true, false);
     MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
-    half3 gi = GlobalIllumination(brdf, (BRDFData)0, 0, inputData.bakedGI, surfaceData.occlusion,
-        inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS,
-        inputData.normalizedScreenSpaceUV, false, true);
+    // u7-drefl-combat-2: the three-way branch of BTUrpCommon.hlsl BTGBufferFragmentSkin (contract there). Retail terrain o3 carries no
+    // sky-AO factor (bt-newterrain-high/-medium/-low/-hightess DEFERRED: _BT_TerrainSky feeds o0.w only; g3occ.tsv), so the combat G3 is
+    // the irradiance alone.
+    half3 gi;
+    if (_BT_DeferredReflectionsOn > 1.5)
+        gi = inputData.bakedGI * INV_PI;
+    else if (_BT_DeferredReflectionsOn > 0.5)
+        gi = inputData.bakedGI * brdf.diffuse * surfaceData.occlusion;
+    else
+        gi = GlobalIllumination(brdf, (BRDFData)0, 0, inputData.bakedGI, surfaceData.occlusion,
+            inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS,
+            inputData.normalizedScreenSpaceUV, false, true);
     half3 lighting = surfaceData.emission + gi;
     return PackGBuffersBRDFData(brdf, inputData, surfaceData.smoothness, lighting,
         surfaceData.occlusion, true, false, true);

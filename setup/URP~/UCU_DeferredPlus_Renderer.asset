@@ -14,6 +14,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTScreenBlurFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: b11b85d6dbcb4b8469c8ce2b4d85faf6, type: 3}
+--- !u!114 &-6798630679375026410
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 427d9f2ba08d4e2099c14c32463d0265, type: 3}
+  m_Name: BTAmbientOcclusionFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTAmbientOcclusionFeature
+  m_Active: 1
+  m_Shader: {fileID: 4800000, guid: 630810a2b2e64b719be24bff75dcc242, type: 3}
 --- !u!114 &-3884855120829343016
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -50,6 +64,21 @@ MonoBehaviour:
     GTAOStepCount: 4
     GTAOSpatialFilter: 0
     GTAODepthSampling: 0
+--- !u!114 &-1256893397846345968
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a99add59d4a844af91c2180f624cc9ca, type: 3}
+  m_Name: BTScreenSpaceReflectionFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTScreenSpaceReflectionFeature
+  m_Active: 1
+  m_Shader: {fileID: 4800000, guid: c870812fb41f1d7469f6cb79f926abdc, type: 3}
+  m_InputsShader: {fileID: 4800000, guid: ee39e5bb418a44bcb2563e88fdefe374, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -86,8 +115,12 @@ MonoBehaviour:
   - {fileID: -9160589354273232470}
   - {fileID: 8648052409759948393}
   - {fileID: 6280623551294101319}
-  m_RendererFeatureMap: 
-  postProcessData: {fileID: 0}
+  - {fileID: 6374770376871878525}
+  - {fileID: 742177273019768459}
+  - {fileID: -6798630679375026410}
+  - {fileID: -1256893397846345968}
+  m_RendererFeatureMap: 8b1eb62e4cbe4c0a1667c7f46a69a6a1l
+  postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
   m_PrepassLayerMask:
     serializedVersion: 2
@@ -132,6 +165,20 @@ MonoBehaviour:
   m_Active: 1
   m_MaterialResolution: 64
   m_Version: 1
+--- !u!114 &742177273019768459
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef570ecf2c8447efabcd42282b11c35d, type: 3}
+  m_Name: BTDeferredReflectionsFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTDeferredReflectionsFeature
+  m_Active: 1
+  m_Shader: {fileID: 4800000, guid: 71855fa0cab548758c308d4e0731436b, type: 3}
 --- !u!114 &3623794134618532338
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -146,6 +193,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTDeferredLightsFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: 0dca4222c3594014493a7d1c9e93cdcb, type: 3}
+  spotCone: {fileID: 2800000, guid: e27986174e8704f4b9b48029824853ef, type: 3}
 --- !u!114 &4893117012914334840
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -203,6 +251,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTSunlightShadowFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: 3dc97864945144f4ba682ae4229e6d20, type: 3}
+--- !u!114 &6374770376871878525
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9bec2ef2415443d41a3cd8a41953612e, type: 3}
+  m_Name: BTElementUIFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTElementUIFeature
+  m_Active: 1
 --- !u!114 &8243034382191083640
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -236,7 +297,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fb9f2fe3baf0e8c46bf390df937e6187, type: 3}
   m_Name: ScreenSpaceReflectionRendererFeature
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.ScreenSpaceReflectionRendererFeature
-  m_Active: 1
+  m_Active: 0
   afterOpaque: 0
 --- !u!114 &8648052409759948393
 MonoBehaviour:

@@ -88,6 +88,8 @@ Shader "BT_Vegetation_LOD"
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _METALLICGLOSSMAP
 			#pragma multi_compile _ _EMISSION
+			// u7-drefl-combat-2: retail's combat G3 carries no occlusion factor here (bt-vegetation_lod: o3 = SH; g3occ.tsv).
+			#define BT_RETAIL_G3_NO_OCCLUSION
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;

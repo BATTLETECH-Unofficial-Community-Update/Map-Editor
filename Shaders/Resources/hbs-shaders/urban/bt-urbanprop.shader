@@ -59,8 +59,12 @@ Shader "Urban/Urban Prop"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
+			// Retail declares _ColorTint in an instancing buffer (UnityInstancing_MyProperties, the recovered DXBC cbuffer in the U6 shader),
+			// so each instanced car/prop keeps its own MaterialPropertyBlock tint (ColorTint.cs); a plain uniform would give one batch one tint.
+			UNITY_INSTANCING_BUFFER_START(MyProperties)
+				UNITY_DEFINE_INSTANCED_PROP(float4, _ColorTint)
+			UNITY_INSTANCING_BUFFER_END(MyProperties)
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
 			half _LightingIntensity, _ScreenIntensity, _LEDIntensity;
@@ -70,7 +74,8 @@ Shader "Urban/Urban Prop"
 				s = (SurfaceData)0;
 				half2 uv = TRANSFORM_TEX(i.uv0, _MainTex);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
-				half3 albedo = tex.rgb * _Color.rgb;
+				// Retail ps (U6 bt-urbanprop.shader, ps_cad2168252882fbe): albedo = _Color * tex * (1 + tex.a * (_ColorTint - 1)); tex.a is the tint mask.
+				half3 albedo = tex.rgb * _Color.rgb * (1.0 + tex.a * (UNITY_ACCESS_INSTANCED_PROP(MyProperties, _ColorTint).rgb - 1.0));
 				half alpha = tex.a * _Color.a;
 				half smoothness = _Glossiness;
 				half metallic = _Metallic;
@@ -80,8 +85,6 @@ Shader "Urban/Urban Prop"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
@@ -147,8 +150,12 @@ Shader "Urban/Urban Prop"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
+			// Retail declares _ColorTint in an instancing buffer (UnityInstancing_MyProperties, the recovered DXBC cbuffer in the U6 shader),
+			// so each instanced car/prop keeps its own MaterialPropertyBlock tint (ColorTint.cs); a plain uniform would give one batch one tint.
+			UNITY_INSTANCING_BUFFER_START(MyProperties)
+				UNITY_DEFINE_INSTANCED_PROP(float4, _ColorTint)
+			UNITY_INSTANCING_BUFFER_END(MyProperties)
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
 			half _LightingIntensity, _ScreenIntensity, _LEDIntensity;
@@ -158,7 +165,8 @@ Shader "Urban/Urban Prop"
 				s = (SurfaceData)0;
 				half2 uv = TRANSFORM_TEX(i.uv0, _MainTex);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
-				half3 albedo = tex.rgb * _Color.rgb;
+				// Retail ps (U6 bt-urbanprop.shader, ps_cad2168252882fbe): albedo = _Color * tex * (1 + tex.a * (_ColorTint - 1)); tex.a is the tint mask.
+				half3 albedo = tex.rgb * _Color.rgb * (1.0 + tex.a * (UNITY_ACCESS_INSTANCED_PROP(MyProperties, _ColorTint).rgb - 1.0));
 				half alpha = tex.a * _Color.a;
 				half smoothness = _Glossiness;
 				half metallic = _Metallic;
@@ -168,8 +176,6 @@ Shader "Urban/Urban Prop"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);

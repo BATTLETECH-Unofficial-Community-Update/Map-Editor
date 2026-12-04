@@ -1068,6 +1068,9 @@ SAMPLER(sampler_FogIntegration3D);
 #define HBS_SLOT_UnityInstancing_MyProperties b10
 #endif
 #endif
+// URP: with INSTANCING_ON, Core.hlsl (UnityInstancing.hlsl) declares UnityDrawCallInfo and UnityInstancing_PerDraw0 (O2W, W2O) itself
+// under the same names the retail bodies read; redeclaring them is a redefinition (u7-bt-standard-instancing).
+#if !UNITY_ANY_INSTANCING_ENABLED
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -1078,6 +1081,7 @@ CBUFFER_START(UnityInstancing_PerDraw0)
 		float4x4 unity_WorldToObjectArray;
 	} unity_Builtins0Array[HBS_INST_COUNT(500)];
 CBUFFER_END
+#endif
 CBUFFER_START(UnityInstancing_MyProperties)
 	struct
 	{

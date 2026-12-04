@@ -11,11 +11,18 @@ struct BTUrpLightGpu
     float4 posRadius;    // xyz = world pos (or Linear segment start p0), w = radius
     float4 colorSpec;    // rgb = linearColor * (I / norm) / 3000, w = contributeSpecular (1 or 0)
     float4 params;       // x = attenuationOffset, y = lightType (0=Point,1=Spot,2=Area,3=Linear), z = spotInnerRatio, w = length
+                         // y = 4: authored Unity Spot Light, no BTLight (x = 1 / range^2; colorSpec = authored radiance; worldToLight = BiRP spot unity_WorldToLight)
     float4 dirShadow;    // xyz = world forward (Linear/Spot), w = URP additional light index for shadow (-1 if none)
     float4x4 worldToLight; // Spot GL.GetGPUProjectionMatrix(proj, false) * worldToCamera
 };
 
 StructuredBuffer<BTUrpLightGpu> _BT_UrpLights;
+// Retail's default spot cookie, "Soft" (128x128 Alpha8, bilinear, clamp) = URP Textures/SpotConeFalloff.png byte for byte, assigned on
+// BTDeferredLightsFeature.spotCone. Whatever format the importer gives it, the alpha is read as dot(sample, _BT_SpotConeMask): C# sets
+// (0,0,0,1) for Alpha8 and (1,0,0,0) for R8 or grey RGB(A). The sampler is inline linear-clamp, not the texture's own settings.
+TEXTURE2D(_BT_SpotCone);
+SAMPLER(sampler_BT_SpotConeLinearClamp);
+float4 _BT_SpotConeMask;
 int _BT_UrpLightCount;
 
 inline float BTPow5(float x)
@@ -163,6 +170,66 @@ float3 BTUrpEvaluateLinearLight(
     return diffuse + specular;
 }
 
+// Retail's authored Unity Spot Light, as lit by the BiRP deferred replacement Hidden/BT-DeferredShading
+// (bt-deferredshading.shader:9002-9017, no-shadow _SPACE twin; the ground twin :763 and the shadowed twins :9766/:10034 carry the
+// same term, the shadowed ones times the shadow product):
+//   x   = d^2 * _LightPos.w                       (_LightPos.w = 1 / range^2)
+//   att = _LightTextureB0.Sample(x).r * _LightTexture0.SampleBias(lc.xy / lc.z, -8).a * (lc.z < 0)   // lc.z < 0 = in front of the light
+//   rad = _LightColor.rgb * att                   (_LightColor = GammaToLinear(light.color * authored intensity): retail runs
+//                                                  m_LightsUseLinearIntensity = False, U6 ProjectSettings/GraphicsSettings.asset:149)
+// No 1/3000, no pi, no 8x: those belong to BTLight records and the URP sun. The Lambert/GGX body that consumes rad is
+// BTUrpEvaluatePointSpotBRDF, the same constants as bt-deferredshading.shader:9166-9227.
+
+// _LightTextureB0: Unity's engine-generated range LUT. URP records the same curve as its Built-in compatible Quadratic falloff
+// (RealtimeLights.hlsl:56-60, 1 / (1 + 25 x) * saturate((1 - x) * 2.7777778)); the BiRP texture's bytes are not in the repo.
+float BTUrpSpotRangeLut(float x)
+{
+    return (1.0 / (1.0 + 25.0 * x)) * saturate((1.0 - x) * 2.7777778);
+}
+
+float3 BTUrpEvaluateAuthoredSpot(
+    BTUrpLightGpu light,
+    float3 posWS,
+    float3 N,
+    float3 V,
+    float3 diffAlbedo,
+    float3 F0,
+    float perceptualRoughness,
+    float skinMask,
+    bool sampleShadows)
+{
+    float3 toPixel = posWS - light.posRadius.xyz;
+    float d2 = dot(toPixel, toPixel);
+    float x = d2 * light.params.x;
+    if (x >= 1.0)
+        return 0.0;
+
+    // BiRP's spot unity_WorldToLight (light.worldToLight, built by UploadLightsForCamera): w = -(distance along the light axis), and the
+    // engine library keeps the term where w < 0 (UnityDeferredLibrary.cginc:168, retail SH:9012-9014 cmp(r5.z < 0)), i.e. in front of the
+    // light; uv = xy / w is the _LightTexture0 coordinate (retail SH:9006-9010 read rows 0, 1 and 3 only). SampleBias(uv, -8) on a 128x128
+    // texture (retail has the full 8-level chain) reads mip 0 unless one pixel spans more than 256 texels (the whole cone smaller than a pixel).
+    // LOD 0 with an inline linear-clamp sampler is the same fetch whatever mips or sampler settings the imported texture has.
+    float4 lc = mul(light.worldToLight, float4(posWS, 1.0));
+    if (lc.w >= 0.0)
+        return 0.0;
+    float cone = dot(SAMPLE_TEXTURE2D_LOD(_BT_SpotCone, sampler_BT_SpotConeLinearClamp, lc.xy / lc.w, 0), _BT_SpotConeMask);
+    float att = BTUrpSpotRangeLut(x) * cone;
+    if (att <= 1e-6)
+        return 0.0;
+
+    float3 L = -toPixel * rsqrt(max(d2, 1e-6));
+    int urpLightIdx = (int)(light.dirShadow.w + (light.dirShadow.w >= 0.0 ? 0.5 : -0.5));
+    if (sampleShadows && urpLightIdx >= 0)
+    {
+        att *= SampleAdditionalLightRealtimeShadow(urpLightIdx, posWS, L, N);
+        if (att <= 1e-6)
+            return 0.0;
+    }
+
+    float3 radiance = light.colorSpec.rgb * att;
+    return BTUrpEvaluatePointSpotBRDF(N, V, L, diffAlbedo, F0, perceptualRoughness, skinMask, radiance, light.colorSpec.w);
+}
+
 float3 EvaluateBTUrpLights(
     float3 posWS,
     float3 N,
@@ -178,10 +245,12 @@ float3 EvaluateBTUrpLights(
         return 0.0;
 
     float3 F0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
-    float3 diffAlbedo = albedo * (1.0 - metallic * 0.96);
+    // Retail's diffuse albedo: albedo * (0.96 - 0.96 * metallic) (bt-deferredshading.shader:9023-9024, bt-drawlights.shader:187).
+    float3 diffAlbedo = albedo * (0.96 - 0.96 * metallic);
     float perceptualRoughness = clamp(1.0 - smoothness, 0.04, 1.0);
 
     float3 accum = 0.0;
+    float3 accumAuthored = 0.0; // retail deferred-shading radiance: outside the bt-drawlights 8x below
     [loop]
     for (int i = 0; i < count; i++)
     {
@@ -191,6 +260,12 @@ float3 EvaluateBTUrpLights(
         if (ltype == 3)
         {
             accum += BTUrpEvaluateLinearLight(light, posWS, N, V, diffAlbedo, F0, perceptualRoughness);
+            continue;
+        }
+
+        if (ltype == 4)
+        {
+            accumAuthored += BTUrpEvaluateAuthoredSpot(light, posWS, N, V, diffAlbedo, F0, perceptualRoughness, skinMask, sampleShadows);
             continue;
         }
 
@@ -247,7 +322,7 @@ float3 EvaluateBTUrpLights(
     }
 
     // Exact retail 8.0x output multiplier (bt-drawlights.shader:602)
-    return max(0.0, 8.0 * accum);
+    return max(0.0, 8.0 * accum + accumAuthored);
 }
 #else
 float3 EvaluateBTUrpLights(

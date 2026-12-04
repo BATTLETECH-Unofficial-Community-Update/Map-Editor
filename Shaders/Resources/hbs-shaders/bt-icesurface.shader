@@ -16,7 +16,8 @@ Shader "Unlit/BT-IceSurface"
 		Pass
 		{
 			Name "UniversalForward"
-			Tags { "LightMode"="UniversalForward" }
+			// Material queue 2460 is opaque: Deferred+ skips UniversalForward there, so the ice never drew (u7-iceplane-forward-opaque; the bt-water mapping).
+			Tags { "LightMode"="UniversalForwardOnly" }
 			ZWrite On
 			Cull Back
 

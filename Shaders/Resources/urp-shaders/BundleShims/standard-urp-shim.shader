@@ -34,6 +34,9 @@ Shader "Standard"
 		LOD 300
 
 		HLSLINCLUDE
+		// u7-drefl-combat-2: retail draws this material with Unity's built-in Standard, whose deferred G3 is diffColor x SH x occlusion +
+		// emission (UnityStandardCore fragDeferred, reflection buffers on), so its combat G3 keeps that form (BTUrpCommon.hlsl contract).
+		#define BT_RETAIL_G3_UNITY_STANDARD
 		#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 		TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;

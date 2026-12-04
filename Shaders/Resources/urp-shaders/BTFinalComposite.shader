@@ -34,6 +34,7 @@ Shader "Hidden/BT-FinalComposite"
             #pragma target 4.5
             #pragma vertex Vert
             #pragma fragment FragToneMapping
+            #pragma multi_compile_fragment _ _PORTRAITCAM
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ACES.hlsl"
@@ -125,6 +126,24 @@ Shader "Hidden/BT-FinalComposite"
                     float3 b = _InternalLutTex.SampleLevel(sampler_InternalLutTex, uv + float2(_InternalLutParams.y, 0), 0).rgb;
                     color = lerp(a, b, frac(slice));
                 }
+                #if defined(_PORTRAITCAM)
+                // u7-portrait-light-port-1: retail renders portraits into Linear ARGB32 RTs and reads them back as sRGB bytes
+                // (PortraitManager.cs:808-813, 869), so its _PORTRAITCAM tone-map program ends in a linear -> sRGB encode where the world
+                // program applies 1/(1+_BT_Gamma) (bt-tonemapping.shader:3462-3466). BTUrpCameraBridge sets _PORTRAITCAM for the portrait
+                // render only. Retail lines verbatim; the only binding is r0.xyz = color, in and out.
+                {
+                float4 r0 = float4(color, 0.0);
+                // BEGIN retail tail (U6 imageeffects/bt-tonemapping.shader frag_da9992a6f68ec4fe, lines 3646-3651)
+  r0.xyz = max(float3(0,0,0), r0.xyz);
+  r0.xyz = log2(r0.xyz);
+  r0.xyz = float3(0.416666657,0.416666657,0.416666657) * r0.xyz;
+  r0.xyz = exp2(r0.xyz);
+  r0.xyz = r0.xyz * float3(1.05499995,1.05499995,1.05499995) + float3(-0.0549999997,-0.0549999997,-0.0549999997);
+  r0.xyz = max(float3(0,0,0), r0.xyz);
+                // END retail tail
+                color = r0.xyz;
+                }
+                #endif
                 half outAlpha = frame.a;
                 if (_BT_PortraitAlphaFromDepth > 0.5)
                 {

@@ -31,6 +31,9 @@ float4 _ProjInfo;
 float4x4 _WorldToCameraMatrix;
 float4x4 _CameraToWorldMatrix;
 float4x4 _ProjectToPixelMatrix;
+// UCU: retail's $Globals _ScreenSize under a name outside URP's GlobalShaderVariables (ConstantBufferPropertyWarnings), so the per-draw value
+// BTScreenSpaceReflectionFeature sets raises no URP warning; same cbuffer slot, the program is unchanged.
+#define _ScreenSize _BT_SSRScreenSize
 float2 _ScreenSize;
 float _RayStepSize;
 float _MaxRayTraceDistance;

@@ -74,7 +74,6 @@ Shader "Urban/Urban Building"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
@@ -95,8 +94,6 @@ Shader "Urban/Urban Building"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
@@ -162,7 +159,6 @@ Shader "Urban/Urban Building"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
@@ -183,8 +179,6 @@ Shader "Urban/Urban Building"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
@@ -357,6 +351,50 @@ Shader "Urban/Urban Building"
 				meta.LightCoord = 0;
 			#endif
 				return UnityMetaFragment(meta);
+			}
+			ENDHLSL
+		}
+
+		Pass
+		{
+			Name "OUTLINE"
+			Tags { "LightMode"="BTOutline" }
+			ZWrite On
+			ZTest LEqual
+			Cull Back
+
+			HLSLPROGRAM
+			#pragma target 4.0
+			#pragma vertex vertOutline
+			#pragma fragment fragOutline
+			#pragma multi_compile_instancing
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+
+			float _SelectedIntensity;
+			float4 _BT_EdgeSettings1;
+
+			struct OutlineVaryings
+			{
+				float4 positionCS : SV_POSITION;
+			};
+
+			OutlineVaryings vertOutline(BTAttributes input)
+			{
+				OutlineVaryings o;
+				UNITY_SETUP_INSTANCE_ID(input);
+				o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+				return o;
+			}
+
+			half4 fragOutline(OutlineVaryings input) : SV_Target
+			{
+				float denom = max(1e-5, _BT_EdgeSettings1.w - _BT_EdgeSettings1.z);
+				float t = saturate((-_BT_EdgeSettings1.z) / denom);
+				float s = 0.5 * (t * t * (3.0 - 2.0 * t));
+				float intensity = max(_SelectedIntensity, s);
+				clip(intensity - 0.1);
+				float alpha = (_SelectedIntensity >= 0.0) ? 1.0 : 0.0;
+				return half4(0.5, intensity, 1.0, alpha);
 			}
 			ENDHLSL
 		}

@@ -41,6 +41,8 @@ Shader "NewTerrain/TerrainScatter"
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _METALLICGLOSSMAP
 			#pragma multi_compile _ _EMISSION
+			// u7-drefl-combat-2: retail's combat G3 carries no occlusion factor here (bt-newterrain-scatter: o3 = v2 (vertex irradiance); g3occ.tsv).
+			#define BT_RETAIL_G3_NO_OCCLUSION
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
@@ -48,7 +50,6 @@ Shader "NewTerrain/TerrainScatter"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
@@ -69,8 +70,6 @@ Shader "NewTerrain/TerrainScatter"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
@@ -136,7 +135,6 @@ Shader "NewTerrain/TerrainScatter"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
@@ -157,8 +155,6 @@ Shader "NewTerrain/TerrainScatter"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);

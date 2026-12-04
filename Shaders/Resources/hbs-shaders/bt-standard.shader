@@ -256,6 +256,10 @@ SAMPLER(sampler_FogIntegration3D);
 #define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
 #endif
 
+// URP: with INSTANCING_ON, Core.hlsl (UnityInstancing.hlsl) declares UnityDrawCallInfo, UnityInstancing_PerDraw0 (O2W, W2O) and
+// UnityInstancing_PerDraw2 (SH arrays, UNITY_USE_SHCOEFFS_ARRAYS) itself, under the same names and member names the retail bodies read.
+// Declaring them here too is a redefinition (u7-bt-standard-instancing), so the retail declarations apply only without instancing.
+#if !UNITY_ANY_INSTANCING_ENABLED
 CBUFFER_START(UnityDrawCallInfo)
 	int unity_BaseInstanceID;
 CBUFFER_END
@@ -278,6 +282,7 @@ CBUFFER_START(UnityInstancing_PerDraw2)
 		float4 unity_SHCArray;
 	} unity_Builtins2Array[HBS_INST_COUNT(500)];
 CBUFFER_END
+#endif
 float4 _MainTex_ST;
 float4 _DetailAlbedoMap_ST;
 float4 _DetailMask_ST;
@@ -44373,6 +44378,50 @@ fout frag(v2f i)
 				meta.LightCoord = 0;
 			#endif
 				return UnityMetaFragment(meta);
+			}
+			ENDHLSL
+		}
+
+		Pass
+		{
+			Name "OUTLINE"
+			Tags { "LightMode"="BTOutline" }
+			ZWrite On
+			ZTest LEqual
+			Cull Back
+
+			HLSLPROGRAM
+			#pragma target 4.0
+			#pragma vertex vertOutline
+			#pragma fragment fragOutline
+			#pragma multi_compile_instancing
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+
+			float _SelectedIntensity;
+			float4 _BT_EdgeSettings1;
+
+			struct OutlineVaryings
+			{
+				float4 positionCS : SV_POSITION;
+			};
+
+			OutlineVaryings vertOutline(BTAttributes input)
+			{
+				OutlineVaryings o;
+				UNITY_SETUP_INSTANCE_ID(input);
+				o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+				return o;
+			}
+
+			half4 fragOutline(OutlineVaryings input) : SV_Target
+			{
+				float denom = max(1e-5, _BT_EdgeSettings1.w - _BT_EdgeSettings1.z);
+				float t = saturate((-_BT_EdgeSettings1.z) / denom);
+				float s = 0.5 * (t * t * (3.0 - 2.0 * t));
+				float intensity = max(_SelectedIntensity, s);
+				clip(intensity - 0.1);
+				float alpha = (_SelectedIntensity >= 0.0) ? 1.0 : 0.0;
+				return half4(0.5, intensity, 1.0, alpha);
 			}
 			ENDHLSL
 		}

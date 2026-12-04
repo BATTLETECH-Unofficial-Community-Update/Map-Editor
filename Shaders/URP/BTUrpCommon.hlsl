@@ -125,6 +125,20 @@ half4 BTForwardFragment(BTVaryings input, SurfaceData surfaceData, half3 normalW
     return BTForwardFragmentSkin(input, surfaceData, normalWS, 0.0);
 }
 
+// u7-deferred-reflections-1: 1 while BTDeferredReflectionsFeature runs for the camera (set before the G-buffer, cleared after its
+// composite). Retail's G-buffer carries no environment reflection; its deferred reflection pass adds it, so URP's must not be here too.
+// u7-drefl-combat-2: 2 on the combat camera (the feature's Combat mode), where retail's combat reflection programs read the G-buffer
+// (design .hermes/specs/2026-12-03-u7-drefl-combat-design.md, contract A'). The contract on that camera:
+//   G3 (the lighting buffer at laydown) holds retail's meaning: irradiance x the writer's own retail occlusion factor + emission, never x
+//   albedo (retail Standard o3 = SH x occlusion + emission; Mech = dynamic lightmap x occlusion; vegetation, road, scatter, terrain: no
+//   occlusion factor, read from each writer's DEFERRED o3 in u7-drefl-combat-2 g3occ.tsv).
+//   G1.g holds retail G1.y on URP-layout world pixels; only id-1 writers may write it (the mech shim: Mech Standard's heat mask). URP's
+//   metallic pack leaves it 0 (GBufferOutput.hlsl), so on a pixel with no PORTRAIT/RING flag and no specular setup, G1.g != 0 only where
+//   retail's material id is 1.
+// A writer whose retail o3 carries no occlusion factor defines BT_RETAIL_G3_NO_OCCLUSION before including this file; Unity's built-in
+// Standard (standard-urp-shim) defines BT_RETAIL_G3_UNITY_STANDARD: its retail deferred G3 is diffColor x SH x occlusion + emission.
+float _BT_DeferredReflectionsOn;
+
 GBufferFragOutput BTGBufferFragmentSkin(BTVaryings input, SurfaceData surfaceData, half3 normalWS, half skinMask)
 {
     InputData inputData;
@@ -134,9 +148,26 @@ GBufferFragOutput BTGBufferFragmentSkin(BTVaryings input, SurfaceData surfaceDat
     Light mainLight = GetMainLight(inputData.shadowCoord, inputData.positionWS, inputData.shadowMask, true, false);
     MixRealtimeAndBakedGI(mainLight, inputData.normalWS, inputData.bakedGI);
 
-    half3 gi = GlobalIllumination(brdf, (BRDFData)0, 0, inputData.bakedGI, surfaceData.occlusion,
-        inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS,
-        inputData.normalizedScreenSpaceUV, false, true);
+    half3 gi;
+    if (_BT_DeferredReflectionsOn > 1.5)
+    {
+        // Combat: retail's G3. bakedGI carries x PI for the 1/pi BRDF (BTInitializeInputData), so bakedGI / PI is retail's irradiance.
+#if defined(BT_RETAIL_G3_UNITY_STANDARD)
+        gi = inputData.bakedGI * brdf.diffuse * surfaceData.occlusion;
+#elif defined(BT_RETAIL_G3_NO_OCCLUSION)
+        gi = inputData.bakedGI * INV_PI;
+#else
+        gi = inputData.bakedGI * INV_PI * surfaceData.occlusion;
+#endif
+    }
+    else if (_BT_DeferredReflectionsOn > 0.5)
+        // URP GlobalIllumination's indirect-diffuse term alone: EnvironmentBRDF's indirectDiffuse * brdf.diffuse (BRDF.hlsl:157), times
+        // occlusion (GlobalIllumination.hlsl, return color * occlusion); the indirectSpecular term is dropped.
+        gi = inputData.bakedGI * brdf.diffuse * surfaceData.occlusion;
+    else
+        gi = GlobalIllumination(brdf, (BRDFData)0, 0, inputData.bakedGI, surfaceData.occlusion,
+            inputData.positionWS, inputData.normalWS, inputData.viewDirectionWS,
+            inputData.normalizedScreenSpaceUV, false, true);
 
     half3 lighting = surfaceData.emission + gi;
     GBufferFragOutput output = PackGBuffersBRDFData(brdf, inputData, surfaceData.smoothness, lighting,
@@ -160,6 +191,10 @@ GBufferFragOutput BTGBufferFragment(BTVaryings input, SurfaceData surfaceData, h
 // (GBufferCommon.hlsl:11-14), so adding bits 4-5 does not change deferred lighting.
 #define BT_GBUFFER_CLASS_STANDARD  0x10u
 #define BT_GBUFFER_CLASS_CHARACTER 0x20u
+// u7-classbit-1 (Sam D-20261203-10 "A"): Mech Standard writes retail G2.w = 1 in all 2,732 deferred programs (MECH staged shader), as
+// Character Standard does, but its G1.y is the heat mask and its G1.w is vertexColor.g where Character writes 0.5 and 1. Both bits together
+// mark a mech pixel: every reader that tests the CHARACTER bit sees retail id 1, and BTGBufferRetailView tells mech from Character.
+#define BT_GBUFFER_CLASS_MECH      (BT_GBUFFER_CLASS_STANDARD | BT_GBUFFER_CLASS_CHARACTER)
 
 GBufferFragOutput BTGBufferFragmentSkinClass(BTVaryings input, SurfaceData surfaceData, half3 normalWS, half skinMask, uint btClass)
 {
@@ -172,6 +207,36 @@ GBufferFragOutput BTGBufferFragmentSkinClass(BTVaryings input, SurfaceData surfa
 GBufferFragOutput BTGBufferFragmentClass(BTVaryings input, SurfaceData surfaceData, half3 normalWS, uint btClass)
 {
     return BTGBufferFragmentSkinClass(input, surfaceData, normalWS, 0.0, btClass);
+}
+
+// u7-portrait-light-port-1 (Sam D-20261202-7 "B"; the W1 mapping of d3-visual-fix-47's ring writer). Under _PORTRAITCAM, bt-portrait and
+// bt-characterstandard run retail's DEFERRED programs, which write retail's SimGame G-buffer (U6 bt-portrait.shader ps_6dc575f59c015af1,
+// bt-characterstandard.shader ps_9371d5d3df35ba16 / ps_5af8138bb5f7a24e). BTDeferredLights.shader reads them back into retail's layout for
+// retail's portrait light programs (bt-lightlegacy.shader ps_db289bf17859c2fa, ps_bcaca3a68e5494e2). Retail channel -> URP slot:
+//   t0.rgb albedo            -> G0.rgb (sRGB 8-bit in both)
+//   t2.w material id          -> G0.a flag bits 4-5, with BT_GBUFFER_CLASS_PORTRAIT. Retail's G2.a is the 2-bit alpha of RGB10A2, so the id is one of
+//                                0, 1/3, 2/3, 1 (u7-portrait-light-port-1 final.md); URP's G2 is R8G8B8A8_SNorm here (m_AccurateGbufferNormals 0;
+//                                DeferredLights.cs:172-173, DepthNormalOnlyPass.cs:56-57), which stores 2/3 as 85/127 and fails retail's
+//                                `== 0.666666687`. The id rides in flag bits, as d3-visual-fix-41/-47 carry retail's id (BT_GBUFFER_CLASS_RING).
+//                                URP reads flag bits 0-3 only (GBufferCommon.hlsl); on a portrait pixel bits 4-5 are the id, not STANDARD/CHARACTER.
+//   t1 (second normal, smoothness, curvature) -> G1 unchanged (RGBA8 UNorm in both)
+//   t2.xyz normal * 0.5 + 0.5 -> G2.rgb as the signed normal (URP's own SNorm form; retail RGB10 unorm, so 8 bits here)
+//   t0.w occlusion            -> G2.a (URP's G0.a holds the flags)
+//   t3 emission/ambient       -> colour target (retail writes 0 on the portrait programs)
+#define BT_GBUFFER_CLASS_PORTRAIT 0x80u
+
+GBufferFragOutput BTPortraitGBufferOutput(float4 t0, float4 t1, float4 t2, float4 t3, float depth)
+{
+    GBufferFragOutput o = (GBufferFragOutput)0;
+    uint id = (uint)round(saturate(t2.w) * 3.0);
+    o.gBuffer0 = half4(t0.rgb, PackGBufferMaterialFlags(BT_GBUFFER_CLASS_PORTRAIT | (id << 4)));
+    o.gBuffer1 = half4(t1);
+    o.gBuffer2 = half4(t2.xyz * 2.0 - 1.0, t0.w);
+    o.color = half4(t3.rgb, 1.0h);
+#if defined(GBUFFER_FEATURE_DEPTH)
+    o.depth = depth;
+#endif
+    return o;
 }
 
 // Exact retail bt-deferredshading.shader (o2.w == 0.666666687, lines 20226-20339) foliage

@@ -64,7 +64,6 @@ Shader "Urban/Urban Ground Plate"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
@@ -85,8 +84,6 @@ Shader "Urban/Urban Ground Plate"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
@@ -152,7 +149,6 @@ Shader "Urban/Urban Ground Plate"
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 			TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
-			TEXTURE2D(_MaskMap); SAMPLER(sampler_MaskMap);
 			float4 _Color;
 			float4 _EmissionColor;
 			half _Cutoff, _Glossiness, _Metallic, _BumpScale, _OcclusionStrength;
@@ -173,8 +169,6 @@ Shader "Urban/Urban Ground Plate"
 				metallic = mg.r;
 				smoothness = mg.a;
 				#endif
-				half mask = SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, uv).r;
-				metallic = saturate(metallic * mask);
 				half occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
