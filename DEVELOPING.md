@@ -33,7 +33,7 @@ file and the UCU commit it came from.
 - **What syncs:** the paths in `UCU-SYNC.tsv`: `Shaders/Resources/hbs-shaders/` with `setup/shader-set.tsv`,
   `Shaders/Resources/urp-shaders/`, `Shaders/URP/`, `setup/URP~/`,
   `setup/urp-script-guids.tsv` and `setup/ProjectSettings~/TagManager.asset`. Adding a file is a request to the UCU side.
-- **Which UCU commit:** the one the kit's target player release was built from, currently 3.0.0-2A (`UCU-SYNC.tsv` names
+- **Which UCU commit:** the one the kit's target player release was built from, currently 3.0.0-3A (`UCU-SYNC.tsv` names
   both). The kit decompiles that player's `Assembly-CSharp`, so files from a newer UCU commit can name a renderer feature or
   script the player lacks, and it loads as a missing script.
 - **When:** when the kit moves to a new target player release, and when the kit asks for a new file. A sync is one commit
