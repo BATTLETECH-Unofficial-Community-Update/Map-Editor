@@ -128,10 +128,10 @@ def shader_map():
 # Built-in shaders (unity_builtin_extra, by fileID) that UCU's Unity 7 player replaces with a URP shim it ships
 # (BattleTech-Unity7 tools/shader-recovery/g8-bundle-u7/U7ShaderBundleBuild.cs, ShaderOrigin.BuiltinUrpShim). The kit carries the
 # shims from the UCU sync (Shaders/Resources/urp-shaders/BundleShims); a material on the built-in is magenta under URP.
-BUILTIN_SHIMS = {46: 'standard-urp-shim.shader',  # Standard (the Region_Occupy markers' Player material)
+BUILTIN_SHIMS = {6: 'legacy-vertexlit-urp.shader',  # Legacy Shaders/VertexLit (the envMatRock_* materials; UCU 3.0.0-3A)
+                 46: 'standard-urp-shim.shader',  # Standard (the Region_Occupy markers' Player material)
                  200: 'legacy-particles-additive-urp.shader',  # Legacy Shaders/Particles/Additive
                  202: 'legacy-particles-additive-soft-urp.shader'}  # Legacy Shaders/Particles/Additive (Soft)
-# fileID 6, Legacy Shaders/VertexLit, has no UCU shim and stays as it is (names read from unity_builtin_extra, mapkit-urp P3).
 SHIM_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Shaders', 'Resources', 'urp-shaders', 'BundleShims')
 BUILTIN_REF = re.compile(rb'\{fileID: (\d+), guid: 0000000000000000f000000000000000, type: 0\}')
 
