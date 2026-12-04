@@ -17,8 +17,9 @@
 //   5/7 Import             setup/import_closure.py copy (the closure into Assets; an asset whose GUID the project has is not copied
 //                          again; then the moods into Assets/MapKitRetailMoods, never a Resources folder) and bind (the export's script GUIDs onto the game code in the project); then
 //                          setup/to_webm.py turns the VideoClips it copied (the urban maps' billboards, H.264 .m4v) into VP8 .webm
-//                          under the same GUIDs, as UCU holds them (needs ffmpeg with libvpx and libvorbis)
-//   6/7 Split static batches  Unity imports what step 5 copied, opens the map and runs Build Object Library on it
+//                          under the same GUIDs, as UCU holds them (needs ffmpeg with libvpx and libvorbis); then import_closure.py
+//                          meshes lists the project's Mesh files still at AssetRipper's version 9 and writes their true bone-name hashes
+//   6/7 Split static batches  Unity imports what step 5 copied and re-saves the listed meshes in the current format, opens the map and runs Build Object Library on it
 //                          (ObjectLibrary.Run): every static-batched renderer gets its own mesh (and the Objects palette its
 //                          prefabs), and the scene is saved with no renderer left carrying m_StaticBatchInfo, through the Editor
 //                          API (no scene-file rewrite, Sam 2026-11-29). Unity 7's Surface Cache GI refuses static batching, and a
@@ -292,7 +293,7 @@ namespace UCU.MapKit
             string input = Path.Combine(w, "ar-input"), export = Path.Combine(w, "export");
             string project = Path.Combine(export, "ExportedProject"), assets = Path.Combine(project, "Assets");
             string list = Path.Combine(w, "closure-files.txt"), closure = Path.Combine(w, "closure.tsv"), moodsClosure = Path.Combine(w, "moods-closure.tsv");
-            string cameraClosure = Path.Combine(w, "camera-closure.tsv");
+            string cameraClosure = Path.Combine(w, "camera-closure.tsv"), meshList = Path.Combine(w, "meshes-v9.txt");
             string L(string n) => Path.Combine(w, n + ".log");
             var data = Path.Combine(install, "BattleTech_Data");
             steps = new List<Step>();
@@ -384,9 +385,12 @@ namespace UCU.MapKit
             s5.jobs.Add(() => Directory.Exists(Path.Combine(Application.dataPath, "VideoClip"))
                 ? Py(L("import"), "to_webm.py", Q(Path.Combine(Application.dataPath, "VideoClip")))
                 : Job.Do("this project has no VideoClip folder: nothing to convert", () => { }, L("import")));
+            // Every Mesh file in the project still at AssetRipper's version 9, its bone-name hashes decoded first (step 6 re-saves them).
+            s5.jobs.Add(() => Py(L("import"), "import_closure.py", $"meshes {Q(Application.dataPath)} {Q(meshList)}"));
             steps.Add(s5);
 
             var s6 = new Step { name = "6/7 Split static batches" };
+            s6.jobs.Add(() => Job.Now("import, re-save the version 9 meshes", () => ResaveMeshes(meshList), L("meshes")));
             s6.jobs.Add(() => Job.Now("import, open the map, Build Object Library, save", () => SplitStaticBatches(m), L("split")));
             s6.verify = (i, j) => { if (!j.Failed) Say($"{m.name}: static-batched renderers {batchedBefore} before, {batchedAfter} after"); return null; };
             steps.Add(s6);
@@ -404,6 +408,22 @@ namespace UCU.MapKit
 
             stepIndex = jobIndex = 0; job = null;
             Say($"{m.name} ({m.id}, {m.level}): input {RetailMaps.Gb(m.inputBytes)}, estimate {RetailMaps.Minutes(m.ExportMinutes)}, peak disk {RetailMaps.Gb(m.PeakDiskBytes)}");
+        }
+
+        /// <summary>Step 6, first: import what step 5 copied and re-save the Mesh files step 5 listed (AssetRipper writes serializedVersion 9;
+        /// Unity upgrades it in memory and warns "below the supported minimum (10)" on every load and Search index). Only the format
+        /// changes: vertex and index bytes, names, bounds and metas stay (UCU lessons/mesh-v9-resave, 41,936 meshes). Step 5 wrote the true
+        /// bone-name hashes into the text first, since a save keeps whatever Unity read.</summary>
+        static string ResaveMeshes(string list)
+        {
+            AssetDatabase.Refresh();
+            var paths = File.Exists(list) ? File.ReadAllLines(list).Where(l => l.Length > 0).ToArray() : new string[0];
+            for (int i = 0; i < paths.Length; i += 2000)
+            {
+                AssetDatabase.ForceReserializeAssets(paths.Skip(i).Take(2000).ToArray(), ForceReserializeAssetsOptions.ReserializeAssets);
+                EditorUtility.UnloadUnusedAssetsImmediate();
+            }
+            return $"version 9 meshes re-saved: {paths.Length}";
         }
 
         /// <summary>Step 6: import what step 5 copied (auto refresh is held for the run, the script reload stays locked), open the map,

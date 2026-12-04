@@ -5,6 +5,7 @@
 #   import_closure.py bind <export Assets> <project Assets> <report.tsv>
 #   import_closure.py bind shaders <project Assets> [<closure.tsv> ...]       (the shader binding again over maps already imported; no closure = every material)
 #   import_closure.py pin  <closure.tsv> <project Assets>                     (the texture pin again over a map already imported)
+#   import_closure.py meshes <project Assets> <list out>                      (version 9 Mesh files: true bone hashes written, list for step 6's re-save)
 # Shader binding: retail materials name their shader by the GUID Mapkit Asset Manager gave it, which is the MD5 of
 # the shader's file and path ID in the retail data (SHD0). The kit ships UCU's recovered shaders (Shaders/Resources/hbs-shaders,
 # setup/install_shaders.py), whose GUIDs are UCU's own. setup/shader-map.tsv pairs the two by shader name, and every material the copy
@@ -290,6 +291,45 @@ def copy(src, closure, dst):
           f"material references still on a retail shader GUID={sum(left.values())}")
 
 
+MESH_HEAD = re.compile(rb'--- !u!43 &\d+\r?\nMesh:\r?\n  serializedVersion: (\d+)')
+BONE_LINE = re.compile(rb'^(  m_BoneNameHashes: )([^\r\n]*?)([ \t]*\r?)$', re.M)
+HEXCHAR = '0123456789abcdef'
+
+
+def meshes(dst, out):
+    """Lists the project's Mesh files still at serializedVersion 9 (AssetRipper's format; Unity upgrades them in memory and warns on every
+    load and Search index) for step 6 to re-save, and first writes each one's true bone-name hashes into its text. The rip prints the top
+    nibble of a 32-bit hash as signed, so m_BoneNameHashes holds characters below '0' ('-', '.', '/', ')', '*' ...): (ord(c) - 48) & 15
+    is the true digit. Unity reads such a digit as 0 and any save keeps the 0, so the text must be right before the re-save
+    (UCU lessons/mesh-v9-resave, tools/transplant/mesh-repair/repair_bones.py)."""
+    found = []; fixed = 0; versions = collections.Counter()
+    for d, _, fs in os.walk(dst):
+        for f in fs:
+            if not f.endswith('.asset'):
+                continue
+            p = os.path.join(d, f)
+            with open(p, 'rb') as s:
+                m = MESH_HEAD.search(s.read(160))
+            if not m:
+                continue
+            versions[int(m.group(1))] += 1
+            if m.group(1) != b'9':
+                continue
+            data = open(p, 'rb').read()
+            b = BONE_LINE.search(data)
+            if b:
+                text = b.group(2).decode('ascii')
+                true = ''.join(c if c in HEXCHAR else HEXCHAR[(ord(c) - 48) & 15] for c in text)
+                if true != text:
+                    with open(p, 'wb') as w:
+                        w.write(data[:b.start(2)] + true.encode('ascii') + data[b.end(2):])
+                    fixed += 1
+            found.append('Assets/' + os.path.relpath(p, dst).replace('\\', '/'))
+    with open(out, 'w', encoding='utf-8', newline='\n') as w:
+        w.write('\n'.join(sorted(found)) + ('\n' if found else ''))
+    print(f"mesh files by serializedVersion={dict(versions)}; to re-save={len(found)}; bone-name hashes decoded={fixed}")
+
+
 def key(path):
     t = open(path, encoding='utf-8', errors='replace').read()
     m = NS.search(t)
@@ -341,6 +381,8 @@ def bind(src, dst, report):
 if __name__ == '__main__':
     if sys.argv[1] == 'copy':
         copy(lp(sys.argv[2]), lp(sys.argv[3]), lp(sys.argv[4]))
+    elif sys.argv[1] == 'meshes':
+        meshes(lp(sys.argv[2]), lp(sys.argv[3]))
     elif sys.argv[1] == 'pin':
         pin(lp(sys.argv[2]), lp(sys.argv[3]))
     elif sys.argv[1] == 'bind' and sys.argv[2] == 'shaders':
