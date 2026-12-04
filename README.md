@@ -253,6 +253,11 @@ supply the art (biomes, terrain textures, moods, objects) your own maps use.
    instead, with the Editor closed: it puts back each clip's media under the clip's own GUID, repoints the urban scenes
    at it, converts it, and writes what it did to the report. It leaves no `__pycache__` in the kit.
    Tested on the three urban maps; an urban billboard plays its video in UCU.
+   Extraction also upgrades the project's meshes to Unity's current format and keeps the true bone hashes of the
+   skinned meshes (the dropships), so Unity's "Mesh object at version 9" warnings stop, at load and in Search. A project
+   whose maps were extracted before this is upgraded the next time you extract any map; the older maps need no
+   re-extraction. The first such extraction re-saves every mesh in the project (41,713 in a project holding all retail
+   maps) and takes correspondingly longer.
 3. **UCU Map Kit → Preview → Open Game-View Preview** shows the open map through the game's camera and lighting. The
    camera comes with the first map you extract. On some maps a Foggy mood shows an almost black view, and distant ground
    may draw darker than in the game.

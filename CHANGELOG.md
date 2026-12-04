@@ -39,6 +39,10 @@ merged into `main` once it is stable.
   Play to end instead of throwing an error.
 - **File → Save Project** after painting terrain types now imports the changed masks, as saving the scene does.
 - These Editor callbacks now also run when the Editor is in the background or minimized.
+- **No more "Mesh object at version 9" warnings.** Retail extraction re-saves the project's meshes in Unity's current
+  format, which ends those warnings at load and in Search (thousands per session before). The skinned dropship meshes
+  keep their true bone-name hashes, which the old format had silently truncated. A project extracted earlier is
+  upgraded at its next extraction.
 - **Extract Retail Maps…** no longer stops at its tools check on a machine whose .NET SDK differs from the one Unity 7
   pins in the project's `global.json`.
 
