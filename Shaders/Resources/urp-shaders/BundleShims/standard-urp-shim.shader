@@ -86,6 +86,10 @@ Shader "Standard"
 			s.normalTS = normalTS;
 			s.emission = emission;
 		}
+
+		#define BT_SHIM_ALPHA_CLIP(positionCS, uv) BTAlphaClip(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).a * _Color.a, _Cutoff)
+		#define BT_SHIM_HAS_BUMPMAP 1
+		#include "Packages/com.ucu.mapkit/Shaders/URP/BundleShims/BTUrpShimPasses.hlsl"
 		ENDHLSL
 
 		Pass
@@ -134,6 +138,9 @@ Shader "Standard"
 			#pragma fragment fragForward
 			#pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
 			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+			#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON _ALPHABLEND_ON _ALPHAPREMULTIPLY_ON
 			#pragma multi_compile_fragment _ _METALLICGLOSSMAP
@@ -170,40 +177,11 @@ Shader "Standard"
 
 			HLSLPROGRAM
 			#pragma target 3.5
-			#pragma vertex vertShadow
-			#pragma fragment fragShadow
+			#pragma vertex BTShimShadowVertex
+			#pragma fragment BTShimShadowFragment
+			#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON
-
-			struct ShadowVaryings
-			{
-				float4 positionCS : SV_POSITION;
-				float2 uv : TEXCOORD0;
-			};
-
-			ShadowVaryings vertShadow(BTAttributes input)
-			{
-				ShadowVaryings o;
-				UNITY_SETUP_INSTANCE_ID(input);
-				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
-				float3 lightDir = GetMainLight().direction;
-				o.positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDir));
-				#if UNITY_REVERSED_Z
-				o.positionCS.z = min(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
-				#else
-				o.positionCS.z = max(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
-				#endif
-				o.uv = TRANSFORM_TEX(input.uv0, _MainTex);
-				return o;
-			}
-
-			half4 fragShadow(ShadowVaryings input) : SV_Target
-			{
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
-				BTAlphaClip(tex.a * _Color.a, _Cutoff);
-				return 0;
-			}
 			ENDHLSL
 		}
 
@@ -218,17 +196,9 @@ Shader "Standard"
 			HLSLPROGRAM
 			#pragma target 3.5
 			#pragma vertex BTVertex
-			#pragma fragment fragDepth
+			#pragma fragment BTShimDepthFragment
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON
-
-			half4 fragDepth(BTVaryings input) : SV_Target
-			{
-				UNITY_SETUP_INSTANCE_ID(input);
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
-				BTAlphaClip(tex.a * _Color.a, _Cutoff);
-				return 0;
-			}
 			ENDHLSL
 		}
 
@@ -242,19 +212,9 @@ Shader "Standard"
 			HLSLPROGRAM
 			#pragma target 3.5
 			#pragma vertex BTVertex
-			#pragma fragment fragNormals
+			#pragma fragment BTShimDepthNormalsFragment
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON
-
-			half4 fragNormals(BTVaryings input) : SV_Target
-			{
-				UNITY_SETUP_INSTANCE_ID(input);
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
-				BTAlphaClip(tex.a * _Color.a, _Cutoff);
-				half4 nm = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, TRANSFORM_TEX(input.uv0, _BumpMap));
-				half3 n = BTTransformNormal(BTUnpackNormal(nm, _BumpScale), input.normalWS, input.tangentWS);
-				return half4(n, 0);
-			}
 			ENDHLSL
 		}
 	}

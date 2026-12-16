@@ -1,4 +1,17 @@
-#ifndef BT_URP_COMMON_INCLUDED
+#ifndef BT_URP_CLASS_BITS_INCLUDED
+#define BT_URP_CLASS_BITS_INCLUDED
+// d3-visual-fix-41 / u7-classbit-1 / u7-irradiance-1 / u7-portrait-light-port-1:
+// Per-pixel retail surface class bits carried in the high nibble (bits 4-7) of URP _GBuffer0.a.
+#define BT_GBUFFER_CLASS_STANDARD   0x10u
+#define BT_GBUFFER_CLASS_CHARACTER  0x20u
+#define BT_GBUFFER_CLASS_MECH       (BT_GBUFFER_CLASS_STANDARD | BT_GBUFFER_CLASS_CHARACTER)
+#define BT_GBUFFER_CLASS_RING       0x40u
+#define BT_GBUFFER_CLASS_PORTRAIT   0x80u
+#define BT_GBUFFER_CLASS_IRRADIANCE 0xC0u
+#define BT_GBUFFER_CLASS_HIGH       0xF0u
+#endif
+
+#if !defined(BT_URP_CLASS_BITS_ONLY) && !defined(BT_URP_COMMON_INCLUDED)
 #define BT_URP_COMMON_INCLUDED
 
 // Shared vertex/lighting plumbing for the Tier 0 BattleTech URP 17.7.0 shaders.
@@ -35,6 +48,19 @@ struct BTVaryings
     UNITY_VERTEX_OUTPUT_STEREO
 };
 
+// Retail's BT_Vegetation and BT_Vegetation_Combine vertex programs for _LOD1 + _NO_IMPOSTER (shrubs, too small for a distant imposter) lower the
+// plant by 3 * _LodFade. QuadTreeNode raises _LodFade to 1 at two thirds of the tree distance, where QuadTreeData stops drawing the whole cell,
+// so the plants are in the ground before they go. Without it whole cells of shrubs pop while the camera pans.
+#if defined(BT_SHRUB_SINK)
+float _LodFade;
+#endif
+void BTSinkShrub(inout BTAttributes input)
+{
+#if defined(BT_SHRUB_SINK)
+    if (_LOD1 && _NO_IMPOSTER) input.positionOS.y -= 3.0 * _LodFade;
+#endif
+}
+
 BTVaryings BTVertex(BTAttributes input)
 {
     BTVaryings output = (BTVaryings)0;
@@ -42,6 +68,7 @@ BTVaryings BTVertex(BTAttributes input)
     UNITY_TRANSFER_INSTANCE_ID(input, output);
     UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
 
+    BTSinkShrub(input);
     VertexPositionInputs pos = GetVertexPositionInputs(input.positionOS.xyz);
     VertexNormalInputs nrm = GetVertexNormalInputs(input.normalOS, input.tangentOS);
 
@@ -139,6 +166,16 @@ half4 BTForwardFragment(BTVaryings input, SurfaceData surfaceData, half3 normalW
 // Standard (standard-urp-shim) defines BT_RETAIL_G3_UNITY_STANDARD: its retail deferred G3 is diffColor x SH x occlusion + emission.
 float _BT_DeferredReflectionsOn;
 
+// u7-irradiance-1 (design .hermes/reports/u7-irradiance-1/design.md): retail's urban irradiance writers. Under the global _BT_IRRADIANCE
+// (IrradianceVolume), retail's Urban Building, Urban Prop and BT_Vegetation (_LOD0) DEFERRED programs write no ambient into G3 (o3.rgb = emission or
+// 0) and mark the lighting target's alpha 2 or 3, the receive mask of Hidden/BT-IrradianceVolume, whose pass 1 then adds the volume's ambient cube.
+// A writer that defines BT_RETAIL_IRRADIANCE_WRITER (and declares _BT_IRRADIANCE) does the same on the combat camera (flag 2): G3 = emission only,
+// and the class value 0xC0 in _GBuffer0.a stands for the alpha (U7's lighting buffer has none; every single flag bit is taken). 0xC0 is the RING and
+// PORTRAIT bits together, a value no other writer produces: readers test RING and PORTRAIT as exact values ((flags & 0xC0) == 0x40 / 0x80).
+#if defined(BT_RETAIL_IRRADIANCE_WRITER) && defined(_BT_IRRADIANCE)
+#define BT_IRRADIANCE_RECEIVER 1
+#endif
+
 GBufferFragOutput BTGBufferFragmentSkin(BTVaryings input, SurfaceData surfaceData, half3 normalWS, half skinMask)
 {
     InputData inputData;
@@ -152,7 +189,9 @@ GBufferFragOutput BTGBufferFragmentSkin(BTVaryings input, SurfaceData surfaceDat
     if (_BT_DeferredReflectionsOn > 1.5)
     {
         // Combat: retail's G3. bakedGI carries x PI for the 1/pi BRDF (BTInitializeInputData), so bakedGI / PI is retail's irradiance.
-#if defined(BT_RETAIL_G3_UNITY_STANDARD)
+#if defined(BT_IRRADIANCE_RECEIVER)
+        gi = 0;   // u7-irradiance-1: retail's _BT_IRRADIANCE o3.rgb carries no ambient; BTIrradianceVolumePass adds the volume's ambient
+#elif defined(BT_RETAIL_G3_UNITY_STANDARD)
         gi = inputData.bakedGI * brdf.diffuse * surfaceData.occlusion;
 #elif defined(BT_RETAIL_G3_NO_OCCLUSION)
         gi = inputData.bakedGI * INV_PI;
@@ -175,6 +214,10 @@ GBufferFragOutput BTGBufferFragmentSkin(BTVaryings input, SurfaceData surfaceDat
     // In metallic workflow gBuffer1.b is unused by URP (0.0); carry retail's skin subsurface mask
     // to BTDeferredLights.shader without adding an extra MRT.
     output.gBuffer1.b = saturate(skinMask);
+#if defined(BT_IRRADIANCE_RECEIVER)
+    if (_BT_DeferredReflectionsOn > 1.5)
+        output.gBuffer0.a = PackGBufferMaterialFlags(UnpackGBufferMaterialFlags(output.gBuffer0.a) | BT_GBUFFER_CLASS_IRRADIANCE);
+#endif
     return output;
 }
 
@@ -183,19 +226,7 @@ GBufferFragOutput BTGBufferFragment(BTVaryings input, SurfaceData surfaceData, h
     return BTGBufferFragmentSkin(input, surfaceData, normalWS, 0.0);
 }
 
-// d3-visual-fix-41 (Sam D-20261201-2 "A"): retail's per-pixel G-buffer surface class, carried in the
-// unused high nibble of URP's _GBuffer0.a material flags. Retail bt-standard.shader:57898 and
-// bt-characterstandard.shader:40308 write G1.g=0.5 and G1.w=1 for Standard/Character and terrain writes
-// 0; bt-characterstandard.shader:40316 writes G2.w=1 while bt-standard.shader:57903 writes 0. Blip,
-// Ice9 and the firing arc read those retail channels. URP tests only flag bits 0-3
-// (GBufferCommon.hlsl:11-14), so adding bits 4-5 does not change deferred lighting.
-#define BT_GBUFFER_CLASS_STANDARD  0x10u
-#define BT_GBUFFER_CLASS_CHARACTER 0x20u
-// u7-classbit-1 (Sam D-20261203-10 "A"): Mech Standard writes retail G2.w = 1 in all 2,732 deferred programs (MECH staged shader), as
-// Character Standard does, but its G1.y is the heat mask and its G1.w is vertexColor.g where Character writes 0.5 and 1. Both bits together
-// mark a mech pixel: every reader that tests the CHARACTER bit sees retail id 1, and BTGBufferRetailView tells mech from Character.
-#define BT_GBUFFER_CLASS_MECH      (BT_GBUFFER_CLASS_STANDARD | BT_GBUFFER_CLASS_CHARACTER)
-
+// d3-visual-fix-41 (Sam D-20261201-2 "A"): retail's per-pixel G-buffer surface class (see BT_GBUFFER_CLASS_* above).
 GBufferFragOutput BTGBufferFragmentSkinClass(BTVaryings input, SurfaceData surfaceData, half3 normalWS, half skinMask, uint btClass)
 {
     GBufferFragOutput output = BTGBufferFragmentSkin(input, surfaceData, normalWS, skinMask);
@@ -223,7 +254,6 @@ GBufferFragOutput BTGBufferFragmentClass(BTVaryings input, SurfaceData surfaceDa
 //   t2.xyz normal * 0.5 + 0.5 -> G2.rgb as the signed normal (URP's own SNorm form; retail RGB10 unorm, so 8 bits here)
 //   t0.w occlusion            -> G2.a (URP's G0.a holds the flags)
 //   t3 emission/ambient       -> colour target (retail writes 0 on the portrait programs)
-#define BT_GBUFFER_CLASS_PORTRAIT 0x80u
 
 GBufferFragOutput BTPortraitGBufferOutput(float4 t0, float4 t1, float4 t2, float4 t3, float depth)
 {
@@ -284,5 +314,40 @@ float4 BTDepthVertex(BTAttributes input) : SV_POSITION
 float4 BTMetaVertex(BTAttributes input) : SV_POSITION
 {
     return UnityMetaVertexPosition(input.positionOS.xyz, input.uv1, input.uv2, unity_LightmapST);
+}
+
+// Sequential 8-layer terrain height blend shared by BTUrpTerrain.hlsl and BTUrpTerrainLegacy.hlsl.
+void BTTerrainBlendWeightsWith(float4 w0, float4 w1, float4 h0, float4 h1, float heightBlend, out float4 outW0, out float4 outW1)
+{
+    float wv[8] = { w0.x, w0.y, w0.z, w0.w, w1.x, w1.y, w1.z, w1.w };
+    float hv[8] = { h0.x, h0.y, h0.z, h0.w, h1.x, h1.y, h1.z, h1.w };
+    float ow[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+
+    float blend = max(abs(heightBlend), 0.001);
+    float acc = 0.0;
+    [unroll]
+    for (int i = 0; i < 8; i++)
+    {
+        float t = 1.0 + acc - wv[i];
+        float v = t - (hv[i] + wv[i]);
+        v = saturate(v / blend);
+        v = 1.0 - v;
+        float a = (t < (hv[i] + wv[i])) ? 1.0 : v;
+        ow[i] = a * wv[i];
+        acc = ow[i] * (hv[i] - acc) + acc;
+    }
+
+    float total = 0.0;
+    [unroll]
+    for (int j = 0; j < 8; j++) total += ow[j];
+    if (total < 0.01)
+    {
+        ow[0] = 1.0;
+        ow[1] = ow[2] = ow[3] = ow[4] = ow[5] = ow[6] = ow[7] = 0.0;
+        total = 1.0;
+    }
+    float inv = 1.0 / total;
+    outW0 = float4(ow[0], ow[1], ow[2], ow[3]) * inv;
+    outW1 = float4(ow[4], ow[5], ow[6], ow[7]) * inv;
 }
 #endif

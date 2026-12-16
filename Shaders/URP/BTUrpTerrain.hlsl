@@ -14,11 +14,8 @@
 // slices, sampled a non-existent _NormalArray and hardcoded smoothness 0.15.
 #include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
-TEXTURE2D(_MainTex);              SAMPLER(sampler_MainTex);              float4 _MainTex_ST;
 TEXTURE2D(_ControlA);             SAMPLER(sampler_ControlA);
 TEXTURE2D(_ControlB);             SAMPLER(sampler_ControlB);
-TEXTURE2D(_Control);              SAMPLER(sampler_Control);
-TEXTURE2D(_HSV);                  SAMPLER(sampler_HSV);
 TEXTURE2D_ARRAY(_AlbedoArray);    SAMPLER(sampler_AlbedoArray);
 TEXTURE2D_ARRAY(_HeightArray);    SAMPLER(sampler_HeightArray);
 TEXTURE2D_ARRAY(_NormalArray);    SAMPLER(sampler_NormalArray);
@@ -123,36 +120,7 @@ void BTTerrainSplatWeightsLOD(float2 controlUV, float2 fallbackUV, out float4 w0
 // Same sequential height blend as the legacy terrain, over the 2-slice retail packing.
 void BTTerrainBlendWeights(float4 w0, float4 w1, float4 h0, float4 h1, out float4 outW0, out float4 outW1)
 {
-    float wv[8] = { w0.x, w0.y, w0.z, w0.w, w1.x, w1.y, w1.z, w1.w };
-    float hv[8] = { h0.x, h0.y, h0.z, h0.w, h1.x, h1.y, h1.z, h1.w };
-    float ow[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
-
-    float blend = max(abs(_HeightBlend), 0.001);
-    float acc = 0.0;
-    [unroll]
-    for (int i = 0; i < 8; i++)
-    {
-        float t = 1.0 + acc - wv[i];
-        float v = t - (hv[i] + wv[i]);
-        v = saturate(v / blend);
-        v = 1.0 - v;
-        float a = (t < (hv[i] + wv[i])) ? 1.0 : v;
-        ow[i] = a * wv[i];
-        acc = ow[i] * (hv[i] - acc) + acc;
-    }
-
-    float total = 0.0;
-    [unroll]
-    for (int j = 0; j < 8; j++) total += ow[j];
-    if (total < 0.01)
-    {
-        ow[0] = 1.0;
-        ow[1] = ow[2] = ow[3] = ow[4] = ow[5] = ow[6] = ow[7] = 0.0;
-        total = 1.0;
-    }
-    float inv = 1.0 / total;
-    outW0 = float4(ow[0], ow[1], ow[2], ow[3]) * inv;
-    outW1 = float4(ow[4], ow[5], ow[6], ow[7]) * inv;
+    BTTerrainBlendWeightsWith(w0, w1, h0, h1, _HeightBlend, outW0, outW1);
 }
 
 // The blended layer height used by the domain/tessellation displacement.

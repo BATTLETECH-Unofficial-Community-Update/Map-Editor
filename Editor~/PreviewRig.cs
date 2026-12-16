@@ -5,8 +5,10 @@
 // Under URP the built-in camera events HBS's components use (OnPreCull, OnPreRender, OnRenderImage) are never raised. The player
 // drives them from UCU's own code, compiled into the game (and into this project's decompile): BTUrpCameraBridge hooks
 // RenderPipelineManager (exposure, bloom, colour grading, sky globals through SkyScattering.ApplyUrpGlobals, the renderer per
-// camera), the renderer features in the URP asset do the lighting, fog and final composite, and BTUrpScgiHelper sets Surface
-// Cache GI per map (off on terrain maps). Those hooks subscribe at Play start only, so the preview subscribes the same
+// camera), BTUrpLightBridge sets the sun's URP intensity, colour and cloud cookie from the mood and keeps the ambient scale the
+// shaders expect, the renderer features in the URP asset do the lighting, fog and final composite, and BTUrpScgiHelper sets Surface
+// Cache GI per map (off on terrain maps). BTUrpQualityBridge is left out: it writes the player's quality settings into the
+// project's URP asset. Those hooks subscribe at Play start only, so the preview subscribes the same
 // methods while it is open and takes them off again on Close. The mood is the game's MoodController.ApplyMood, which under
 // URP refreshes the sky ambient (DynamicGI.UpdateEnvironment from the mood skybox) and re-renders the reflection probe there
 // and then (UCU patch 903). Nothing is baked (map-kit-u7 D1).
@@ -79,10 +81,15 @@ namespace UCU.MapKit
         /// <summary>What lights the preview: the pipeline, the mood, and Surface Cache GI as the game set it for this map.</summary>
         public static string LightingPath { get; private set; }
 
-        // The player's URP hooks (UCU.URP.BTUrpCameraBridge), subscribed only while the preview is open.
+        // The player's URP hooks, subscribed only while the preview is open.
         static readonly Type Bridge = typeof(UCU.URP.BTUrpCameraBridge);
+        static readonly Type Lights = typeof(UCU.URP.BTUrpLightBridge);
         const BindingFlags PrivStatic = BindingFlags.Static | BindingFlags.NonPublic;
         static bool hooked;
+        // The Editor's ambient scale before BTUrpLightBridge changed it (it is global, so the Scene view uses it too). Noted at the
+        // first render, just before the bridge's handler: URP sets its own value only when the pipeline is created.
+        static bool? divideByPiBefore;
+        static void NoteAmbientScale(ScriptableRenderContext context, List<Camera> cameras) => divideByPiBefore ??= SupportedRenderingFeatures.active.divideBakedOutputByPI;
         // Surface Cache GI's feature state before the preview set it for the map (restored on Close; the URP asset is shared).
         static readonly Dictionary<UnityEngine.Rendering.Universal.ScriptableRendererFeature, bool> scgiBefore = new Dictionary<UnityEngine.Rendering.Universal.ScriptableRendererFeature, bool>();
 
@@ -187,24 +194,36 @@ namespace UCU.MapKit
             LightingPath = $"URP ({UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline.name}); Surface Cache GI {(scgi ? "on" : "off")}; terrain ambient: URP SampleSH of the mood's sky";
         }
 
-        // BTUrpCameraBridge.Init is the player's [RuntimeInitializeOnLoadMethod]: it subscribes the bridge's RenderPipelineManager and
+        // Each bridge's Init is the player's [RuntimeInitializeOnLoadMethod]: it subscribes the bridge's RenderPipelineManager and
         // sceneLoaded handlers (each removed first, so it is safe to call twice). Close takes the same handlers off.
         static void Hook(bool on)
         {
             if (on == hooked) return;
-            if (on) Bridge.GetMethod("Init", PrivStatic).Invoke(null, null);
+            if (on)
+            {
+                divideByPiBefore = null;
+                RenderPipelineManager.beginContextRendering += NoteAmbientScale;
+                Bridge.GetMethod("Init", PrivStatic).Invoke(null, null);
+                Lights.GetMethod("Init", PrivStatic).Invoke(null, null);
+            }
             else
             {
-                RenderPipelineManager.beginCameraRendering -= Handler<Action<ScriptableRenderContext, Camera>>("OnBeginCameraRendering");
-                RenderPipelineManager.endCameraRendering -= Handler<Action<ScriptableRenderContext, Camera>>("OnEndCameraRendering");
-                RenderPipelineManager.beginContextRendering -= Handler<Action<ScriptableRenderContext, List<Camera>>>("OnBeginContextRendering");
-                SceneManager.sceneLoaded -= Handler<UnityEngine.Events.UnityAction<Scene, LoadSceneMode>>("OnSceneLoaded");
+                RenderPipelineManager.beginCameraRendering -= Handler<Action<ScriptableRenderContext, Camera>>(Bridge, "OnBeginCameraRendering");
+                RenderPipelineManager.endCameraRendering -= Handler<Action<ScriptableRenderContext, Camera>>(Bridge, "OnEndCameraRendering");
+                RenderPipelineManager.beginContextRendering -= Handler<Action<ScriptableRenderContext, List<Camera>>>(Bridge, "OnBeginContextRendering");
+                RenderPipelineManager.endContextRendering -= Handler<Action<ScriptableRenderContext, List<Camera>>>(Bridge, "OnEndContextRendering");
+                SceneManager.sceneLoaded -= Handler<UnityEngine.Events.UnityAction<Scene, LoadSceneMode>>(Bridge, "OnSceneLoaded");
+                RenderPipelineManager.beginContextRendering -= Handler<Action<ScriptableRenderContext, List<Camera>>>(Lights, "OnBeginContext");
+                SceneManager.sceneLoaded -= Handler<UnityEngine.Events.UnityAction<Scene, LoadSceneMode>>(Lights, "OnSceneLoaded");
+                UCU.URP.BTUrpLightBridge.ResetLightCache();
+                RenderPipelineManager.beginContextRendering -= NoteAmbientScale;
+                if (divideByPiBefore.HasValue) SupportedRenderingFeatures.active.divideBakedOutputByPI = divideByPiBefore.Value;
             }
             hooked = on;
         }
 
-        static T Handler<T>(string method) where T : Delegate =>
-            (T)Delegate.CreateDelegate(typeof(T), Bridge.GetMethod(method, PrivStatic) ?? throw new MissingMethodException(Bridge.Name, method));
+        static T Handler<T>(Type bridge, string method) where T : Delegate =>
+            (T)Delegate.CreateDelegate(typeof(T), bridge.GetMethod(method, PrivStatic) ?? throw new MissingMethodException(bridge.Name, method));
 
         public static void SetMood(string moodName)
         {

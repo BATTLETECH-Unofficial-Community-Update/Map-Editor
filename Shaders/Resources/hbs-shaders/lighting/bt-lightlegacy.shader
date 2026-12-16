@@ -25,7 +25,9 @@ Shader "Hidden/BT-LightLegacy"
 #define cmp -
 
 
-#ifdef SHADER_API_METAL
+// UCU: Vulkan takes the flexible 2-element form too, as UnityInstancing.cginc does (UNITY_INSTANCING_SUPPORT_FLEXIBLE_ARRAY_SIZE);
+// CBUFFER_START is empty on Vulkan, so a 500-element array lands in $Globals and crashes the Vulkan translation.
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 #define HBS_INST_COUNT(n) 2
 #define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
@@ -123,7 +125,7 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -274,7 +276,7 @@ SamplerState sampler_BT_SkinTransmission;
 Texture2D _ShadowDummyTex;
 SamplerState sampler_ShadowDummyTex;
 
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 #define HBS_INST_COUNT(n) 2
 #define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
@@ -381,7 +383,7 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -8322,7 +8324,7 @@ SamplerState sampler_CameraDepthTexture;
 Texture2D _BT_PreIntegratedSSS;
 SamplerState sampler_BT_PreIntegratedSSS;
 
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 #define HBS_INST_COUNT(n) 2
 #define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
@@ -8426,7 +8428,7 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -10720,7 +10722,7 @@ fout frag(v2f i)
 #define cmp -
 
 
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 #define HBS_INST_COUNT(n) 2
 #define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
@@ -10818,7 +10820,7 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -10967,7 +10969,7 @@ SamplerState sampler_BT_PreIntegratedSSS;
 Texture2D _BT_SkinTransmission;
 SamplerState sampler_BT_SkinTransmission;
 
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 #define HBS_INST_COUNT(n) 2
 #define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
@@ -11074,7 +11076,7 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -18897,7 +18899,7 @@ SamplerState sampler_CameraDepthTexture;
 Texture2D _BT_PreIntegratedSSS;
 SamplerState sampler_BT_PreIntegratedSSS;
 
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 #define HBS_INST_COUNT(n) 2
 #define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
@@ -19001,7 +19003,7 @@ void vs_a84b5567b33f9c2a_impl(
   inout float3 o2 : TEXCOORD1,
   inout uint o3 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v2.x + asint(unity_BaseInstanceID));
 #endif
 

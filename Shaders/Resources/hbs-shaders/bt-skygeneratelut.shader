@@ -1,4 +1,4 @@
-﻿Shader "Hidden/BT-SkyGenerateLUT"
+Shader "Hidden/BT-SkyGenerateLUT"
 {
 	Properties
 	{

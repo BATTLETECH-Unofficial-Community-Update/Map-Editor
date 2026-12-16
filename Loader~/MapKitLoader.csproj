@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- MapKitLoader: the shared ModTek mod that registers every installed kit map (README → Build the mod).
        Build against a UCU Unity 7 player (CoreCLR, .NET 10) and its ModTek, with the output outside the repo:
-       dotnet build -c Release -p:ManagedDir=<UCU>\Managed -p:HarmonyDll=<UCU>\Mods\ModTek\lib\0Harmony.dll -o <out>\MapKitLoader
+       dotnet build -c Release -p:ManagedDir=<UCU>\Managed -p:HarmonyDll=<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll -o <out>\MapKitLoader
        The output folder (MapKitLoader.dll and mod.json) is the mod: copy it to <UCU>\Mods\MapKitLoader. -->
   <PropertyGroup>
     <!-- The player's game code references System.Runtime 10.0.0.0, so the framework references are the .NET SDK's own
@@ -19,7 +19,7 @@
   <Target Name="CheckInputs" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')" Text="pass -p:ManagedDir=&lt;UCU&gt;\Managed (no Assembly-CSharp.dll in '$(ManagedDir)')" />
     <Error Condition="!Exists('$(ManagedDir)\System.Private.CoreLib.dll')" Text="'$(ManagedDir)' is not a Unity 7 (CoreCLR) UCU player's Managed folder: this MapKitLoader is built for UCU 3.0 and later" />
-    <Error Condition="!Exists('$(HarmonyDll)')" Text="pass -p:HarmonyDll=&lt;UCU&gt;\Mods\ModTek\lib\0Harmony.dll (not found: '$(HarmonyDll)')" />
+    <Error Condition="!Exists('$(HarmonyDll)')" Text="pass -p:HarmonyDll=&lt;UCU&gt;\Mods\ModTek\lib\coreclr10\0Harmony.dll (not found: '$(HarmonyDll)')" />
   </Target>
   <ItemGroup>
     <None Include="mod.json" CopyToOutputDirectory="PreserveNewest" />

@@ -19,7 +19,10 @@ of BATTLETECH.
   (about 75.8 MB with their `.meta` files). They are our approximations of Harebrained Schemes' shader programs for
   BATTLETECH, recovered by UCU from the compiled shaders in the game and written back out as ShaderLab source. For all
   intents and purposes, they belong to Harebrained Schemes and Paradox Interactive and are not covered by that license.
-  The UCU project publishes them in this repository. The folder carries its own [notice](Shaders/NOTICE.md). Not in it:
+  The UCU project publishes them in this repository. Some of UCU's URP shaders carry parts of those
+  programs too: `Shaders/URP/BTAmbientOcclusionBody.hlsl`, `BTDeferredReflectionsBody.hlsl`, `BTDeferredReflectionsCombat.hlsl`
+  and `BTIrradianceVolume.hlsl`, and the shaders in `Shaders/Resources/urp-shaders/` that include them. The same terms apply to
+  those parts. The `Shaders` folder carries its own [notice](Shaders/NOTICE.md). Not in it:
   retail's compiled shader files (the kit leaves those on your disk), UCU's transplant patches and the decompiled game code.
 - **Screenshots of the game's art** in this repository are BATTLETECH content, shown here to document the kit, and are
   not covered by that license:

@@ -39,7 +39,7 @@ Shader "Hidden/BT-DecalBake"
 				float4 positionCS : SV_POSITION;
 				float2 uv         : TEXCOORD0;
 				float3 positionWS : TEXCOORD1;
-				float3 normalOS   : TEXCOORD2;
+				float3 normalWS   : TEXCOORD2;
 			};
 
 			Varyings vert(Attributes input)
@@ -50,13 +50,13 @@ Shader "Hidden/BT-DecalBake"
 				output.positionCS = float4(input.uv.x * 2.0 - 1.0, 1.0 - input.uv.y * 2.0, 0.0, 1.0);
 				output.uv = input.uv;
 				output.positionWS = TransformObjectToWorld(input.positionOS.xyz);
-				output.normalOS = normalize(input.normalOS);
+				output.normalWS = TransformObjectToWorldNormal(input.normalOS);
 				return output;
 			}
 
 			half4 frag(Varyings input) : SV_Target
 			{
-				float3 localNormal = mul((float3x3)_WorldToDecal, input.normalOS);
+				float3 localNormal = mul((float3x3)_WorldToDecal, input.normalWS);
 				float plane = localNormal.y * rsqrt(max(dot(localNormal, localNormal), 1e-8));
 				if (plane < 0.5)
 					return half4(0.0, 0.0, 0.0, 0.0);

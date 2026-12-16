@@ -1,10 +1,10 @@
-# UCU Map Kit setup: turn a new, empty Unity 7000.0.0a23 project into a kit project (README "Setup"). Run it with Unity closed:
+# UCU Map Kit setup: turn a new, empty Unity 7000.0.0b1 project into a kit project (README "Setup"). Run it with Unity closed:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File <kit folder>\setup\setup-project.ps1 -Ucu <UCU install> -Retail <retail BATTLETECH install> -Project <Unity project>
-#     [-Unity <Unity.exe>]   default: Unity Hub's 7000.0.0a23 under Program Files
+#     [-Unity <Unity.exe>]   default: Unity Hub's 7000.0.0b1 under Program Files
 #     [-Work <folder>]       default: <project>\..\mapkit-work (the decompiler's output and setup's logs; outside the project)
 #     [-Name <name>]         the project's name in Unity Hub, and its productName; default: the project folder's name
 #     [-Company <name>]      its companyName; default: UCU Map Kit
-# Needs Python 3 (py -3 or python), the .NET SDK 10 or later and ilspycmd 9.0.0.7889, and a UCU install with ModTek v4 in Mods\ModTek.
+# Needs Python 3 (py -3 or python), the .NET SDK 10 or later and ilspycmd 9.0.0.7889, and a UCU 3.x install with mod support on (ModTek 5 in Mods\ModTek).
 # Reads the UCU and retail installs, never writes to them.
 # Steps, each one stops setup when it fails: 1 packages (add_packages.py), 2 the game's layer and tag table, 3 Assets/csc.rsp,
 # 4 game code (decompile.ps1, fix-artefacts.py, block-ns.py; a Unity 7 CoreCLR player keeps Assembly-CSharp.dll and its managed
@@ -17,7 +17,7 @@
 # <project>\MapKitOutput\_loader\MapKitLoader (where Test Map in UCU builds it), 9 the first compile (gate: Unity exit 0 and no
 # `error CS`). Ends with SETUP OK or exit 1.
 param([Parameter(Mandatory)][string]$Ucu, [Parameter(Mandatory)][string]$Retail, [Parameter(Mandatory)][string]$Project,
-      [string]$Unity = (Join-Path $env:ProgramFiles 'Unity\Hub\Editor\7000.0.0a23\Editor\Unity.exe'), [string]$Work = '',
+      [string]$Unity = (Join-Path $env:ProgramFiles 'Unity\Hub\Editor\7000.0.0b1\Editor\Unity.exe'), [string]$Work = '',
       [string]$Name = '', [string]$Company = '')
 $ErrorActionPreference = 'Stop'
 $kit = Split-Path $PSScriptRoot -Parent
@@ -28,15 +28,15 @@ New-Item -ItemType Directory -Force $logs | Out-Null
 
 # Checks first: nothing is written until all of them pass.
 if (-not (Test-Path "$Ucu\Managed\Assembly-CSharp.dll")) { throw "Not a UCU install: $Ucu\Managed\Assembly-CSharp.dll is missing (a Unity 7 CoreCLR player keeps its managed assemblies in Managed, beside BattleTech.exe)." }
-if (-not (Test-Path "$Ucu\Mods\ModTek\lib\0Harmony.dll")) { throw "$Ucu has no Mods\ModTek ($Ucu\Mods\ModTek\lib\0Harmony.dll is missing; MapKitLoader is built against it). Install ModTek v4 into $Ucu\Mods\ModTek (the kit README, Prerequisites, says where to get it): the Mod support box in UCU's installer installs only Doorstop and UCU's bootstrap, not ModTek." }
+if (-not (Test-Path "$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll")) { throw "$Ucu has no Mods\ModTek ($Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll is missing; MapKitLoader is built against it). Turn on Mod support in UCU's launcher: it installs the ModTek 5 that UCU 3.x needs into $Ucu\Mods\ModTek. ModTek 4.x does not run on UCU 3.x." }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "The .NET SDK (dotnet) is not on PATH: setup builds MapKitLoader with it." }
 if (-not (Test-Path "$Retail\BattleTech_Data")) { throw "Not a BATTLETECH install: $Retail\BattleTech_Data is missing." }
-if (-not (Test-Path "$Project\Packages\manifest.json")) { throw "Not a Unity project: $Project\Packages\manifest.json is missing. Create the project with Unity 7000.0.0a23 first." }
-if (-not (Select-String -Quiet -SimpleMatch 'm_EditorVersion: 7000.0.0a23' "$Project\ProjectSettings\ProjectVersion.txt")) { throw "The project is not a Unity 7000.0.0a23 project ($Project\ProjectSettings\ProjectVersion.txt)." }
+if (-not (Test-Path "$Project\Packages\manifest.json")) { throw "Not a Unity project: $Project\Packages\manifest.json is missing. Create the project with Unity 7000.0.0b1 first." }
+if (-not (Select-String -Quiet -SimpleMatch 'm_EditorVersion: 7000.0.0b1' "$Project\ProjectSettings\ProjectVersion.txt")) { throw "The project is not a Unity 7000.0.0b1 project ($Project\ProjectSettings\ProjectVersion.txt)." }
 if ((Test-Path "$Project\Packages\com.ucu.mapkit") -or (Test-Path "$Project\Assets\HBS-Decompiled")) { throw "Setup runs once, on a new project: $Project already has the kit or the game code." }
 if ($kit.TrimEnd('\').StartsWith($Project + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Run setup from a kit folder outside the project, not from $kit." }
 if ((Get-Content -Raw "$kit\package.json") -notmatch '"name":\s*"com\.ucu\.mapkit"') { throw "$kit is not the UCU Map Kit (package.json)." }
-if (-not (Test-Path $Unity)) { throw "Unity 7000.0.0a23 is not at $Unity (pass -Unity <Unity.exe>)." }
+if (-not (Test-Path $Unity)) { throw "Unity 7000.0.0b1 is not at $Unity (pass -Unity <Unity.exe>)." }
 $rx = [regex]::Escape($Project) + '(["\s\\]|$)'
 function Test-ProjectOpen { @(Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/', '\') -match $rx }).Count -gt 0 }
 if (Test-ProjectOpen) { throw "Unity has $Project open. Close it and run setup again." }
@@ -92,7 +92,7 @@ New-Item -ItemType Directory -Force "$lw\src" | Out-Null
 Copy-Item (Join-Path $kit 'Loader~\*') "$lw\src" -Include *.cs, *.csproj, mod.json
 $log = Join-Path $logs 'setup-8-loader.log'
 & { $ErrorActionPreference = 'Continue'   # a native stderr line under Stop would end setup before the exit code is read
-    dotnet build "$lw\src\MapKitLoader.csproj" -c Release -nologo "-p:ManagedDir=$Ucu\Managed" "-p:HarmonyDll=$Ucu\Mods\ModTek\lib\0Harmony.dll" -o "$lw\MapKitLoader" *> $log }
+    dotnet build "$lw\src\MapKitLoader.csproj" -c Release -nologo "-p:ManagedDir=$Ucu\Managed" "-p:HarmonyDll=$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll" -o "$lw\MapKitLoader" *> $log }
 if ($LASTEXITCODE -or -not (Test-Path "$lw\MapKitLoader\MapKitLoader.dll")) { throw "Building MapKitLoader failed (dotnet exit $LASTEXITCODE); see $log." }
 "MapKitLoader: $lw\MapKitLoader (MapKitLoader.dll sha256 $((Get-FileHash "$lw\MapKitLoader\MapKitLoader.dll").Hash))"
 "== 9/9 first compile"

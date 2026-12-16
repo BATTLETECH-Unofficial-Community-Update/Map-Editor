@@ -119,6 +119,17 @@ Shader "BT_Vegetation"
 			#pragma multi_compile _ _EMISSION
 			// u7-drefl-combat-2: retail's combat G3 carries no occlusion factor here (bt-vegetation ps_dcd52863: o3 = SH; g3occ.tsv).
 			#define BT_RETAIL_G3_NO_OCCLUSION
+			// u7-irradiance-1: retail's DEFERRED pass declares _BT_IRRADIANCE and _LOD0 (multi_compile; QuadTreePrototype enables _LOD0 on the LOD0
+			// material); its 6 _BT_IRRADIANCE programs are all _LOD0 ones and write o3 = (0,0,0,3) (ps_250b95488b394cc4 bt-vegetation.shader:33218):
+			// a receiver of the irradiance volume (BTUrpCommon.hlsl BT_RETAIL_IRRADIANCE_WRITER). Other LODs keep the SH.
+			#pragma multi_compile _ _LOD0
+			#pragma multi_compile_fragment _ _BT_IRRADIANCE
+			#if defined(_LOD0)
+			#define BT_RETAIL_IRRADIANCE_WRITER
+			#endif
+			#pragma dynamic_branch _ _LOD1
+			#pragma dynamic_branch _ _NO_IMPOSTER
+			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
@@ -233,6 +244,9 @@ Shader "BT_Vegetation"
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _METALLICGLOSSMAP
 			#pragma multi_compile _ _EMISSION
+			#pragma dynamic_branch _ _LOD1
+			#pragma dynamic_branch _ _NO_IMPOSTER
+			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
@@ -333,6 +347,9 @@ Shader "BT_Vegetation"
 			#pragma instancing_options procedural:BTSetupTreeInstance
 			#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 			#pragma multi_compile _ _ALPHATEST_ON
+			#pragma dynamic_branch _ _LOD1
+			#pragma dynamic_branch _ _NO_IMPOSTER
+			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
@@ -347,6 +364,7 @@ Shader "BT_Vegetation"
 			{
 				ShadowVaryings o;
 				UNITY_SETUP_INSTANCE_ID(input);
+				BTSinkShrub(input);
 				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 				#if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
@@ -388,6 +406,9 @@ Shader "BT_Vegetation"
 			#pragma multi_compile_instancing
 			#pragma instancing_options procedural:BTSetupTreeInstance
 			#pragma multi_compile _ _ALPHATEST_ON
+			#pragma dynamic_branch _ _LOD1
+			#pragma dynamic_branch _ _NO_IMPOSTER
+			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			float4 _Color;
@@ -417,6 +438,9 @@ Shader "BT_Vegetation"
 			#pragma instancing_options procedural:BTSetupTreeInstance
 			#pragma multi_compile _ _ALPHATEST_ON
 			#pragma multi_compile _ _NORMALMAP
+			#pragma dynamic_branch _ _LOD1
+			#pragma dynamic_branch _ _NO_IMPOSTER
+			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); float4 _BumpMap_ST;

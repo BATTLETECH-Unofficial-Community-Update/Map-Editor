@@ -93,9 +93,12 @@ SAMPLER(sampler_FogIntegration3D);
 
 #ifdef SHADER_API_METAL
 #define HBS_INST_COUNT(n) 2
-#define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
 #define HBS_INST_COUNT(n) n
+#endif
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
 #define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
 #endif
 
@@ -4068,7 +4071,7 @@ void vs_1a007314174e4e0f_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -4355,7 +4358,7 @@ void vs_caf2461e56f5092d_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -4578,7 +4581,7 @@ void vs_75ca6210d47c02c5_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -4745,7 +4748,7 @@ void vs_40a72f3fd27d9b4f_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -4884,7 +4887,7 @@ void vs_a543664c6126a8cb_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -5003,7 +5006,7 @@ void vs_9588503f13334e2f_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -5202,7 +5205,7 @@ void vs_60dd7e22882faaf8_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -5489,7 +5492,7 @@ void vs_f7a67d8ee7efb271_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -5712,7 +5715,7 @@ void vs_76c686498aafe2c3_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -5879,7 +5882,7 @@ void vs_3892b9ae2ba63029_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -6018,7 +6021,7 @@ void vs_d6fe25063309d584_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -6137,7 +6140,7 @@ void vs_2d35d9653b812c46_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -6336,7 +6339,7 @@ void vs_554eeea8ba946fb3_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -6623,7 +6626,7 @@ void vs_b92348a1bb8f906f_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -6846,7 +6849,7 @@ void vs_d55dfc2680ab843b_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -7013,7 +7016,7 @@ void vs_e41f6441f96bf09f_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -7152,7 +7155,7 @@ void vs_283b1843df8b2834_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -7271,7 +7274,7 @@ void vs_addc11cdeb35a16b_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -7470,7 +7473,7 @@ void vs_7fcc1c7c40d07ffb_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -7757,7 +7760,7 @@ void vs_01b45fe344bd9cb7_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -7980,7 +7983,7 @@ void vs_1a4418d8afa1bb66_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -8147,7 +8150,7 @@ void vs_ce1867bc41ec33a3_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -8286,7 +8289,7 @@ void vs_2106b49fa5e85bf5_impl(
   inout float4 o4 : TEXCOORD3,
   inout uint o5 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -8405,7 +8408,7 @@ void vs_b5133b914c0b212a_impl(
   inout float2 o6 : TEXCOORD6,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -8611,7 +8614,7 @@ void vs_e0ba66eaae1db275_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -8910,7 +8913,7 @@ void vs_c09e711d4e41e27c_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -9146,7 +9149,7 @@ void vs_2ee902f4d5cf435b_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -9327,7 +9330,7 @@ void vs_1c5816863b8dff8d_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -9480,7 +9483,7 @@ void vs_93e1f0f7bfc91598_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -9613,7 +9616,7 @@ void vs_6fbcc98ce6fd6ea4_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -9825,7 +9828,7 @@ void vs_e03d3b6219514f91_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -10124,7 +10127,7 @@ void vs_57f71a960e384af1_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -10360,7 +10363,7 @@ void vs_2dab2a047c71e943_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -10541,7 +10544,7 @@ void vs_87dfed668d738d02_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -10694,7 +10697,7 @@ void vs_a29a8ac5fc91ec66_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -10827,7 +10830,7 @@ void vs_63b91172228c0cdf_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -11039,7 +11042,7 @@ void vs_fe47caf884cf4b1d_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -11338,7 +11341,7 @@ void vs_6c9390953ee6905a_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -11574,7 +11577,7 @@ void vs_42d0314a02c8f2f6_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -11755,7 +11758,7 @@ void vs_9088737195551a16_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -11908,7 +11911,7 @@ void vs_ade0b61922a26b1f_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -12041,7 +12044,7 @@ void vs_3ced8a14d4b2c68e_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -12253,7 +12256,7 @@ void vs_d6af55225951d25e_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -12552,7 +12555,7 @@ void vs_656bebcd88ce6ee7_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -12788,7 +12791,7 @@ void vs_dd8f6bd289184372_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -12969,7 +12972,7 @@ void vs_bf99f8bf2a0fffb9_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -13122,7 +13125,7 @@ void vs_793507b597879b15_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -13255,7 +13258,7 @@ void vs_400ceb208e3f00f7_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -13466,7 +13469,7 @@ void vs_ec5d17efc9db2666_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -13763,7 +13766,7 @@ void vs_270e108fe268c797_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -13997,7 +14000,7 @@ void vs_98e987452bff9d3b_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -14175,7 +14178,7 @@ void vs_b76e7cee54de5d07_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -14326,7 +14329,7 @@ void vs_94f36f54251b3a01_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -14456,7 +14459,7 @@ void vs_c62c1fc349e08ede_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -14666,7 +14669,7 @@ void vs_4ab7c046c8a20597_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -14963,7 +14966,7 @@ void vs_de22ffeebe878019_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -15197,7 +15200,7 @@ void vs_a5da85c633a3fbbf_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -15375,7 +15378,7 @@ void vs_b9a04f5c27bcc8e0_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -15526,7 +15529,7 @@ void vs_b4cbb7af2660259b_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -15656,7 +15659,7 @@ void vs_c14bdd383db4f3d5_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -15866,7 +15869,7 @@ void vs_7664d29443a2a6cd_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -16163,7 +16166,7 @@ void vs_41ef9d87d7fac8c5_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -16397,7 +16400,7 @@ void vs_4d24a8a9e96c5ab2_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -16575,7 +16578,7 @@ void vs_a95ba1ac565b9e5f_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -16726,7 +16729,7 @@ void vs_a227d1e34d4ad636_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -16856,7 +16859,7 @@ void vs_0b89a9f1010e8377_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -17066,7 +17069,7 @@ void vs_f3b3c231134a39bc_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -17363,7 +17366,7 @@ void vs_9586ba1490755a4f_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -17597,7 +17600,7 @@ void vs_f608b37f4d12e2ba_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -17775,7 +17778,7 @@ void vs_fe9e8a992e368101_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -17926,7 +17929,7 @@ void vs_a273f5373a122de6_impl(
   inout float3 o5 : TEXCOORD5,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -18056,7 +18059,7 @@ void vs_891425bd41933713_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -18274,7 +18277,7 @@ void vs_a5f90630c6dcf63b_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -18576,7 +18579,7 @@ void vs_0b55a37c824ef095_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -18816,7 +18819,7 @@ void vs_b43e364751ce93ec_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -19000,7 +19003,7 @@ void vs_5e703e2eba6bf6a9_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -19240,7 +19243,7 @@ void vs_2d21fc2eb27fb2c7_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -19542,7 +19545,7 @@ void vs_039e44b2a559fbff_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -19782,7 +19785,7 @@ void vs_7fd6aedd782d2af8_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -19966,7 +19969,7 @@ void vs_dcdc3c000b6c36e8_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -20206,7 +20209,7 @@ void vs_0ef8c9fe2f3cbf3b_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -20508,7 +20511,7 @@ void vs_97ad4d724b7685a4_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -20748,7 +20751,7 @@ void vs_ab6db918c484a808_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -20932,7 +20935,7 @@ void vs_56e86f0449286ac3_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -21172,7 +21175,7 @@ void vs_da43633e2897746b_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -21474,7 +21477,7 @@ void vs_a0f6cecad8259538_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -21714,7 +21717,7 @@ void vs_06fbf0b9d6ad1b23_impl(
   inout float4 o5 : TEXCOORD3,
   inout uint o6 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -21898,7 +21901,7 @@ void vs_8deab5ddffe95b18_impl(
   inout float2 o7 : TEXCOORD6,
   inout uint o8 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -22145,7 +22148,7 @@ void vs_a27949b58cf5dc1a_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -22459,7 +22462,7 @@ void vs_44dc5b2865b669e3_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -22712,7 +22715,7 @@ void vs_156a00a009695ef5_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -22910,7 +22913,7 @@ void vs_7ef2fdae72f24e18_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -23163,7 +23166,7 @@ void vs_93bae5f6082558d4_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -23477,7 +23480,7 @@ void vs_d546c99a3f86fa8c_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -23730,7 +23733,7 @@ void vs_0869bab01c9b9a68_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -23928,7 +23931,7 @@ void vs_a527e16e0069af00_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -24181,7 +24184,7 @@ void vs_e6d17451f862d29e_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -24495,7 +24498,7 @@ void vs_f0b88b73111c3a9c_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -24748,7 +24751,7 @@ void vs_adb2306e86631a39_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -24946,7 +24949,7 @@ void vs_4bdeb1be7e48cf19_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -25199,7 +25202,7 @@ void vs_b5198d69706a63a5_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -25513,7 +25516,7 @@ void vs_7ce43441083b3aff_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -25766,7 +25769,7 @@ void vs_476775da036abd28_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -25964,7 +25967,7 @@ void vs_37f07cc42699375c_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -26216,7 +26219,7 @@ void vs_92565abd53951714_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -26528,7 +26531,7 @@ void vs_93f4203c98b18ecd_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -26777,7 +26780,7 @@ void vs_61c78b4a42942741_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -26973,7 +26976,7 @@ void vs_f27161cc2a03c4ab_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -27224,7 +27227,7 @@ void vs_3c1b65e8adb9775d_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -27536,7 +27539,7 @@ void vs_c30a0016b76d7d24_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -27785,7 +27788,7 @@ void vs_10b6f90419129eba_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -27981,7 +27984,7 @@ void vs_2967533ca0c56e0c_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -28232,7 +28235,7 @@ void vs_9685443f396f695a_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -28544,7 +28547,7 @@ void vs_620c20e3ceedc0fd_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -28793,7 +28796,7 @@ void vs_75c2954343a74e79_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -28989,7 +28992,7 @@ void vs_50c9cbb24d90c429_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -29240,7 +29243,7 @@ void vs_1450d3e9a98f0c8b_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -29552,7 +29555,7 @@ void vs_9d5e948d3d0edad0_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -29801,7 +29804,7 @@ void vs_7ef8e1eab16ee136_impl(
   inout float3 o6 : TEXCOORD5,
   inout uint o7 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -29997,7 +30000,7 @@ void vs_343f1e1d98eea495_impl(
   inout float2 o8 : TEXCOORD6,
   inout uint o9 : SV_InstanceID0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30138,7 +30141,7 @@ void ps_038abf4fe58ac29b_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30237,7 +30240,7 @@ void ps_9fd131a245d27559_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30337,7 +30340,7 @@ void ps_b8b4c91e39d7c20c_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30438,7 +30441,7 @@ void ps_c76e1af40a595dd5_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30554,7 +30557,7 @@ void ps_6636ad030aa8ad11_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30681,7 +30684,7 @@ void ps_11bd8a27b588b89a_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30809,7 +30812,7 @@ void ps_0f6efb7e2e48d236_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -30938,7 +30941,7 @@ void ps_366f3065409b1e9b_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -31062,7 +31065,7 @@ void ps_6fc0530df79899ef_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -31185,7 +31188,7 @@ void ps_6ff48b1e731bd9ce_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -31309,7 +31312,7 @@ void ps_f5ea642664923939_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -31434,7 +31437,7 @@ void ps_c21ef74c60a54c96_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -31574,7 +31577,7 @@ void ps_e5d0beb10c8177dd_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -31725,7 +31728,7 @@ void ps_f1a79196e970ac32_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -31877,7 +31880,7 @@ void ps_4f9abf4ad6a517c0_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32030,7 +32033,7 @@ void ps_c26e73c8ff0428ca_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32154,7 +32157,7 @@ void ps_bbcce36e560211b4_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32253,7 +32256,7 @@ void ps_ac3a2370f1ec14e5_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32353,7 +32356,7 @@ void ps_e9a0a8aa673fe810_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32454,7 +32457,7 @@ void ps_421ad55718c68fc6_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32570,7 +32573,7 @@ void ps_35bf711c8616acf3_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32697,7 +32700,7 @@ void ps_db1c9d19f252e983_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32825,7 +32828,7 @@ void ps_5a838ce5da1bc2ae_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -32954,7 +32957,7 @@ void ps_5df3bf665900b06f_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -33078,7 +33081,7 @@ void ps_61a07d620acc27f6_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -33201,7 +33204,7 @@ void ps_1ed857d7d5bf3fed_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -33325,7 +33328,7 @@ void ps_a0596f4877f9e002_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -33450,7 +33453,7 @@ void ps_528f5f9d30fe5d0e_impl(
   nointerpolation uint v5 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -33590,7 +33593,7 @@ void ps_f51a9316ca309eb6_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -33741,7 +33744,7 @@ void ps_d98c4c63c25a4327_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -33893,7 +33896,7 @@ void ps_38eecb2448d564d8_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -34046,7 +34049,7 @@ void ps_2296cbbd5e2a5ce5_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -34192,7 +34195,7 @@ void ps_c4145aa4abeb6e57_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -34333,7 +34336,7 @@ void ps_59103aea7f95355c_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -34475,7 +34478,7 @@ void ps_bcb965c06a2d6407_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -34618,7 +34621,7 @@ void ps_479679d2e2f63ad5_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -34776,7 +34779,7 @@ void ps_e1745593b936beec_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -34945,7 +34948,7 @@ void ps_556193d06f07603b_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -35115,7 +35118,7 @@ void ps_534e66895e738fc8_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -35286,7 +35289,7 @@ void ps_411c0e27798f900e_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -35452,7 +35455,7 @@ void ps_81f83bbb573f9f66_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -35617,7 +35620,7 @@ void ps_57773c42d4dc2eca_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -35783,7 +35786,7 @@ void ps_5908d087c8a09a00_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -35950,7 +35953,7 @@ void ps_9affbde1f1c1cc1e_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -36132,7 +36135,7 @@ void ps_bc9d1e92b61efac6_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -36325,7 +36328,7 @@ void ps_39aae45a32689228_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -36519,7 +36522,7 @@ void ps_8423d29e5f14fb47_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -36714,7 +36717,7 @@ void ps_a54ff641f74118ae_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -36880,7 +36883,7 @@ void ps_bd6d286a23c8b182_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -37021,7 +37024,7 @@ void ps_a7b1d61c90454da6_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -37163,7 +37166,7 @@ void ps_b9ad5b9f0e52f605_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -37306,7 +37309,7 @@ void ps_6ee86f6ec0ca9d9b_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -37464,7 +37467,7 @@ void ps_ef61c46315412816_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -37633,7 +37636,7 @@ void ps_81347555dcfad56c_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -37803,7 +37806,7 @@ void ps_5ed3fd3d58666bee_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -37974,7 +37977,7 @@ void ps_489da0ff26771b75_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -38140,7 +38143,7 @@ void ps_dfad835a4ed272c6_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -38305,7 +38308,7 @@ void ps_1797d050b828e769_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -38471,7 +38474,7 @@ void ps_a550ebba74fa32db_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -38638,7 +38641,7 @@ void ps_adb7d0eee97f1a3e_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -38820,7 +38823,7 @@ void ps_22f8e4d082eb0415_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -39013,7 +39016,7 @@ void ps_98e33b5026bb56fb_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -39207,7 +39210,7 @@ void ps_1b28cdaa82fb8c8f_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -39402,7 +39405,7 @@ void ps_86a0e3dc67ab15b0_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -39578,7 +39581,7 @@ void ps_28828c197bf0a6de_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -39739,7 +39742,7 @@ void ps_15ced5b73b6d88b4_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -39901,7 +39904,7 @@ void ps_49302a0d2f28a6a0_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -40064,7 +40067,7 @@ void ps_3a726e2a69934f32_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -40242,7 +40245,7 @@ void ps_03aaa9c10534d340_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -40431,7 +40434,7 @@ void ps_fcfc02d37b5cbd06_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -40621,7 +40624,7 @@ void ps_30530e98098e77d0_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -40812,7 +40815,7 @@ void ps_6ea4ef812bf131e1_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -40998,7 +41001,7 @@ void ps_d6c6b377ca70de70_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -41183,7 +41186,7 @@ void ps_c3d9768d3527bedb_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -41369,7 +41372,7 @@ void ps_e7f51551c8392255_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -41556,7 +41559,7 @@ void ps_2b4ebecef809a277_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -41758,7 +41761,7 @@ void ps_a144dc4fa50bfd27_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -41971,7 +41974,7 @@ void ps_fa6214395ce487fb_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -42185,7 +42188,7 @@ void ps_ecb7381ca02e6b27_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -42400,7 +42403,7 @@ void ps_9ed87895ddec3e5b_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -42586,7 +42589,7 @@ void ps_7f383b44dc2d3145_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -42747,7 +42750,7 @@ void ps_a6ab4285385bfb1a_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -42909,7 +42912,7 @@ void ps_40ebe236f77c7504_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -43072,7 +43075,7 @@ void ps_52bd8023ee21f6a3_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -43250,7 +43253,7 @@ void ps_381af7d7d4a395ff_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -43439,7 +43442,7 @@ void ps_9b09925b81ca936f_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -43629,7 +43632,7 @@ void ps_39d816a1ca20fb83_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -43820,7 +43823,7 @@ void ps_4c6040267bdcef2a_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -44006,7 +44009,7 @@ void ps_4aabd154d600ae5d_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -44191,7 +44194,7 @@ void ps_b4c5bde6c71224b5_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -44377,7 +44380,7 @@ void ps_d9aae92d47b1657c_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -44564,7 +44567,7 @@ void ps_8857af82131d4cf0_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -44766,7 +44769,7 @@ void ps_80c9dbf08d4d809e_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -44979,7 +44982,7 @@ void ps_6e5c9be19d8555fa_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -45193,7 +45196,7 @@ void ps_8c69245cd36dedc9_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -45408,7 +45411,7 @@ void ps_e17042b1daa8d06e_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -45616,7 +45619,7 @@ void ps_c6873cdc31503b45_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -45819,7 +45822,7 @@ void ps_1f951259414bd457_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -46023,7 +46026,7 @@ void ps_f298672a0b2e5913_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -46228,7 +46231,7 @@ void ps_c865a5af3ed5fb9f_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -46448,7 +46451,7 @@ void ps_f7dbee02448bf789_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -46679,7 +46682,7 @@ void ps_3edde707fc39ba9d_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -46911,7 +46914,7 @@ void ps_69882913067d7d25_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -47144,7 +47147,7 @@ void ps_de2b995ea7e04f89_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -47372,7 +47375,7 @@ void ps_ce1f48fef58bafd1_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -47599,7 +47602,7 @@ void ps_b45f8c11caa6d6a2_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -47827,7 +47830,7 @@ void ps_a9bae6cf636578b8_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -48056,7 +48059,7 @@ void ps_6a24f51fe5933d6a_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -48300,7 +48303,7 @@ void ps_11ea371fef8c08de_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -48555,7 +48558,7 @@ void ps_58918bdffff7ce76_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -48811,7 +48814,7 @@ void ps_50e8b8d350537f47_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -49068,7 +49071,7 @@ void ps_552a94a05600dc32_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -49296,7 +49299,7 @@ void ps_c1e159156aae097f_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -49499,7 +49502,7 @@ void ps_f616eb2971018d1a_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -49703,7 +49706,7 @@ void ps_e845b4eecb4e9a4f_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -49908,7 +49911,7 @@ void ps_103203a1eb2f73f3_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -50128,7 +50131,7 @@ void ps_f8b4b8b9324f8b89_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -50359,7 +50362,7 @@ void ps_016f587d8aa6eb3b_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -50591,7 +50594,7 @@ void ps_2487b4dfb16e9922_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -50824,7 +50827,7 @@ void ps_d1d577e993e89870_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -51052,7 +51055,7 @@ void ps_008064b4fc5dff85_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -51279,7 +51282,7 @@ void ps_5c38ea426c3d23bf_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -51507,7 +51510,7 @@ void ps_cf7e2377b4ab4340_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -51736,7 +51739,7 @@ void ps_0b0103e1c37c3c2f_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -51980,7 +51983,7 @@ void ps_b4da05b2bba57c9b_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -52235,7 +52238,7 @@ void ps_088cd8eb13580a89_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -52491,7 +52494,7 @@ void ps_ce6720995b251bcd_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -52748,7 +52751,7 @@ void ps_d40aef1cf8adbed5_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -52937,7 +52940,7 @@ void ps_5b6ede0c7078355b_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -53064,7 +53067,7 @@ void ps_bafc5c41029c46b1_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -53192,7 +53195,7 @@ void ps_78d592b9ba5707c4_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -53321,7 +53324,7 @@ void ps_36ce7bf0890e4a1f_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -53465,7 +53468,7 @@ void ps_9b2539887e8a4f4b_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -53620,7 +53623,7 @@ void ps_d41c3703eecf2c4e_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -53776,7 +53779,7 @@ void ps_c352bf160b577239_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -53933,7 +53936,7 @@ void ps_1f13bdf9ec5957d0_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -54085,7 +54088,7 @@ void ps_a394f6c67176afcb_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -54236,7 +54239,7 @@ void ps_d66e820a31d9791e_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -54388,7 +54391,7 @@ void ps_2cadb823b8486bfc_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -54541,7 +54544,7 @@ void ps_3e2cee66543d7793_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -54709,7 +54712,7 @@ void ps_9b70d4de5e62a726_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -54888,7 +54891,7 @@ void ps_a165916e6a83c422_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -55068,7 +55071,7 @@ void ps_83b1b741f3350724_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -55249,7 +55252,7 @@ void ps_de33dd8a6fdbe981_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -55401,7 +55404,7 @@ void ps_e00ca2afaccc3aac_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -55528,7 +55531,7 @@ void ps_1098e35428eee529_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -55656,7 +55659,7 @@ void ps_ed06226140fee490_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -55785,7 +55788,7 @@ void ps_333ee8902046c67e_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -55929,7 +55932,7 @@ void ps_88616e6c73b5d9dd_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -56084,7 +56087,7 @@ void ps_c96efb0e788ea210_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -56240,7 +56243,7 @@ void ps_449f6b6523b8cd72_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -56397,7 +56400,7 @@ void ps_65595584596eb4a6_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -56549,7 +56552,7 @@ void ps_6f0db02a3cfb1d42_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -56700,7 +56703,7 @@ void ps_91f17e2440edf216_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -56852,7 +56855,7 @@ void ps_32af9adaf60505fe_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -57005,7 +57008,7 @@ void ps_55130f922e3ebd9d_impl(
   nointerpolation uint v6 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v6.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -57173,7 +57176,7 @@ void ps_61991b34e1351bbf_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -57352,7 +57355,7 @@ void ps_ce0d8d582f9011ad_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -57532,7 +57535,7 @@ void ps_fbd7112076864e50_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -57713,7 +57716,7 @@ void ps_8f139f876b6ab6fc_impl(
   nointerpolation uint v8 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v8.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -57887,7 +57890,7 @@ void ps_05a66b6c45deb635_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -58056,7 +58059,7 @@ void ps_cbb6c02a8812182d_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -58226,7 +58229,7 @@ void ps_8b682feafb3c5d70_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -58397,7 +58400,7 @@ void ps_4fc706d32e1b2818_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -58583,7 +58586,7 @@ void ps_652d14c01d07c18e_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -58780,7 +58783,7 @@ void ps_007d7f94756011de_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -58978,7 +58981,7 @@ void ps_6e6da84fcbf7d122_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -59177,7 +59180,7 @@ void ps_476f3b6c5586294d_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -59371,7 +59374,7 @@ void ps_ce24b5c0d2aa7957_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -59564,7 +59567,7 @@ void ps_0405d363fab7f966_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -59758,7 +59761,7 @@ void ps_543b981e13dcfe9e_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -59953,7 +59956,7 @@ void ps_be815ecacecf3257_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -60163,7 +60166,7 @@ void ps_2b8f6ece50646cf8_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -60384,7 +60387,7 @@ void ps_9caa329e89ada22b_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -60606,7 +60609,7 @@ void ps_0062631982fb7004_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -60829,7 +60832,7 @@ void ps_58e3b764f8b01a45_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -61023,7 +61026,7 @@ void ps_e488e96e8d47ae47_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -61192,7 +61195,7 @@ void ps_68701328fbaa689c_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -61362,7 +61365,7 @@ void ps_c132e4153b76c216_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -61533,7 +61536,7 @@ void ps_42872386b10918c8_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -61719,7 +61722,7 @@ void ps_0e5a455f0b48b11d_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -61916,7 +61919,7 @@ void ps_dd81920caa050b62_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -62114,7 +62117,7 @@ void ps_b3c32c8289ae4a6b_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -62313,7 +62316,7 @@ void ps_9647a7546c733caa_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -62507,7 +62510,7 @@ void ps_63bd06404a57eee0_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -62700,7 +62703,7 @@ void ps_9fbdd5656879685a_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -62894,7 +62897,7 @@ void ps_33c772803274420b_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -63089,7 +63092,7 @@ void ps_6fd206c5cfb899ff_impl(
   nointerpolation uint v7 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v7.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -63299,7 +63302,7 @@ void ps_dd85a5bd9fe1e25f_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -63520,7 +63523,7 @@ void ps_7da61f5f132edd56_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -63742,7 +63745,7 @@ void ps_a208732c7276a3d1_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -63965,7 +63968,7 @@ void ps_ae35ad162cec5a97_impl(
   nointerpolation uint v9 : SV_InstanceID0,
   inout float4 o0 : SV_Target0)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v9.x + asint(unity_BaseInstanceID));
 #endif
 

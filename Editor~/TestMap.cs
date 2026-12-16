@@ -129,7 +129,7 @@ namespace UCU.MapKit
             if (string.IsNullOrEmpty(dir)) throw new InvalidOperationException("No UCU install folder is set. Choose it in the Build tab.");
             if (!Directory.Exists(dir)) throw new InvalidOperationException($"The UCU install folder {dir} does not exist.");
             if (!File.Exists(Path.Combine(dir, Exe))) throw new InvalidOperationException($"{dir} has no {Exe}: choose the folder UCU is installed in.");
-            if (!Directory.Exists(Path.Combine(dir, "Mods", "ModTek"))) throw new InvalidOperationException($"{dir} has no Mods\\ModTek: kit maps load through ModTek. Install ModTek v4 into {dir}\\Mods\\ModTek (the kit README, Prerequisites, says where to get it); UCU's installer does not install it.");
+            if (!File.Exists(Path.Combine(dir, "Mods", "ModTek", "lib", "coreclr10", "0Harmony.dll"))) throw new InvalidOperationException($"{dir} has no ModTek 5 in Mods\\ModTek (lib\\coreclr10\\0Harmony.dll is missing): kit maps load through it. Turn on Mod support in UCU's launcher, which installs it. ModTek 4.x does not run on UCU 3.x.");
             return dir;
         }
 
@@ -177,7 +177,7 @@ namespace UCU.MapKit
             var outDir = Path.Combine(work, BuildMod.LoaderMod);
             // A Unity 7 (CoreCLR) player keeps its managed assemblies beside BattleTech.exe, not under BattleTech_Data.
             var managed = Path.Combine(install, "Managed");
-            var harmony = Path.Combine(install, "Mods", "ModTek", "lib", "0Harmony.dll");
+            var harmony = Path.Combine(install, "Mods", "ModTek", "lib", "coreclr10", "0Harmony.dll");
             var args = $"build \"{Path.Combine(srcCopy, BuildMod.LoaderMod + ".csproj")}\" -c Release -nologo \"-p:ManagedDir={managed}\" \"-p:HarmonyDll={harmony}\" -o \"{outDir}\"";
             string output;
             int code;

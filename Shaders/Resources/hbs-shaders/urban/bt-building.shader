@@ -67,6 +67,11 @@ Shader "Urban/Urban Building"
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _METALLICGLOSSMAP
 			#pragma multi_compile _ _EMISSION
+			// u7-irradiance-1: a receiver of retail's irradiance volume. Retail's 28 DEFERRED programs under _BT_IRRADIANCE write no ambient (o3.rgb =
+			// room emissive or 0) and mark the lighting alpha 2 + self-shadow (U6 bt-building.shader ps_bc4645c47fa1e775 :34600-34607); BTUrpCommon.hlsl
+			// BT_RETAIL_IRRADIANCE_WRITER does the same at flag 2 (G3 = emission, class 0xC0) and BTIrradianceVolumePass adds the volume.
+			#pragma multi_compile_fragment _ _BT_IRRADIANCE
+			#define BT_RETAIL_IRRADIANCE_WRITER
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;

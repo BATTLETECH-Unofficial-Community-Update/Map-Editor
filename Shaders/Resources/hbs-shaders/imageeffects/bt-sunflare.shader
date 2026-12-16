@@ -81,7 +81,13 @@ Shader "Hidden/BT-SunFlare"
 				float2 ndc = input.uv.xy * 2.0 - 1.0;
 				float2 g = 2.5 * ndc;
 
-				float streak = SAMPLE_TEXTURE2D(_StreakTex, sampler_StreakTex, g * 0.5 + 0.5).r;
+				// The streak texture covers only the inner 40% of the quad (uv 0..1); its edge texels are 0.
+				// The asset imports with Repeat, so outside that window it tiled a copy of the streak that
+				// ended in a hard vertical edge at the quad border (visible as a cyan seam when the sun is
+				// left of centre). Zero it outside the texture's own domain; inside is unchanged.
+				float2 streakUV = g * 0.5 + 0.5;
+				float2 streakIn = step(0.0, streakUV) * step(streakUV, 1.0);
+				float streak = SAMPLE_TEXTURE2D(_StreakTex, sampler_StreakTex, streakUV).r * streakIn.x * streakIn.y;
 				half3 color = _StreakColor.rgb * (0.5 * streak);
 
 				float2 rotated;

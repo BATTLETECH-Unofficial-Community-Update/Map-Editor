@@ -68,6 +68,7 @@ Shader "BattleTech Mech Standard"
 		TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
 		TEXTURE2D(_EmissionMap); SAMPLER(sampler_EmissionMap);
 		TEXTURE2D(_PaintScheme); SAMPLER(sampler_PaintScheme);
+		TEXTURE2D(_PaintSchemeOverride); SAMPLER(sampler_PaintSchemeOverride);
 		TEXTURE2D(_EmblemMap); SAMPLER(sampler_EmblemMap);
 		TEXTURE2D(_DamageAlbedoMap); SAMPLER(sampler_DamageAlbedoMap); float4 _DamageAlbedoMap_ST;
 		TEXTURE2D(_DamageNormalMap); SAMPLER(sampler_DamageNormalMap);
@@ -79,7 +80,7 @@ Shader "BattleTech Mech Standard"
 		half _Metallic, _BumpScale, _OcclusionStrength, _UVSec;
 		half _PaintSmoothness1, _PaintSmoothness2, _PaintSmoothness3;
 		half _PaintMetal1, _PaintMetal2, _PaintMetal3;
-		half _Heat, _StippleAlpha, _IsWeapon;
+		half _Heat, _StippleAlpha, _IsWeapon, _IsSpecial;
 
 		void ApplyMechDissolveClip(float2 positionCSxy, half alpha)
 		{
@@ -95,6 +96,10 @@ Shader "BattleTech Mech Standard"
 			#endif
 			BTAlphaClip(alpha, _Cutoff);
 		}
+
+		#define BT_SHIM_ALPHA_CLIP(positionCS, uv) ApplyMechDissolveClip((positionCS).xy, SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).a * _Color.a)
+		#define BT_SHIM_HAS_BUMPMAP 1
+		#include "Packages/com.ucu.mapkit/Shaders/URP/BundleShims/BTUrpShimPasses.hlsl"
 
 		// u7-classbit-2: retail's TEXCOORD10 (tools/shader-recovery/g8-bundle/script/staged/BattleTech Mech Standard.shader, DEFERRED pass). The 24 DEFERRED
 		// vertex programs without _DAMAGEDFULL copy COLOR0 into it, the 24 with it write 0, and that is the only difference in each pair (e.g. vs_6afd3130 :29222
@@ -138,35 +143,43 @@ Shader "BattleTech Mech Standard"
 			if (_IsWeapon < 0.5)
 			{
 				// Retail paint block, transliterated from the recovered program (tools/shader-recovery/g8-bundle/script/staged/BattleTech Mech Standard.shader,
-				// DEFERRED pass ps_929ba15c1c4df878, :31539-31585; the no-gloss-map twins ps_2898eea5fb87cdcf and ps_dcb4f8a28c1fba91 differ only in that the
-				// base metallic and smoothness are _Metallic and _Glossiness). Retail -> here: r0.xyz albedo, r2 ps, r3.x/r3.w base metal/smoothness,
-				// r0.y smoothness, r0.z metallic, r1.w emblem.a. Every retail line number below is in that file.
-				half4 ps = SAMPLE_TEXTURE2D(_PaintScheme, sampler_PaintScheme, uv);                       // :31549 r2 = _PaintScheme.Sample(v1.xy)
-				half baseSmoothness = smoothness;                                                         // :31564 r3.w (the gloss map's smoothness, else _Glossiness)
-				half lum = dot(albedo, half3(0.2126, 0.7152, 0.0722));                                    // :31541 r0.w = dot(r0.xyz, float3(0.2126,0.7152,0.0722)); r0.xyz = _Color * tex (:31540)
-				lum = lum * 4.0 + 1.0;                                                                    // :31542 r0.w = r0.w * 4 + 1
-				half paintA = 0.2 * lum;                                                                  // :31543 r1.x = 0.2 * r0.w
-				half paintB = -lum * 0.2 + 1.0;                                                           // :31544 r0.w = -r0.w * 0.2 + 1
-				albedo = lerp(albedo, _PaintColor1.rgb * (_PaintColor1.a * paintB + paintA), ps.b);       // :31546,:31548,:31550 layer 1 by ps.z
-				albedo = lerp(albedo, _PaintColor2.rgb * (_PaintColor2.a * paintB + paintA), ps.g);       // :31545,:31551,:31552 layer 2 by ps.y
-				albedo = lerp(albedo, _PaintColor3.rgb * (_PaintColor3.a * paintB + paintA), ps.r);       // :31547,:31553,:31554 layer 3 by ps.x
+				// DEFERRED pass ps_929ba15c1c4df878, :31539-31585; _PAINTOVERRIDE ps_3ea3b750a4d1db27 :32033 samples _PaintSchemeOverride instead of _PaintScheme;
+				// _SPECIAL ps_fe38406c1dc4654b :45000-45023 skips paint layers and applies _EmblemMap directly over base albedo/metallic/smoothness).
+				half paintSmooth = smoothness;
+				half paintMetal = metallic;
+				#if !defined(_SPECIAL)
+				if (_IsSpecial < 0.5)
+				{
+					#if defined(_PAINTOVERRIDE)
+					half4 ps = SAMPLE_TEXTURE2D(_PaintSchemeOverride, sampler_PaintSchemeOverride, uv);    // :32033 r2 = _PaintSchemeOverride.Sample(v1.xy)
+					#else
+					half4 ps = SAMPLE_TEXTURE2D(_PaintScheme, sampler_PaintScheme, uv);                    // :31549 r2 = _PaintScheme.Sample(v1.xy)
+					#endif
+					half baseSmoothness = smoothness;                                                      // :31564 r3.w (the gloss map's smoothness, else _Glossiness)
+					half lum = dot(albedo, half3(0.2126, 0.7152, 0.0722));                                 // :31541 r0.w = dot(r0.xyz, float3(0.2126,0.7152,0.0722)); r0.xyz = _Color * tex (:31540)
+					lum = lum * 4.0 + 1.0;                                                                 // :31542 r0.w = r0.w * 4 + 1
+					half paintA = 0.2 * lum;                                                               // :31543 r1.x = 0.2 * r0.w
+					half paintB = -lum * 0.2 + 1.0;                                                        // :31544 r0.w = -r0.w * 0.2 + 1
+					albedo = lerp(albedo, _PaintColor1.rgb * (_PaintColor1.a * paintB + paintA), ps.b);    // :31546,:31548,:31550 layer 1 by ps.z
+					albedo = lerp(albedo, _PaintColor2.rgb * (_PaintColor2.a * paintB + paintA), ps.g);    // :31545,:31551,:31552 layer 2 by ps.y
+					albedo = lerp(albedo, _PaintColor3.rgb * (_PaintColor3.a * paintB + paintA), ps.r);    // :31547,:31553,:31554 layer 3 by ps.x
+					paintSmooth = lerp(smoothness, _PaintSmoothness1, ps.b);                               // :31565,:31566 r0.yz = r2.zz * (P1 - base) + base
+					paintMetal = lerp(metallic, _PaintMetal1, ps.b);
+					paintSmooth = lerp(paintSmooth, _PaintSmoothness2, ps.g);                              // :31567-31569 layer 2 by ps.y
+					paintMetal = lerp(paintMetal, _PaintMetal2, ps.g);
+					paintSmooth = lerp(paintSmooth, _PaintSmoothness3, ps.r);                              // :31570-31572 layer 3 by ps.x
+					paintMetal = lerp(paintMetal, _PaintMetal3, ps.r);
+					half paintLift = saturate(paintSmooth * (2.0 + baseSmoothness) * 0.33333334 + 0.33333334 * baseSmoothness); // :31573-31576 r0.w
+					half paintAmount = saturate(ps.b + ps.g + ps.r);                                       // :31578,:31579 r1.x = saturate(r2.z + r2.y + r2.x)
+					paintSmooth = lerp(paintSmooth, paintLift, paintAmount);                               // :31577,:31580 r0.y = r1.x * (r0.w - r0.y) + r0.y
+				}
+				#endif
 				#if defined(_DAMAGED)
 				albedo = dmgW * (dmgAlbedo.rgb - albedo) + albedo;                                         // :115664,:115667 r0.xyz = r0.w * (r1.xyz - r0.xyz) + r0.xyz
+				paintSmooth = dmgW * -paintSmooth + paintSmooth;                                           // :115695 r0.y = r0.w * -r0.y + r0.y
 				#endif
 				half4 emblem = SAMPLE_TEXTURE2D(_EmblemMap, sampler_EmblemMap, uv);                       // :31555 r1 = _EmblemMap.Sample(v1.xy)
 				albedo = lerp(albedo, emblem.rgb, emblem.a);                                              // :31556,:31557 o0.xyz = r1.www * (r1.xyz - r0.xyz) + r0.xyz
-				half paintSmooth = lerp(smoothness, _PaintSmoothness1, ps.b);                             // :31565,:31566 r0.yz = r2.zz * (P1 - base) + base
-				half paintMetal = lerp(metallic, _PaintMetal1, ps.b);
-				paintSmooth = lerp(paintSmooth, _PaintSmoothness2, ps.g);                                 // :31567-31569 layer 2 by ps.y
-				paintMetal = lerp(paintMetal, _PaintMetal2, ps.g);
-				paintSmooth = lerp(paintSmooth, _PaintSmoothness3, ps.r);                                 // :31570-31572 layer 3 by ps.x
-				paintMetal = lerp(paintMetal, _PaintMetal3, ps.r);
-				half paintLift = saturate(paintSmooth * (2.0 + baseSmoothness) * 0.33333334 + 0.33333334 * baseSmoothness); // :31573-31576 r0.w
-				half paintAmount = saturate(ps.b + ps.g + ps.r);                                          // :31578,:31579 r1.x = saturate(r2.z + r2.y + r2.x)
-				paintSmooth = lerp(paintSmooth, paintLift, paintAmount);                                  // :31577,:31580 r0.y = r1.x * (r0.w - r0.y) + r0.y
-				#if defined(_DAMAGED)
-				paintSmooth = dmgW * -paintSmooth + paintSmooth;                                           // :115695 r0.y = r0.w * -r0.y + r0.y
-				#endif
 				paintMetal = lerp(paintMetal, 0.0, emblem.a);                                             // :31581 r0.z = r1.w * -r0.z + r0.z
 				smoothness = lerp(paintSmooth, 0.65, emblem.a);                                           // :31582,:31583 o1.z = r1.w * (0.65 - r0.y) + r0.y
 				metallic = paintMetal;                                                                    // :31585 o1.x = r0.z
@@ -222,7 +235,7 @@ Shader "BattleTech Mech Standard"
 			#pragma multi_compile_fragment _ _ALPHATEST_ON _DISSOLVE_FADE
 			#pragma multi_compile_fragment _ _METALLICGLOSSMAP
 			#pragma multi_compile_fragment _ _EMISSION
-			#pragma multi_compile_fragment _ _MECH _WEAPON
+			#pragma multi_compile_fragment _ _PAINTOVERRIDE _SPECIAL _WEAPON
 			// u7-classbit-2: retail's keywords (MECH DEFERRED `multi_compile _ _DAMAGED` / `_ _DAMAGEDFULL`). HBS sets them at runtime with
 			// Material.EnableKeyword on material instances (_DAMAGED: MechMeshMerge.RefreshCombinedMesh(damaged) :523, from MechRepresentation :676/:819;
 			// both: MechMeshMerge :264-265/:283-284 explode materials, TurretRepresentation :254-255, VehicleRepresentation :303-304), so multi_compile:
@@ -287,11 +300,14 @@ Shader "BattleTech Mech Standard"
 			#pragma fragment fragForward
 			#pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
 			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+			#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON _DISSOLVE_FADE
 			#pragma multi_compile_fragment _ _METALLICGLOSSMAP
 			#pragma multi_compile_fragment _ _EMISSION
-			#pragma multi_compile_fragment _ _MECH _WEAPON
+			#pragma multi_compile_fragment _ _PAINTOVERRIDE _SPECIAL _WEAPON
 
 			half4 fragForward(BTVaryings input) : SV_Target
 			{
@@ -315,40 +331,11 @@ Shader "BattleTech Mech Standard"
 
 			HLSLPROGRAM
 			#pragma target 3.5
-			#pragma vertex vertShadow
-			#pragma fragment fragShadow
+			#pragma vertex BTShimShadowVertex
+			#pragma fragment BTShimShadowFragment
+			#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON _DISSOLVE_FADE
-
-			struct ShadowVaryings
-			{
-				float4 positionCS : SV_POSITION;
-				float2 uv : TEXCOORD0;
-			};
-
-			ShadowVaryings vertShadow(BTAttributes input)
-			{
-				ShadowVaryings o;
-				UNITY_SETUP_INSTANCE_ID(input);
-				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
-				float3 lightDir = GetMainLight().direction;
-				o.positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDir));
-				#if UNITY_REVERSED_Z
-				o.positionCS.z = min(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
-				#else
-				o.positionCS.z = max(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
-				#endif
-				o.uv = TRANSFORM_TEX(input.uv0, _MainTex);
-				return o;
-			}
-
-			half4 fragShadow(ShadowVaryings input) : SV_Target
-			{
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
-				ApplyMechDissolveClip(input.positionCS.xy, tex.a * _Color.a);
-				return 0;
-			}
 			ENDHLSL
 		}
 
@@ -363,17 +350,9 @@ Shader "BattleTech Mech Standard"
 			HLSLPROGRAM
 			#pragma target 3.5
 			#pragma vertex BTVertex
-			#pragma fragment fragDepth
+			#pragma fragment BTShimDepthFragment
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON _DISSOLVE_FADE
-
-			half4 fragDepth(BTVaryings input) : SV_Target
-			{
-				UNITY_SETUP_INSTANCE_ID(input);
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
-				ApplyMechDissolveClip(input.positionCS.xy, tex.a * _Color.a);
-				return 0;
-			}
 			ENDHLSL
 		}
 
@@ -387,19 +366,9 @@ Shader "BattleTech Mech Standard"
 			HLSLPROGRAM
 			#pragma target 3.5
 			#pragma vertex BTVertex
-			#pragma fragment fragNormals
+			#pragma fragment BTShimDepthNormalsFragment
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ _ALPHATEST_ON _DISSOLVE_FADE
-
-			half4 fragNormals(BTVaryings input) : SV_Target
-			{
-				UNITY_SETUP_INSTANCE_ID(input);
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
-				ApplyMechDissolveClip(input.positionCS.xy, tex.a * _Color.a);
-				half4 nm = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, TRANSFORM_TEX(input.uv0, _BumpMap));
-				half3 n = BTTransformNormal(BTUnpackNormal(nm, _BumpScale), input.normalWS, input.tangentWS);
-				return half4(n, 0);
-			}
 			ENDHLSL
 		}
 

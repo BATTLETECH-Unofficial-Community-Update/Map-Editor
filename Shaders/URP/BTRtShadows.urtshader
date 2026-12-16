@@ -1,0 +1,91 @@
+#pragma only_renderers d3d11 vulkan metal glcore
+
+#include "Packages/com.ucu.mapkit/Shaders/URP/BTRtCommon.hlsl"
+
+Texture2D<float>   _RtDepthTex;
+Texture2D<float4>  _RtGBuffer2;
+RWTexture2D<float> _RtShadowOut;
+
+float4x4 _RtInvVP;
+float4   _RtScreenSize;   // xy = width, height; zw = 1/width, 1/height
+float4   _RtCamPos;       // xyz = world camera position
+float4   _RtSunDir;       // xyz = normalized direction toward sun, w = 1 if active
+float4   _RtShadowParams; // x = normalBias, y = sunBias, z = maxDist, w = distBiasScale
+float4   _RtSunDisk;      // x = angularRadius (rad), y = frameIndex, zw = unused
+
+uint AnyHitExecute(UnifiedRT::HitContext hitContext, inout UnifiedRT::Hit payload)
+{
+    return BTRtPassesAlphaTest(hitContext) ? UnifiedRT::kAcceptHitAndEndSearch : UnifiedRT::kIgnoreHit;
+}
+
+float3 JitterSunDirection(float3 sunDir, uint2 coord, float radius, float frameIdx)
+{
+    if (radius <= 1e-5f)
+        return sunDir;
+    float2 f = float2(coord) + float2(frameIdx * 5.588238f, frameIdx * 11.176476f);
+    float u1 = BtIgn(f);
+    float u2 = BtIgn(f + float2(17.3f, 29.1f));
+    float r = sqrt(u1) * radius;
+    float phi = 6.2831853f * u2;
+    float3 up = abs(sunDir.y) < 0.99f ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f);
+    float3 tangent = normalize(cross(up, sunDir));
+    float3 bitangent = cross(sunDir, tangent);
+    return normalize(sunDir + tangent * (r * cos(phi)) + bitangent * (r * sin(phi)));
+}
+
+void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
+{
+    uint2 coord = dispatchInfo.dispatchThreadID.xy;
+    uint2 size = uint2(_RtScreenSize.xy);
+    if (coord.x >= size.x || coord.y >= size.y)
+        return;
+
+    if (_RtSunDir.w < 0.5f)
+    {
+        _RtShadowOut[coord] = 1.0f;
+        return;
+    }
+
+    float depth = _RtDepthTex.Load(int3(coord, 0));
+    if (abs(depth - UNITY_RAW_FAR_CLIP_VALUE) < 1e-6f)
+    {
+        _RtShadowOut[coord] = 1.0f;
+        return;
+    }
+
+    float3 g2 = _RtGBuffer2.Load(int3(coord, 0)).xyz;
+    float lenSq = dot(g2, g2);
+    if (lenSq < 1e-4f)
+    {
+        _RtShadowOut[coord] = 1.0f;
+        return;
+    }
+
+    float3 N = g2 * rsqrt(lenSq);
+    float3 L = _RtSunDir.xyz;
+    if (dot(N, L) <= 0.0f)
+    {
+        _RtShadowOut[coord] = 0.0f;
+        return;
+    }
+
+    float2 uv = (float2(coord) + 0.5f) * _RtScreenSize.zw;
+    float3 worldPos = ComputeWorldSpacePosition(uv, depth, _RtInvVP);
+    float camDist = length(worldPos - _RtCamPos.xyz);
+    float bias = _RtShadowParams.x + camDist * _RtShadowParams.w;
+
+    float3 rayDir = JitterSunDirection(L, coord, _RtSunDisk.x, _RtSunDisk.y);
+    if (dot(N, rayDir) <= 0.0f)
+        rayDir = L;
+
+    UnifiedRT::Ray ray;
+    ray.origin = worldPos + N * bias + L * _RtShadowParams.y;
+    ray.direction = rayDir;
+    ray.tMin = 0.01f;
+    ray.tMax = _RtShadowParams.z;
+
+    UnifiedRT::Hit payload = UnifiedRT::Hit::Invalid();
+    UnifiedRT::RayTracingAccelStruct accelStruct = UNIFIED_RT_GET_ACCEL_STRUCT(_RayTracingAccelerationStructure);
+    UnifiedRT::TraceRay(dispatchInfo, accelStruct, 0xFFFFFFFFu, ray, UnifiedRT::kRayFlagAcceptFirstHitAndEndSearch, payload);
+    _RtShadowOut[coord] = payload.IsValid() ? 0.0f : 1.0f;
+}

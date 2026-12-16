@@ -61,7 +61,8 @@ Shader "Hidden/BT-DeferredLights"
             // d3-visual-fix-47 (D-45-2 option A): retail's material id 1/3 (bt-planetrings.shader writes G2.a = 0.333333343) has no URP slot;
             // the ring writer stores it as this G0.a material-flag bit and keeps retail's G0/G1/G2 values unchanged (bt-planetrings.shader
             // fragGBuffer). Its pixels are tagged Unlit, so URP's Deferred+ lighting skips them and only the branch below lights them.
-            #define BT_GBUFFER_CLASS_RING 0x40u
+            #define BT_URP_CLASS_BITS_ONLY
+            #include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
             float4 _BT_SunlightColor;
             float _BT_SunlightIntensity;
             float4 _BT_SunlightDirection;
@@ -112,7 +113,6 @@ Shader "Hidden/BT-DeferredLights"
             // :8277), every other type pass 2, ps_bcaca3a68e5494e2 (:10686; BTLightController.cs:654, 687). Both bodies run verbatim; the only
             // changes are the bound inputs: the four G-buffer/depth reads at the pixel (BT_G0/BT_G1/BT_G2/BT_DEPTH, retail's layout rebuilt from
             // URP's slots by BTPortraitLights below), retail's per-light uniforms passed as parameters of the same names, and SAMPLE_TEXTURE2D_LOD.
-            #define BT_GBUFFER_CLASS_PORTRAIT 0x80u
             struct BTPortraitLightGpu
             {
                 float4 color;        // retail _LightColor       (BTLight.cs:426-428)
@@ -1689,13 +1689,14 @@ Shader "Hidden/BT-DeferredLights"
                 half4 g0 = LOAD_TEXTURE2D_X(_BT_GBuffer0, coord);
                 uint materialFlags = UnpackGBufferMaterialFlags(g0.a);
                 // u7-portrait-light-port-1: portrait pixels (written only under _PORTRAITCAM) take retail's portrait light programs and nothing else.
-                if ((materialFlags & BT_GBUFFER_CLASS_PORTRAIT) != 0)
+                // u7-irradiance-1: RING and PORTRAIT are exact values in the high bits; 0xC0 (both) is BTUrpCommon.hlsl BT_GBUFFER_CLASS_IRRADIANCE.
+                if ((materialFlags & BT_GBUFFER_CLASS_IRRADIANCE) == BT_GBUFFER_CLASS_PORTRAIT)
                 {
                     float2 pUV = GetNormalizedScreenSpaceUV(input.positionCS);
                     float3 pPos = ComputeWorldSpacePosition(pUV, rawDepth, UNITY_MATRIX_I_VP);
                     return half4(BTPortraitLights(pUV, pPos, rawDepth, g0, LOAD_TEXTURE2D_X(_BT_GBuffer1, coord), LOAD_TEXTURE2D_X(_BT_GBuffer2, coord)), 0.0);
                 }
-                if ((materialFlags & BT_GBUFFER_CLASS_RING) != 0)
+                if ((materialFlags & BT_GBUFFER_CLASS_IRRADIANCE) == BT_GBUFFER_CLASS_RING)
                 {
                     float2 ringUV = GetNormalizedScreenSpaceUV(input.positionCS);
                     float3 ringPos = ComputeWorldSpacePosition(ringUV, rawDepth, UNITY_MATRIX_I_VP);
@@ -1716,7 +1717,7 @@ Shader "Hidden/BT-DeferredLights"
                 float metallic = isSpecular ? 0.0 : saturate((g1.r - 0.04) / 0.96);
                 // u7-classbit-2: on a mech pixel (BTUrpCommon.hlsl BT_GBUFFER_CLASS_MECH = 0x30 in flag bits 4-7) g1.b is retail G1.w (vertex
                 // colour g, for the firing arc), not a skin mask; Mech Standard has no skin term, so it reads 0 there as before.
-                bool mechPixel = (materialFlags & 0xF0u) == 0x30u;
+                bool mechPixel = (materialFlags & BT_GBUFFER_CLASS_HIGH) == BT_GBUFFER_CLASS_MECH;
                 float skinMask = (isSpecular || mechPixel) ? 0.0 : g1.b;
                 float3 normalWS = normalize(UnpackGBufferNormal(g2.rgb));
                 float smoothness = g2.a;

@@ -19,13 +19,13 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | `setup/shader-set.tsv` | The kit's HBS shader set (75 rows: path, size, sha256, GUID, shader name, reason). The set is the kit's; sizes, hashes and names are rewritten by the UCU sync. | kit developer |
 | `Shaders/Resources/hbs-shaders/`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/` | UCU's recovered HBS shaders (URP versions), the URP feature shaders and bundle shims, the `BTUrp*.hlsl` includes and the feature computes. Synced from UCU (below), includes pointing at `Packages/com.ucu.mapkit/Shaders/URP/`. | Unity |
 | `UCU-SYNC.tsv` | The UCU commit the synced files came from, and each synced file's size and sha256. | UCU sync |
-| `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
+| `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/coreclr10/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
 | `assetripper-patches/` | Mapkit Asset Manager: AssetRipper 1.3.14 plus the kit's patches (stable GUIDs). Built by the user; the kit makes no network call. | user, once |
 
 ## Files synced from UCU
 
 The kit draws its shaders and render settings from UCU (BTUCU-Internal, a private repository). They arrive one way, UCU →
-this repository's `unity7` branch, through UCU's `tools/map-kit-dev/sync-map-editor.ps1`; `UCU-SYNC.tsv` lists every synced
+this repository's `main` branch, through UCU's `tools/map-kit-dev/sync-map-editor.ps1`; `UCU-SYNC.tsv` lists every synced
 file and the UCU commit it came from.
 
 - **Edit them in UCU, not here.** The next sync overwrites a synced file and deletes one it no longer writes. Everything
@@ -33,11 +33,14 @@ file and the UCU commit it came from.
 - **What syncs:** the paths in `UCU-SYNC.tsv`: `Shaders/Resources/hbs-shaders/` with `setup/shader-set.tsv`,
   `Shaders/Resources/urp-shaders/`, `Shaders/URP/`, `setup/URP~/`,
   `setup/urp-script-guids.tsv` and `setup/ProjectSettings~/TagManager.asset`. Adding a file is a request to the UCU side.
-- **Which UCU commit:** the one the kit's target player release was built from, currently 3.0.0-3A (`UCU-SYNC.tsv` names
+- **Which UCU commit:** the one the kit's target player release was built from, currently 3.0.0-1B (`UCU-SYNC.tsv` names
   both). The kit decompiles that player's `Assembly-CSharp`, so files from a newer UCU commit can name a renderer feature or
   script the player lacks, and it loads as a missing script.
+- **Check what the sync leaves out.** After a sync, every `#include` in `Shaders/` and every shader named by the assets in
+  `setup/URP~/` must resolve inside the kit or a Unity package. A new UCU renderer feature usually needs new rows in UCU's
+  `tools/map-kit-dev/sync-list.tsv` (the 3.0.0-1B sync needed 13).
 - **When:** when the kit moves to a new target player release, and when the kit asks for a new file. A sync is one commit
-  on `unity7`, "Sync from UCU <sha>".
+  on `main`, "Sync from UCU <sha>".
 - **Pull requests:** a pull request here is reviewed and merged here. One that changes a synced file is copied back into UCU
   first (the contributor is credited there), or the next sync undoes it.
 
@@ -62,7 +65,7 @@ The kit's developer tooling that needs a UCU checkout (batch and Hera helpers, t
 ## Testing a package change
 
 The package is tested from a `git archive` of a commit of this repository, outside any checkout, so nothing can lean on a
-repo (for uncommitted work, commit it in a scratch clone and archive that): a fresh 7000.0.0a23 project
+repo (for uncommitted work, commit it in a scratch clone and archive that): a fresh 7000.0.0b1 project
 (`Unity.exe -batchmode -quit -createProject <folder>`), `setup/setup-project.ps1` against a UCU install with `Mods\ModTek`
 and a retail install, the batch compile (0 `error CS`, exit 0), the read-backs (graphics APIs D3D12 first; `ProjectName.txt`;
 the URP pipeline asset on `GraphicsSettings` and on every quality level; standalone static batching off; the mesh buffer

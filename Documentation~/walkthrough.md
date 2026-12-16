@@ -43,8 +43,8 @@ Go through the [prerequisites table](../README.md#prerequisites) and make sure e
 people miss:
 
 - Unity Hub: install it, sign in and activate a licence first (Unity's own instructions: [Managing licenses](https://docs.unity.com/en-us/hub/manage-license)).
-- Unity Editor **7000.0.0a23**, installed from Unity Hub. Any other version is refused.
-- A UCU install with ModTek in it (next step).
+- Unity Editor **7000.0.0b1**, installed from Unity Hub. Any other version is refused.
+- A UCU 3.x install with mod support on (next step).
 - The .NET SDK (10 or later) and the .NET 8 runtime, both. Mapkit Asset Manager (step 1.7) targets .NET 10, and `ilspycmd` only on
   .NET 8. A newer runtime alone does not replace .NET 8. Setup also needs the SDK, to build `MapKitLoader`.
 - `ilspycmd` version 9.0.0.7889. Install it with `dotnet tool install -g ilspycmd --version 9.0.0.7889`. Setup refuses another
@@ -61,17 +61,15 @@ The kit's tests ran on machines where Unity was already signed in and licensed.
 `dotnet`, Unity and the project before it writes anything. It does not check Python, which its first step needs, or `ilspycmd`,
 which its fifth step needs.
 
-### Step 1.2: Put ModTek in your UCU folder
+### Step 1.2: Turn on mod support in UCU
 
-Your map reaches the game as a mod, and ModTek is the program that loads mods. UCU's installer does not install it.
+Your map reaches the game as a mod, and ModTek is the program that loads mods. UCU 3.x brings its own ModTek 5.
 
-1. Download a **ModTek v4** release from [github.com/BattletechModders/ModTek/releases](https://github.com/BattletechModders/ModTek/releases).
-   The kit was tested with 4.4.10.
-2. Put the release's `ModTek` folder inside `<UCU>\Mods`.
-3. Do not copy ModTek's own `winhttp.dll` or `doorstop_config.ini`. UCU's *Mod support* option already installed its own, and
-   ModTek's `winhttp.dll` crashes UCU's Direct3D 12 start.
+1. Start UCU's launcher and check that the *Mod support* box is on (it is by default). If it was off, turn it on and apply.
+   This installs ModTek into `<UCU>\Mods\ModTek`.
+2. Do not put another ModTek there. ModTek 4.x does not run on UCU 3.x.
 
-**You should see:** the file `<UCU>\Mods\ModTek\lib\0Harmony.dll` exists.
+**You should see:** the file `<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll` exists.
 
 ### Step 1.3: Create the Unity project
 
@@ -80,7 +78,7 @@ Your map reaches the game as a mod, and ModTek is the program that loads mods. U
 2. In PowerShell, run this, with your own folder at the end. Unity makes the project and quits:
 
    ```
-   & "$env:ProgramFiles\Unity\Hub\Editor\7000.0.0a23\Editor\Unity.exe" -batchmode -quit -createProject "<some folder>\mapKit_myMap"
+   & "$env:ProgramFiles\Unity\Hub\Editor\7000.0.0b1\Editor\Unity.exe" -batchmode -quit -createProject "<some folder>\mapKit_myMap"
    ```
 
    If Unity Hub put the Editor somewhere else, use that path to `Unity.exe`.
@@ -106,7 +104,7 @@ Copy the kit folder to a place outside `<project>`, for example next to it. Down
    powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\setup-project.ps1" -Ucu "<UCU>" -Retail "<retail>" -Project "<project>"
    ```
 
-   Add `-Unity "<path to Unity.exe>"` if Unity 7000.0.0a23 is not in Unity Hub's default folder. Setup is a script you run
+   Add `-Unity "<path to Unity.exe>"` if Unity 7000.0.0b1 is not in Unity Hub's default folder. Setup is a script you run
    before the kit is in the project, not a menu item in Unity.
 3. Wait. Setup decompiles the game's code and compiles the project, so it takes a while.
 
@@ -610,14 +608,14 @@ folder and Unity. Later steps can still stop it: Python at step 1 and `ilspycmd`
 | Setup says | What to do |
 |---|---|
 | `Not a UCU install: …Assembly-CSharp.dll is missing.` | `-Ucu` must be the UCU folder, the one with `BattleTech_Data`. |
-| `… has no Mods\ModTek` | Install ModTek v4 into `<UCU>\Mods\ModTek` (step 1.2). UCU's installer does not do it. |
+| `… has no Mods\ModTek` | Turn on *Mod support* in UCU's launcher (step 1.2). An old ModTek 4.x there does not count. |
 | `The .NET SDK (dotnet) is not on PATH` | Install the .NET 10 SDK (step 1.1) and open a new PowerShell window. |
 | `Not a BATTLETECH install: …` | `-Retail` must be your retail folder, the one with `BattleTech_Data`. Not the UCU folder. |
 | `Not a Unity project: …Packages\manifest.json is missing.` | Create the project first (step 1.3). |
-| `The project is not a Unity 7000.0.0a23 project` | Create it again with Unity 7000.0.0a23. |
+| `The project is not a Unity 7000.0.0b1 project` | Create it again with Unity 7000.0.0b1. |
 | `Setup runs once, on a new project: … already has the kit or the game code.` | Make a new project (step 1.3). To move a project to a newer kit, see [Updating the kit in a project](../README.md#updating-the-kit-in-a-project). |
 | `Run setup from a kit folder outside the project` | Move the kit folder out of `<project>` (step 1.4). |
-| `Unity 7000.0.0a23 is not at …` | Pass `-Unity "<path to Unity.exe>"`. |
+| `Unity 7000.0.0b1 is not at …` | Pass `-Unity "<path to Unity.exe>"`. |
 | `Unity has … open. Close it and run setup again.` | Close Unity (step 1.5). |
 | an error from PowerShell naming `py` or `python`, at step 1 | Install Python 3 (step 1.1). |
 | `ilspycmd is not installed: …` or `ilspycmd 9.0.0.7889 is needed (found: …)` (step 5) | Run the `dotnet tool` command it prints, then see the next paragraph. |
@@ -676,7 +674,7 @@ After a **Fix**, the Check tab says the scene has unsaved changes. Save it befor
 - `Map Check found N error(s)`: fix them in the **Check** tab (step 2.1), save, and build again.
 - `Map id [x] contains a space` or `contains "template"`: rename the scene file.
 - `No UCU install folder is set`, or `… has no BattleTech.exe`: set **UCU install folder** to the folder UCU is installed in.
-- `… has no Mods\ModTek`: install ModTek v4 (step 1.2).
+- `… has no ModTek 5 in Mods\ModTek`: turn on *Mod support* in UCU's launcher (step 1.2).
 - `… is not installed and the .NET SDK (dotnet) is not on this machine`: Test map builds `MapKitLoader` with it. Install the
   .NET SDK, or build and install the loader by hand (step 2.5).
 

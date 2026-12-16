@@ -33,11 +33,8 @@ Shader "Hidden/BT-GBufferRetailView"
             TEXTURE2D_X(_BT_GBuffer1);
             TEXTURE2D_X(_BT_GBuffer2);
 
-            // Must match BTUrpCommon.hlsl's BT_GBUFFER_CLASS_* values.
-            #define BT_GBUFFER_CLASS_STANDARD  0x10u
-            #define BT_GBUFFER_CLASS_CHARACTER 0x20u
-            #define BT_GBUFFER_CLASS_MECH      0x30u   // STANDARD | CHARACTER (u7-classbit-1)
-            #define BT_GBUFFER_CLASS_HIGH      0xF0u   // bits 4-7: the BT class, RING 0x40, PORTRAIT 0x80
+            #define BT_URP_CLASS_BITS_ONLY
+            #include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
             struct Attributes
             {
@@ -124,9 +121,8 @@ Shader "Hidden/BT-GBufferRetailView"
             TEXTURE2D_X(_BT_GBuffer0);
             TEXTURE2D_X(_BT_GBuffer2);
 
-            // Must match BTUrpCommon.hlsl's BT_GBUFFER_CLASS_* values.
-            #define BT_GBUFFER_CLASS_CHARACTER 0x20u
-            #define BT_GBUFFER_CLASS_PORTRAIT  0x80u
+            #define BT_URP_CLASS_BITS_ONLY
+            #include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
             struct Attributes
             {
@@ -157,7 +153,7 @@ Shader "Hidden/BT-GBufferRetailView"
                 half4 g0 = LOAD_TEXTURE2D_X(_BT_GBuffer0, coord);
                 half4 g2 = LOAD_TEXTURE2D_X(_BT_GBuffer2, coord);
                 uint flags = UnpackGBufferMaterialFlags(g0.a);
-                if ((flags & BT_GBUFFER_CLASS_PORTRAIT) != 0)
+                if ((flags & BT_GBUFFER_CLASS_IRRADIANCE) == BT_GBUFFER_CLASS_PORTRAIT)
                     return float4(g2.xyz * 0.5 + 0.5, kRetailId[(flags >> 4) & 3u]);
                 return float4(UnpackGBufferNormal(g2.rgb) * 0.5 + 0.5, (flags & BT_GBUFFER_CLASS_CHARACTER) != 0 ? 1.0 : 0.0);
             }

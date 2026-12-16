@@ -90,17 +90,21 @@ namespace UCU.MapKit
         public static void Capture(string path, int width, int height)
         {
             var cam = PreviewRig.Camera ?? throw new InvalidOperationException("The preview is not open.");
-            var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            // URP gives its scene colour the format of the camera's target: an 8-bit target clips the scene at 1 before the final
+            // composite applies the mood's exposure (flat sunlit snow). So render to half floats, then copy to the sRGB target.
+            var hdr = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGBHalf, RenderTextureReadWrite.Linear);
+            var rt = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             var before = cam.targetTexture;
             var active = RenderTexture.active;
             try
             {
-                cam.targetTexture = rt;
+                cam.targetTexture = hdr;
                 // The Game view renders this camera at its own size between captures; re-enabling the camera clears its
                 // previous-frame history, as a still frame should be (map-kit-preview-20261120).
                 cam.enabled = false;
                 cam.enabled = true;
                 cam.Render();
+                Graphics.Blit(hdr, rt);
                 RenderTexture.active = rt;
                 var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
@@ -113,6 +117,7 @@ namespace UCU.MapKit
                 cam.targetTexture = before;
                 RenderTexture.active = active;
                 RenderTexture.ReleaseTemporary(rt);
+                RenderTexture.ReleaseTemporary(hdr);
             }
         }
     }

@@ -40,6 +40,8 @@ Shader "Legacy Shaders/VertexLit"
 			s.normalTS = half3(0, 0, 1);
 			s.emission = _Emission.rgb;
 		}
+
+		#include "Packages/com.ucu.mapkit/Shaders/URP/BundleShims/BTUrpShimPasses.hlsl"
 		ENDHLSL
 
 		Pass
@@ -84,6 +86,9 @@ Shader "Legacy Shaders/VertexLit"
 			#pragma fragment fragForward
 			#pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
 			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+			#pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
 			#pragma multi_compile_instancing
 
 			half4 fragForward(BTVaryings input) : SV_Target
@@ -110,35 +115,10 @@ Shader "Legacy Shaders/VertexLit"
 
 			HLSLPROGRAM
 			#pragma target 3.5
-			#pragma vertex vertShadow
-			#pragma fragment fragShadow
+			#pragma vertex BTShimShadowVertex
+			#pragma fragment BTShimShadowFragment
+			#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 			#pragma multi_compile_instancing
-
-			struct ShadowVaryings
-			{
-				float4 positionCS : SV_POSITION;
-			};
-
-			ShadowVaryings vertShadow(BTAttributes input)
-			{
-				ShadowVaryings o;
-				UNITY_SETUP_INSTANCE_ID(input);
-				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
-				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
-				float3 lightDir = GetMainLight().direction;
-				o.positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDir));
-				#if UNITY_REVERSED_Z
-				o.positionCS.z = min(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
-				#else
-				o.positionCS.z = max(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
-				#endif
-				return o;
-			}
-
-			half4 fragShadow(ShadowVaryings input) : SV_Target
-			{
-				return 0;
-			}
 			ENDHLSL
 		}
 
@@ -153,14 +133,8 @@ Shader "Legacy Shaders/VertexLit"
 			HLSLPROGRAM
 			#pragma target 3.5
 			#pragma vertex BTVertex
-			#pragma fragment fragDepth
+			#pragma fragment BTShimDepthFragment
 			#pragma multi_compile_instancing
-
-			half4 fragDepth(BTVaryings input) : SV_Target
-			{
-				UNITY_SETUP_INSTANCE_ID(input);
-				return 0;
-			}
 			ENDHLSL
 		}
 
@@ -174,15 +148,8 @@ Shader "Legacy Shaders/VertexLit"
 			HLSLPROGRAM
 			#pragma target 3.5
 			#pragma vertex BTVertex
-			#pragma fragment fragNormals
+			#pragma fragment BTShimDepthNormalsFragment
 			#pragma multi_compile_instancing
-
-			half4 fragNormals(BTVaryings input) : SV_Target
-			{
-				UNITY_SETUP_INSTANCE_ID(input);
-				half3 n = BTTransformNormal(half3(0, 0, 1), input.normalWS, input.tangentWS);
-				return half4(n, 0);
-			}
 			ENDHLSL
 		}
 	}

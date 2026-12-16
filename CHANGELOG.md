@@ -1,17 +1,18 @@
 # Changelog
 
-## Unreleased: the `unity7` branch (Unity 7)
+## Unreleased: the Unity 7 kit
 
-The kit moves to Unity 7 and URP, for UCU 3.x. This branch replaces the Unity 6 kit on `main` for new work, and will be
-merged into `main` once it is stable.
+The kit moves to Unity 7 and URP, for UCU 3.x. It replaces the Unity 6 kit, which is no longer
+developed.
 
 ### Changed
 
-- **Unity 7000.0.0a23 with URP 17.7**, the engine and render pipeline of UCU's Unity 7 line, instead of Unity 6.
+- **Unity 7000.0.0b1 (the first Unity 7 beta) with URP 17.7**, the engine and render pipeline of UCU's Unity 7 line, instead of Unity 6.
   Setup adds the URP package and copies UCU's pipeline assets (`UCU_URP_Asset`, the Deferred+ renderer) into the project,
   and the project starts on Direct3D 12.
-- **Needs UCU 3.0.0-3A or later.** Maps built with this branch load only in the Unity 7 line of UCU. For UCU 2.x, use
-  the Unity 6 kit on `main`.
+- **Needs UCU 3.0.0-1B (3.0 Beta 1) or later.** Maps built with this kit load only in UCU 3.x. UCU 2.x is not supported.
+- **Uses the ModTek 5 that UCU 3.x installs.** Setup and **Test Map in UCU** look for Harmony in
+  `Mods/ModTek/lib/coreclr10`, where ModTek 5 keeps it, and no longer ask for ModTek 4, which does not run on UCU 3.x.
 - **The kit's Editor code is copied into `Assets/MapKit/Editor`** by setup (`setup/install_editor_code.py`), because
   Unity 7 compiles no package script without an assembly definition. After updating the kit folder in a project, run
   that script once with Unity closed ([Updating the kit in a project](README.md#updating-the-kit-in-a-project)).
@@ -19,11 +20,19 @@ merged into `main` once it is stable.
   folder.
 - **No lighting bake.** UCU's Unity 7 line lights every map at runtime from its mood, and the kit does the same: a new
   map needs no bake, and a retail map keeps its own lighting data.
-- **Shaders come from UCU.** The kit's shaders are UCU's URP versions, copied from a UCU release (currently 3.0.0-3A)
+- **Shaders come from UCU.** The kit's shaders are UCU's URP versions, copied from a UCU release (currently 3.0.0-1B)
   instead of kept as the kit's own copies.
 
 ### Added
 
+- **The renderer's effect shaders.** The kit now carries the shaders that UCU's renderer names for ambient occlusion,
+  deferred and screen-space reflections, the urban irradiance volume and ray tracing. The first three were named but
+  missing before, so those effects could not run in the Game-View Preview.
+- **The Game-View Preview lights a map by its mood again.** On UCU 3.x the game sets the sun's brightness, the cloud shadows
+  and the ambient scale in a part of its code the preview did not run, so night came out brighter than day and some shadows
+  were black. The preview now runs it, and undoes it on Close.
+- **Save PNG and map pictures keep bright detail.** They were rendered to an 8-bit image before the mood's exposure was
+  applied, which turned sunlit snow flat.
 - **Built-in shaders replaced.** Retail materials on Unity's built-in Standard, Legacy Particles Additive and Additive
   (Soft), VertexLit and two unlit shaders now draw with UCU's URP replacements instead of Unity's pink error shader.
   `import_closure.py bind shaders` updates a project extracted before them.
@@ -50,4 +59,4 @@ merged into `main` once it is stable.
 
 First release, on Unity 6 for UCU 2.x: new maps from a template, retail map extraction and cloning, terrain-type
 painting, the Objects palette, encounter editing, Add Contract Layer, Add Ambush, Add Dialogue, roads, new moods, Build
-Mod and Test Map in UCU. This version stays on `main`.
+Mod and Test Map in UCU. This version is no longer developed.

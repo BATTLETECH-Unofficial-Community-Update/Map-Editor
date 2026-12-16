@@ -37,6 +37,7 @@ Shader "Hidden/BT-FinalComposite"
             #pragma multi_compile_fragment _ _PORTRAITCAM
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ACES.hlsl"
 
             float _EV;
@@ -118,10 +119,11 @@ Shader "Hidden/BT-FinalComposite"
                 float3 color = RetailTone(frame.rgb);
                 if (_BT_UseInternalLut > 0.5)
                 {
-                    float slice = color.b * _InternalLutParams.z;
+                    float3 lutIn = saturate(color);
+                    float slice = lutIn.b * _InternalLutParams.z;
                     float index = floor(slice);
-                    float2 uv = float2(index * _InternalLutParams.y + color.r * _InternalLutParams.z * _InternalLutParams.x + 0.5 * _InternalLutParams.x,
-                        color.g * _InternalLutParams.z * _InternalLutParams.y + 0.5 * _InternalLutParams.y);
+                    float2 uv = float2(index * _InternalLutParams.y + lutIn.r * _InternalLutParams.z * _InternalLutParams.x + 0.5 * _InternalLutParams.x,
+                        lutIn.g * _InternalLutParams.z * _InternalLutParams.y + 0.5 * _InternalLutParams.y);
                     float3 a = _InternalLutTex.SampleLevel(sampler_InternalLutTex, uv, 0).rgb;
                     float3 b = _InternalLutTex.SampleLevel(sampler_InternalLutTex, uv + float2(_InternalLutParams.y, 0), 0).rgb;
                     color = lerp(a, b, frac(slice));
@@ -172,6 +174,8 @@ Shader "Hidden/BT-FinalComposite"
             #pragma vertex Vert
             #pragma fragment FragLayer
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ACES.hlsl"
 
             TEXTURE2D(_LayerTex); SAMPLER(sampler_LayerTex);
             float4 _UITint;
@@ -212,6 +216,8 @@ Shader "Hidden/BT-FinalComposite"
             #pragma vertex Vert
             #pragma fragment FragFade
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ACES.hlsl"
 
             float4 _FadeColor;
             float _FadeAmount;

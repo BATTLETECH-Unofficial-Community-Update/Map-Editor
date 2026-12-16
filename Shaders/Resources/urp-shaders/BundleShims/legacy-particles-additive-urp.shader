@@ -21,26 +21,10 @@ Shader "Legacy Shaders/Particles/Additive"
 			HLSLPROGRAM
 			#pragma target 3.5
 			#pragma vertex BTVfxVertex
-			#pragma fragment frag
+			#pragma fragment BTParticleFrag
 			#pragma multi_compile_instancing
 			#pragma multi_compile_fragment _ SOFTPARTICLES_ON
-			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpVfx.hlsl"
-
-			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
-			half4 _TintColor;
-			float _InvFade;
-
-			half4 frag(BTVfxVaryings input) : SV_Target
-			{
-				UNITY_SETUP_INSTANCE_ID(input);
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
-				half4 col = 2.0h * input.color * _TintColor * tex;
-				#if defined(SOFTPARTICLES_ON)
-				col.a *= BTVfxDepthFade(input.screenUV, input.positionWS, 1.0 / max(_InvFade, 1e-4));
-				#endif
-				col.a = saturate(col.a);
-				return col;
-			}
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BundleShims/BTUrpLegacyParticle.hlsl"
 			ENDHLSL
 		}
 	}

@@ -14,6 +14,35 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTScreenBlurFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: b11b85d6dbcb4b8469c8ce2b4d85faf6, type: 3}
+--- !u!114 &-8735005328272773307
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7c3e91a4b5d2486fa1e08d6c92b4f3a7, type: 3}
+  m_Name: BTLightFlareFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTLightFlareFeature
+  m_Active: 1
+--- !u!114 &-8132619605318467374
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bf2a80871e09daf42b2ac5c68c990aa7, type: 3}
+  m_Name: BTRayTracingFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTRayTracingFeature
+  m_Active: 1
+  m_ShadowRayTracingShader: {fileID: -5126288278712620388, guid: 3c372dd12109da84e94874f4c22004b8, type: 3}
+  m_ReflRayTracingShader: {fileID: -5126288278712620388, guid: ee018e68a754a404c98320cb5b94b8da, type: 3}
+  m_DenoiseShader: {fileID: 4800000, guid: 0bd8f5e2845ccf34f86a5689d03ec162, type: 3}
 --- !u!114 &-6798630679375026410
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -64,6 +93,21 @@ MonoBehaviour:
     GTAOStepCount: 4
     GTAOSpatialFilter: 0
     GTAODepthSampling: 0
+--- !u!114 &-2563285758143628004
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef4bc001c57b0c84194a008eb154a3c2, type: 3}
+  m_Name: BTDepthOfFieldFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTDepthOfFieldFeature
+  m_Active: 1
+  m_DepthOfFieldShader: {fileID: 4800000, guid: 31e2ef42cb3be51498d0162dce2ec175, type: 3}
+  m_UberShader: {fileID: 4800000, guid: 3093e387bfb7c64439fca44b2f82aad9, type: 3}
 --- !u!114 &-1256893397846345968
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -116,9 +160,13 @@ MonoBehaviour:
   - {fileID: 8648052409759948393}
   - {fileID: 6280623551294101319}
   - {fileID: 6374770376871878525}
+  - {fileID: -8132619605318467374}
   - {fileID: 742177273019768459}
   - {fileID: -6798630679375026410}
   - {fileID: -1256893397846345968}
+  - {fileID: 1420103681998339757}
+  - {fileID: -8735005328272773307}
+  - {fileID: -2563285758143628004}
   m_RendererFeatureMap: 8b1eb62e4cbe4c0a1667c7f46a69a6a1l
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
@@ -179,6 +227,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTDeferredReflectionsFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: 71855fa0cab548758c308d4e0731436b, type: 3}
+  m_IrradianceShader: {fileID: 4800000, guid: b4d3581388da435aa1129282e0899b72, type: 3}
+--- !u!114 &1420103681998339757
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24286eeae4b0ed7468d8368e45a69dc0, type: 3}
+  m_Name: BTSunFlareFeature
+  m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTSunFlareFeature
+  m_Active: 1
 --- !u!114 &3623794134618532338
 MonoBehaviour:
   m_ObjectHideFlags: 1

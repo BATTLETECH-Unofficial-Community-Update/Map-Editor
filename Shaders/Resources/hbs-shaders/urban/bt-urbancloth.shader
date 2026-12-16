@@ -74,19 +74,14 @@ Shader "Urban/Urban Cloth"
 			#pragma vertex BTVertex
 			#pragma fragment fragGBuffer
 			#pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
-			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
-			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
-			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
 			#pragma multi_compile_fragment _ _RENDER_PASS_ENABLED
 			#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
 			#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
 			#pragma multi_compile_instancing
-			#pragma multi_compile _ _ALPHATEST_ON
-			#pragma multi_compile _ _VERTEX_BLEND
-			#pragma multi_compile _ _STIPPLE_FADE
-			#pragma multi_compile _ _NORMALMAP
-			#pragma multi_compile _ _METALLICGLOSSMAP
-			#pragma multi_compile _ _EMISSION
+			#pragma multi_compile_fragment _ _ALPHATEST_ON
+			#pragma multi_compile_fragment _ _NORMALMAP
+			#pragma multi_compile_fragment _ _METALLICGLOSSMAP
+			#pragma multi_compile_fragment _ _EMISSION
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
@@ -123,11 +118,13 @@ Shader "Urban/Urban Cloth"
 				#endif
 				occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 
-				#if defined(_VERTEX_BLEND)
-				half blendMask = saturate(i.color.a) * saturate(_UseBlend);
-				half4 blendTex = SAMPLE_TEXTURE2D(_BlendMainTex, sampler_BlendMainTex, uv);
-				albedo = lerp(albedo, blendTex.rgb * _Color.rgb, blendMask);
-				#endif
+				half blendMask = 0.0;
+				if (_UseBlend > 0.5)
+				{
+					blendMask = saturate(i.color.a) * saturate(_UseBlend);
+					half4 blendTex = SAMPLE_TEXTURE2D(_BlendMainTex, sampler_BlendMainTex, uv);
+					albedo = lerp(albedo, blendTex.rgb * _Color.rgb, blendMask);
+				}
 
 				half4 ps = SAMPLE_TEXTURE2D(_PaintScheme, sampler_PaintScheme, uv);
 				half paintMask = saturate(ps.r + ps.g + ps.b);
@@ -142,16 +139,18 @@ Shader "Urban/Urban Cloth"
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvB);
 				normalTS = BTUnpackNormal(n, _BumpScale);
-				#if defined(_VERTEX_BLEND)
-				half4 nb = SAMPLE_TEXTURE2D(_BlendNormalMap, sampler_BlendNormalMap, uvB);
-				normalTS = normalize(lerp(normalTS, BTUnpackNormal(nb, _BumpScale), blendMask));
-				#endif
+				if (_UseBlend > 0.5)
+				{
+					half4 nb = SAMPLE_TEXTURE2D(_BlendNormalMap, sampler_BlendNormalMap, uvB);
+					normalTS = normalize(lerp(normalTS, BTUnpackNormal(nb, _BumpScale), blendMask));
+				}
 				#endif
 
-				#if defined(_STIPPLE_FADE)
-				float noise = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
-				clip(_StippleAlpha - noise);
-				#endif
+				if (_StippleAlpha < 0.999)
+				{
+					float noise = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
+					clip(_StippleAlpha - noise);
+				}
 				BTAlphaClip(alpha, _Cutoff);
 
 				s.albedo = albedo;
@@ -192,22 +191,13 @@ Shader "Urban/Urban Cloth"
 			#pragma target 4.5
 			#pragma vertex BTVertex
 			#pragma fragment fragForward
-			#pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
-			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
-			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
-			#pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
-			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
-			#pragma multi_compile_fragment _ _SHADOWS_SOFT
-			#pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
-			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+			#pragma multi_compile_fragment _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+			#pragma multi_compile_fragment _ _ADDITIONAL_LIGHTS
 			#pragma multi_compile_instancing
-			#pragma multi_compile _ _ALPHATEST_ON
-			#pragma multi_compile _ _VERTEX_BLEND
-			#pragma multi_compile _ _STIPPLE_FADE
-			#pragma multi_compile _ _NORMALMAP
-			#pragma multi_compile _ _METALLICGLOSSMAP
-			#pragma multi_compile _ _EMISSION
+			#pragma multi_compile_fragment _ _ALPHATEST_ON
+			#pragma multi_compile_fragment _ _NORMALMAP
+			#pragma multi_compile_fragment _ _METALLICGLOSSMAP
+			#pragma multi_compile_fragment _ _EMISSION
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
@@ -244,11 +234,13 @@ Shader "Urban/Urban Cloth"
 				#endif
 				occlusion = lerp(1.0, SAMPLE_TEXTURE2D(_OcclusionMap, sampler_OcclusionMap, uv).g, _OcclusionStrength);
 
-				#if defined(_VERTEX_BLEND)
-				half blendMask = saturate(i.color.a) * saturate(_UseBlend);
-				half4 blendTex = SAMPLE_TEXTURE2D(_BlendMainTex, sampler_BlendMainTex, uv);
-				albedo = lerp(albedo, blendTex.rgb * _Color.rgb, blendMask);
-				#endif
+				half blendMask = 0.0;
+				if (_UseBlend > 0.5)
+				{
+					blendMask = saturate(i.color.a) * saturate(_UseBlend);
+					half4 blendTex = SAMPLE_TEXTURE2D(_BlendMainTex, sampler_BlendMainTex, uv);
+					albedo = lerp(albedo, blendTex.rgb * _Color.rgb, blendMask);
+				}
 
 				half4 ps = SAMPLE_TEXTURE2D(_PaintScheme, sampler_PaintScheme, uv);
 				half paintMask = saturate(ps.r + ps.g + ps.b);
@@ -263,16 +255,18 @@ Shader "Urban/Urban Cloth"
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvB);
 				normalTS = BTUnpackNormal(n, _BumpScale);
-				#if defined(_VERTEX_BLEND)
-				half4 nb = SAMPLE_TEXTURE2D(_BlendNormalMap, sampler_BlendNormalMap, uvB);
-				normalTS = normalize(lerp(normalTS, BTUnpackNormal(nb, _BumpScale), blendMask));
-				#endif
+				if (_UseBlend > 0.5)
+				{
+					half4 nb = SAMPLE_TEXTURE2D(_BlendNormalMap, sampler_BlendNormalMap, uvB);
+					normalTS = normalize(lerp(normalTS, BTUnpackNormal(nb, _BumpScale), blendMask));
+				}
 				#endif
 
-				#if defined(_STIPPLE_FADE)
-				float noise = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
-				clip(_StippleAlpha - noise);
-				#endif
+				if (_StippleAlpha < 0.999)
+				{
+					float noise = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
+					clip(_StippleAlpha - noise);
+				}
 				BTAlphaClip(alpha, _Cutoff);
 
 				s.albedo = albedo;
@@ -314,7 +308,7 @@ Shader "Urban/Urban Cloth"
 			#pragma vertex vertShadow
 			#pragma fragment fragShadow
 			#pragma multi_compile_instancing
-			#pragma multi_compile _ _ALPHATEST_ON
+			#pragma multi_compile_fragment _ _ALPHATEST_ON
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
@@ -362,7 +356,7 @@ Shader "Urban/Urban Cloth"
 			#pragma vertex BTVertex
 			#pragma fragment fragDepth
 			#pragma multi_compile_instancing
-			#pragma multi_compile _ _ALPHATEST_ON
+			#pragma multi_compile_fragment _ _ALPHATEST_ON
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			float4 _Color;
@@ -388,8 +382,8 @@ Shader "Urban/Urban Cloth"
 			#pragma vertex BTVertex
 			#pragma fragment fragNormals
 			#pragma multi_compile_instancing
-			#pragma multi_compile _ _ALPHATEST_ON
-			#pragma multi_compile _ _NORMALMAP
+			#pragma multi_compile_fragment _ _ALPHATEST_ON
+			#pragma multi_compile_fragment _ _NORMALMAP
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); float4 _BumpMap_ST;
@@ -419,7 +413,7 @@ Shader "Urban/Urban Cloth"
 			#pragma target 3.5
 			#pragma vertex vertMeta
 			#pragma fragment fragMeta
-			#pragma multi_compile _ _ALPHATEST_ON
+			#pragma multi_compile_fragment _ _ALPHATEST_ON
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;

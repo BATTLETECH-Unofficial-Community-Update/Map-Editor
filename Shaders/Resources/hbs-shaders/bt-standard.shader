@@ -250,9 +250,12 @@ SAMPLER(sampler_FogIntegration3D);
 
 #ifdef SHADER_API_METAL
 #define HBS_INST_COUNT(n) 2
-#define HBS_INST_INDEX(pre, scaled, stride) pre
 #else
 #define HBS_INST_COUNT(n) n
+#endif
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
+#define HBS_INST_INDEX(pre, scaled, stride) pre
+#else
 #define HBS_INST_INDEX(pre, scaled, stride) (uint)(scaled) / stride
 #endif
 
@@ -839,7 +842,7 @@ void vs_3c5a3c43901031ef_impl(
   inout float4 o8 : TEXCOORD9,
   inout float4 o9 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -904,7 +907,7 @@ void vs_f8976dae1bf90889_impl(
   inout float4 o8 : TEXCOORD9,
   inout float4 o9 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -979,7 +982,7 @@ void vs_24fa6da89c4f9278_impl(
   inout float4 o8 : TEXCOORD9,
   inout float4 o9 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -1065,7 +1068,7 @@ void vs_7a8deb5c829d9176_impl(
   inout float4 o8 : TEXCOORD9,
   inout float4 o9 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -1460,7 +1463,7 @@ void vs_ce0df3ae8577f90f_impl(
   inout float4 o9 : TEXCOORD9,
   inout float4 o10 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -1538,7 +1541,7 @@ void vs_18d2a874533b5518_impl(
   inout float4 o9 : TEXCOORD9,
   inout float4 o10 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v4.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -1626,7 +1629,7 @@ void vs_8212e6ab8b11ac0b_impl(
   inout float4 o9 : TEXCOORD9,
   inout float4 o10 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 
@@ -1725,7 +1728,7 @@ void vs_693f4dd237653a44_impl(
   inout float4 o9 : TEXCOORD9,
   inout float4 o10 : TEXCOORD10)
 {
-#ifdef SHADER_API_METAL
+#if defined(SHADER_API_METAL) || defined(SHADER_API_VULKAN)
 	uint hbs_inst_index = (uint)((int)v5.x + asint(unity_BaseInstanceID));
 #endif
 

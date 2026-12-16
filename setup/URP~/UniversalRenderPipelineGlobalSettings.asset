@@ -80,9 +80,38 @@ MonoBehaviour:
       - rid: 6608374497376731180
       - rid: 6608374497376731181
       - rid: 6608374497376731182
+      - rid: 5095583446709567488
     m_RuntimeSettings:
-      m_List: []
-  m_AssetVersion: 17
+      m_List:
+      - rid: 6608374497376731136
+      - rid: 6608374497376731137
+      - rid: 6608374497376731138
+      - rid: 6608374497376731140
+      - rid: 6608374497376731145
+      - rid: 6608374497376731147
+      - rid: 6608374497376731150
+      - rid: 6608374497376731151
+      - rid: 6608374497376731153
+      - rid: 6608374497376731154
+      - rid: 6608374497376731156
+      - rid: 6608374497376731157
+      - rid: 6608374497376731159
+      - rid: 6608374497376731160
+      - rid: 6608374497376731161
+      - rid: 6608374497376731162
+      - rid: 6608374497376731164
+      - rid: 6608374497376731165
+      - rid: 6608374497376731167
+      - rid: 6608374497376731168
+      - rid: 6608374497376731169
+      - rid: 6608374497376731170
+      - rid: 6608374497376731172
+      - rid: 6608374497376731174
+      - rid: 6608374497376731177
+      - rid: 6608374497376731178
+      - rid: 6608374497376731179
+      - rid: 6608374497376731181
+  m_AssetVersion: 18
   m_ObsoleteDefaultVolumeProfile: {fileID: 0}
   m_RenderingLayerNames:
   - Default
@@ -105,11 +134,28 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
+    - rid: 5095583446709567488
+      type: {class: DynamicAmbientProbeResources, ns: UnityEngine.Rendering, asm: Unity.DynamicAmbientProbe.Runtime}
+      data:
+        m_Version: 1
+        m_ConvolutionShader: {fileID: 4800000, guid: d1ca76367e244b52973b2ff3dd72004e, type: 3}
+        m_PackedProbeCopyShader: {fileID: 7200000, guid: b145bdc644d145209f83058ac9d8c385, type: 3}
+        m_SkyBoxMesh: {fileID: 4300000, guid: 0529e6c5f6dea8c4a8c2835ed7de57cb, type: 2}
+        m_SixFaceSkyBoxMesh: {fileID: 4300000, guid: a80925ceebd011741b42509226cefc74, type: 2}
+        m_SolidColorShader: {fileID: 4800000, guid: 3765a7ac691541038de4d587b94ae768, type: 3}
+    - rid: 5095583446709567489
+      type: {class: SoftShadowGeometryGenerator, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
+      data: 
+    - rid: 5095583446709567490
+      type: {class: LegacyShadowGeometryGenerator, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
+      data: 
     - rid: 6608374497376731136
       type: {class: Shadow2DGeometrySettings, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.2D.Runtime}
       data:
         m_Version: 0
-        m_Generators: []
+        m_Generators:
+        - rid: 5095583446709567489
+        - rid: 5095583446709567490
         m_GeometryVersion: 0
     - rid: 6608374497376731137
       type: {class: UniversalRenderPipelineRuntimeShaders, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
@@ -232,7 +278,7 @@ MonoBehaviour:
       type: {class: UniversalRenderPipelineRuntimeTerrainShaders, ns: UnityEngine.Rendering.Universal, asm: Unity.RenderPipelines.Universal.Runtime}
       data:
         m_Version: 0
-        m_TerrainDetailLit: {fileID: 4800000, guid: f6783ab646d374f94b199774402a5144, type: 3}
+        m_TerrainDetailLit: {fileID: 4800000, guid: c0c725106d0f65241a90e2617927311b, type: 3}
         m_TerrainDetailGrassBillboard: {fileID: 4800000, guid: 29868e73b638e48ca99a19ea58c48d90, type: 3}
         m_TerrainDetailGrass: {fileID: 4800000, guid: e507fdfead5ca47e8b9a768b51c291a1, type: 3}
     - rid: 6608374497376731152
@@ -531,8 +577,3 @@ MonoBehaviour:
       type: {class: RenderingDebuggerRuntimeResources, ns: UnityEngine.Rendering, asm: Unity.RenderPipelines.Core.Runtime}
       data:
         m_version: 0
-        m_PanelSettings: {fileID: 11400000, guid: fa69697be3070b04a893666f5947f18c, type: 2}
-        m_StyleSheets:
-        - {fileID: 7433441132597879392, guid: 0ff99fd36f66f1a41bcc1d3c90e0922a, type: 3}
-        - {fileID: 7433441132597879392, guid: 3a8aa4d508da46d4dace18b280f064aa, type: 3}
-        m_VisualTreeAsset: {fileID: 9197481963319205126, guid: b647ceb1e15264943b9b439971e71110, type: 3}
