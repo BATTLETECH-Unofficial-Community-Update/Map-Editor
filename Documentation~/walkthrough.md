@@ -650,6 +650,7 @@ right `ilspycmd`, or the .NET 8 runtime, is allowed.
 | `N of M trees … stand outside forest` | On a map you made, press **Fix** (it paints forest under every tree) or remove the trees. On a clone, retail's own trees can be listed: **Fix** would repaint retail's forest, so leave the warning unless you want that. |
 | `… is marked as an obstruction … but has no renderer` | Give the object a mesh, or remove its obstruction component. |
 | `CameraStart … is not at local zero under …` | Press **Fix**. |
+| `… is inside …` | Move the spawn, patrol point or zone, or the object. A zone around a building can have its centre inside it: leave that one. |
 | `source-map-link` warnings on a clone | Expected: they list links in a copied layer that pointed at the source map. They do not stop Build Mod. |
 | the other warnings on a clone (play area in the edge band, spawn points in water, an ambush that refers to nothing) | They were listed on the tested clone, which had an arena layer added but was otherwise not edited. A spawn point on impassable ground or deep water is an Error: move it. Warnings do not stop Build Mod. Move or change things only if you want to; the rows above say how. |
 | `Terrain … has no SplatMapInfo, so the map has no terrain types` on a clone | Expected until step B6, which makes the masks. An Error: Build Mod stops until then. |

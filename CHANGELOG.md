@@ -39,6 +39,8 @@ developed.
 - **Foliage…**: a seeded plant scatter merged into a few meshes, which a map's repository can leave out and rebuild.
 - **Map Check finds buildings that give no cover**: tall objects with no `ObstructionGameLogic`, and buildings Export finds
   no collider on.
+- **Map Check finds markers inside objects**: a lance spawn, unit spawn point, patrol point or zone centre that stands in a
+  prop or building, in the scene or in a mission layout.
 - **Built-in shaders replaced.** Retail materials on Unity's built-in Standard, Legacy Particles Additive and Additive
   (Soft), VertexLit and two unlit shaders now draw with UCU's URP replacements instead of Unity's pink error shader.
   `import_closure.py bind shaders` updates a project extracted before them.

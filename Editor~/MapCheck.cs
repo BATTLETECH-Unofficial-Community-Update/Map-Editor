@@ -84,6 +84,7 @@ namespace UCU.MapKit
                 BuildingCover.AddCheckEntries(scene.terrain, entries);
                 Roads.AddCheckEntries(scene.terrain, entries);
                 MissionLayouts.AddCheckEntries(scene.terrain.gameObject.scene, entries);
+                MarkerClearance.AddCheckEntries(scene.terrain, scene.terrain.gameObject.scene, entries);
             }
             if (masksOk)
                 CheckTrees(scene, entries);

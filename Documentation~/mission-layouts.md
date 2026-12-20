@@ -23,6 +23,14 @@ To try a change without building the map again, save the layout and copy its fil
 
 The modules and the file format are described in `scenarioModules/README.md` in the MissionControl mod folder.
 
+### Markers inside objects
+
+Map Check also warns when a lance spawn, a unit spawn point, a patrol point or the centre of a zone or region *is inside* a prop or building, in the scene or in a saved layout. It looks at what is drawn, so a prop without a collider counts. For a layout it works out where each unit of a moved lance will stand.
+
+Not reported: objects less than 2 m above the ground, objects that start 15 m or more above it, bridges (`isBridge`), water (the Water layer), a retail city's ground plates and light bake boxes (`GroundPlateSlotParent`, `GIProxies`), objects longer than 300 m, objects inside an encounter layer, and a scene marker raised to the top of what it stands on, such as a turret on its mount. Only the marker's own point is tested, so a unit can still overlap a wall beside it.
+
+A zone's centre is often inside a building on purpose, for example when the zone surrounds a base. Leave such a warning.
+
 ## Foliage
 
 **UCU Map Kit → Foliage…** scatters grass and shrubs over the play area and merges them into a few meshes.

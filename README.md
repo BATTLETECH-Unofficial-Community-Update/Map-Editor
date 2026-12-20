@@ -324,7 +324,7 @@ The shortcuts can be changed in **Edit → Shortcuts…** under `UCU Map Kit`.
 
 | Tool | What it does |
 |---|---|
-| **Map Check** (**UCU Map Kit → Map Check**) | Lists the map's problems: the game's own layer validation, what the exporter needs, and the kit's checks. Each entry names the object, with **Select**. Map Check changes nothing in the scene; an entry's **Fix** does, and the Check tab then says the scene has unsaved changes: save it before Build Mod. |
+| **Map Check** (**UCU Map Kit → Map Check**) | Lists the map's problems: the game's own layer validation, what the exporter needs, and the kit's checks, such as a [spawn or patrol point inside an object](Documentation~/mission-layouts.md#markers-inside-objects). Each entry names the object, with **Select**. Map Check changes nothing in the scene; an entry's **Fix** does, and the Check tab then says the scene has unsaved changes: save it before Build Mod. |
 | **Inspectors** | The spawns, lances, boundary, regions, objectives and layers show plain labels; the game's field name is in each tooltip, and the original fields are under *HBS fields*. |
 | **Encounter mode** | Lists the active layer's lances, boundary, objectives and regions. Drag a lance and its four spawn points follow; points snap to the hex grid and the ground on release; handles for facing, the boundary edges and region radius, with number fields beside them. |
 | **Terrain Types mode** | Shows what the exporter will write for each 4 m cell: water, deep water, forest, rough, road, impassable, custom, each in a colour and a hatch of its own, plus the 50 m edge band, the play area and the hex grid near the cursor. |
