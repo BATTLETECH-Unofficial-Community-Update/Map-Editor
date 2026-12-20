@@ -2,6 +2,7 @@
 // Encounter mode is on, for the active layer:
 // - a move handle on each lance (its four spawn points move with it) and on each region;
 // - a facing ring on the selected lance;
+// - two rings around each turret's spawn point: how far it sees and how far its sensors reach;
 // - an edge handle on each side of the play area;
 // - a radius handle on each region.
 // A drag is one Undo step (EncounterEdit.Begin at the first change, End when the handle lets go), and End runs the snap.
@@ -22,6 +23,9 @@ namespace UCU.MapKit
         static readonly Color PlayerColour = new Color(0.25f, 0.75f, 1f), EnemyColour = new Color(1f, 0.4f, 0.3f);
         static readonly Color AreaColour = new Color(1f, 0.85f, 0.2f), RegionColour = new Color(0.5f, 1f, 0.5f);
         const float FacingRing = 40f;
+        // BaseSpotterDistance and BaseSensorDistance of the game's CombatGameConstants. Every retail turret chassis but one, a test
+        // turret, multiplies both by 1. A map stores no range: HBS's own "detection range" fields on a spawn point are read by nothing.
+        public const float TurretSight = 300f, TurretSensors = 400f;
         static bool hidTools;
 
         static EncounterHandles()
@@ -73,6 +77,9 @@ namespace UCU.MapKit
                 Handles.DrawWireDisc(pp, Vector3.up, 12f);
                 Handles.DrawLine(pp, pp + p.transform.forward * 16f);
                 Handles.DrawDottedLine(pos, pp, 3f);
+                if (p.unitType != UnitType.Turret) continue;
+                Handles.DrawWireDisc(pp, Vector3.up, TurretSight, 3f);
+                Handles.DrawWireDisc(pp, Vector3.up, TurretSensors);
             }
             EditorGUI.BeginChangeCheck();
             var moved = Handles.Slider2D(pos, Vector3.up, Vector3.right, Vector3.forward, size, Handles.RectangleHandleCap, Vector2.zero);
