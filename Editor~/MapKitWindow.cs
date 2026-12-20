@@ -127,9 +127,13 @@ namespace UCU.MapKit
         }
 
         Vector2 buildScroll;
+        string[] builtMaps = new string[0];
+        readonly List<string> packed = new List<string>();
+        string packageName = "", packageStatus = "";
 
         void BuildGUI()
         {
+            if (Event.current.type == EventType.Layout) builtMaps = MapPackage.BuiltMaps();
             buildScroll = EditorGUILayout.BeginScrollView(buildScroll);
             EditorGUIUtility.labelWidth = 150f;
 
@@ -160,6 +164,20 @@ namespace UCU.MapKit
                 if (r.failedStep != null) EditorGUILayout.HelpBox($"Stopped at step {r.failedStep}: {r.error}", MessageType.Error);
                 else if (r.Succeeded) EditorGUILayout.HelpBox($"{r.map} is installed in {Path.Combine(r.install, "Mods", r.map)} and UCU was started with -ucuMap {r.map}: the map starts by itself (Skirmish, the map, Play, BEGIN MISSION). By hand: BattleTech.exe -ucuMap {r.map}.", MessageType.Info);
             }
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Map package", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Bundles maps you have built with Build Mod into one mod.", EditorStyles.wordWrappedMiniLabel);
+            foreach (var map in builtMaps)
+            {
+                bool had = packed.Contains(map), pack = EditorGUILayout.ToggleLeft(map, had);
+                if (pack && !had) packed.Add(map); else if (!pack) packed.Remove(map);
+            }
+            packageName = EditorGUILayout.TextField(new GUIContent("Package name", "The mod's name and its folder in MapKitOutput. Letters, numbers, - or _."), packageName);
+            if (GUILayout.Button("Build package"))
+                try { packageStatus = $"Built {MapPackage.Build(packageName, packed.Where(builtMaps.Contains).ToList())}. Copy that folder into UCU's Mods folder."; }
+                catch (System.Exception e) when (e is System.InvalidOperationException || e is IOException || e is System.UnauthorizedAccessException) { packageStatus = "Not built: " + e.Message; }
+            if (packageStatus.Length > 0) EditorGUILayout.HelpBox(packageStatus, MessageType.None);
             EditorGUILayout.EndScrollView();
         }
 

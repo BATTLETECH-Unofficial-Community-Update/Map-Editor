@@ -40,6 +40,8 @@ developed.
 - **Send to game** in Mission Layouts: copies the saved layout into the installed map's mod, with no new build.
 - **Turret rings** in Encounter mode: how far each turret sees and how far its sensors reach.
 - **Layout backups**: saving a mission layout keeps its last ten earlier versions in `missionLayouts/backups~`.
+- **Map package**: bundles several built maps into one mod, from the Map Kit window's *Build* tab. It needs `MapKitLoader` 0.4.0, which
+  finds maps in a package's `maps/` folder; mods with one map work as before.
 - **Foliage…**: a seeded plant scatter merged into a few meshes, which a map's repository can leave out and rebuild.
 - **Map Check finds buildings that give no cover**: tall objects with no `ObstructionGameLogic`, and buildings Export finds
   no collider on.

@@ -340,7 +340,7 @@ The shortcuts can be changed in **Edit → Shortcuts…** under `UCU Map Kit`.
 | **Add Dialogue** | Fills the mission start, success or failure dialogue with your lines, or adds a dialogue played when the selected objective succeeds or fails. |
 | **Mission Layouts…** | Presets of lance spawns, patrol routes and trigger zones for one map, with Scene-view handles. Each is a file beside the scene that contracts pick by id; MissionControl runs them. **Walked paths** shows the way a lance would walk each patrol and flags legs it cannot walk; **Send to game** puts a saved layout into the installed map without Build Mod. [Mission layouts](Documentation~/mission-layouts.md#mission-layouts). |
 | **Foliage…** | Scatters plants over the play area, clear of spawns, buildings, roads and water, and merges them into a few meshes. The same seed gives the same plants. [Foliage](Documentation~/mission-layouts.md#foliage). |
-| **Test map in UCU** | The Map Kit window's *Build* tab (**UCU Map Kit → Test Map Settings** opens it): [Build Mod](#build-mod) and [Test in UCU](#test-in-ucu). |
+| **Test map in UCU** | The Map Kit window's *Build* tab (**UCU Map Kit → Test Map Settings** opens it): [Build Mod](#build-mod), [Map package](#map-package) and [Test in UCU](#test-in-ucu). |
 
 ## Build Mod
 
@@ -382,6 +382,21 @@ once, and the drop does not set it off.
 
 **Nothing is baked.** The game lights a kit map at runtime from its mood, as UCU's Unity 7 player lights every map, and a
 retail map keeps its own lighting data.
+
+### Map package
+
+A package is one mod with several maps. Run Build Mod on each map. Then, in the Map Kit window's *Build* tab, tick the maps under
+**Map package**, type a name and press **Build package**. It bundles the maps as they were last built, so run Build Mod again after a change.
+
+The package is `MapKitOutput/<name>/`: copy that folder into `<UCU>/Mods/`. It needs `MapKitLoader` 0.4.0 or later; an older one
+does not see the maps in it. **Test Map in UCU** replaces an older loader, or build it again as [below](#test-in-ucu). Don't keep a map's own
+mod folder (which Test Map installs) beside a package that holds the same map.
+
+| In the folder | What it is |
+|---|---|
+| `mod.json` | The package's name, and the files of every map. |
+| `maps/<map id>/` | What Build Mod made for that map, without its `mod.json`. |
+| `mcData/missionLayouts/<map id>/` | The mission layouts of that map, if it has any. |
 
 ## Test in UCU
 
@@ -474,8 +489,9 @@ played with.
 - Bundle textures are larger than retail's (one measured bundle: 392.7 MiB of textures against about 76 MB in retail).
 - Contract types other than SimpleBattle and ArenaSkirmish come only from retail layers (**Add Contract Layer…**).
 - Baking a road again after moving it does not give the old band its old terrain texture back (Undo does).
-- Lowest supported UCU version: 3.0.0-1B, the release the kit's render settings and shaders come from. `MapKitLoader` (0.3.0)
-  was last loaded in a running game on 3.0.0-3A; against 3.0.0-1B it has been built, not yet played.
+- Lowest supported UCU version: 3.0.0-1B, the release the kit's render settings and shaders come from. `MapKitLoader` 0.3.0
+  was last loaded in a running game on 3.0.0-3A; against 3.0.0-1B it has been built, not yet played. 0.4.0 has been built against a
+  UCU 3.x install and finds the maps in a package, but has not been loaded in a game yet.
 - Cloning a map you made with the kit (rather than one of the game's) is not documented or tried.
 - **New Mood…** can start only from a mood already in the project: extract a map of a biome to get that biome's retail moods.
   Copying one was tried on a tundra map only.

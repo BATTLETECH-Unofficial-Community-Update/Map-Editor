@@ -195,10 +195,13 @@ namespace UCU.MapKit
             if (!IsSaved(scenePath, layout)) throw new InvalidOperationException("Save the layout first.");
             if (string.IsNullOrEmpty(install)) throw new InvalidOperationException("Set the UCU install folder in the Map Kit window's Build tab first.");
             var map = Path.GetFileNameWithoutExtension(scenePath);
-            var mod = Path.Combine(install, "Mods", map);
-            if (!File.Exists(Path.Combine(mod, BuildMod.MapFile))) throw new InvalidOperationException($"{mod} is not an installed kit map. Use Test Map in UCU, or Build Mod and copy its folder there.");
-            var target = Path.Combine(mod, "mcData", FolderName, layout.Id + ".json");
-            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            var mods = Path.Combine(install, "Mods");
+            var folder = File.Exists(Path.Combine(mods, map, BuildMod.MapFile)) ? Path.Combine(mods, map, "mcData", FolderName)
+                : !Directory.Exists(mods) ? null
+                : Directory.GetDirectories(mods).Where(mod => File.Exists(Path.Combine(mod, MapPackage.MapsFolder, map, BuildMod.MapFile))).Select(mod => Path.Combine(mod, "mcData", FolderName, map)).FirstOrDefault();
+            if (folder == null) throw new InvalidOperationException($"{map} is not installed in {mods}. Use Test Map in UCU, or Build Mod and copy its folder there.");
+            var target = Path.Combine(folder, layout.Id + ".json");
+            Directory.CreateDirectory(folder);
             File.Delete(target); // delete, then copy: never write through a link
             File.Copy(FileOf(scenePath, layout), target);
             return target;

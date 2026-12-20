@@ -29,8 +29,8 @@ namespace MapKitLoader
         public string friendlyName;
         public string[] tags;
         public string bundle;     // the bundle's id in mod.json and its AssetBundle name
-        public string bundlePath; // relative to the mod folder
-        [JsonIgnore] public string modDir;
+        public string bundlePath; // relative to the map's folder
+        [JsonIgnore] public string mapDir;
     }
 
     public static class Moods
@@ -55,20 +55,20 @@ namespace MapKitLoader
             int files = 0, rows = 0;
             foreach (var dir in dirs)
             {
-                var file = Path.Combine(dir, FileName);
-                if (!File.Exists(file))
-                    continue;
-                files++;
-                if (!Entry.ModEnabled(dir)) { Log("MOOD_SKIP " + file + ": the map's mod is disabled"); continue; }
-                if (!Entry.BuiltForUnity7(dir)) continue;
-                MapKitMoodFile data;
-                try { data = JsonConvert.DeserializeObject<MapKitMoodFile>(File.ReadAllText(file)); }
-                catch (Exception e) { Log("MOOD_SKIP " + file + ": " + e.Message); continue; }
-                foreach (var mood in data?.moods ?? new MapKitMood[0])
+                foreach (var file in Entry.Files(dir, FileName))
                 {
-                    // A bad mood is logged and skipped; it never stops the others.
-                    try { Install(mdd, mood, dir); rows++; }
-                    catch (Exception e) { Log("MOOD_SKIP " + (mood?.name ?? "(no name)") + " in " + file + ": " + e.Message); }
+                    files++;
+                    if (!Entry.ModEnabled(dir)) { Log("MOOD_SKIP " + file + ": the map's mod is disabled"); continue; }
+                    if (!Entry.BuiltForUnity7(dir)) continue;
+                    MapKitMoodFile data;
+                    try { data = JsonConvert.DeserializeObject<MapKitMoodFile>(File.ReadAllText(file)); }
+                    catch (Exception e) { Log("MOOD_SKIP " + file + ": " + e.Message); continue; }
+                    foreach (var mood in data?.moods ?? new MapKitMood[0])
+                    {
+                        // A bad mood is logged and skipped; it never stops the others.
+                        try { Install(mdd, mood, Path.GetDirectoryName(file)); rows++; }
+                        catch (Exception e) { Log("MOOD_SKIP " + (mood?.name ?? "(no name)") + " in " + file + ": " + e.Message); }
+                    }
                 }
             }
             Log("MOOD_DONE files=" + files + " moods=" + rows);
@@ -81,7 +81,7 @@ namespace MapKitLoader
             if (Resources.Load("Moods/" + mood.name, typeof(MoodSettings)) != null)
                 throw new InvalidDataException("the game already has a mood named " + mood.name);
             if (registry.ContainsKey(mood.name))
-                throw new InvalidDataException("another kit map already registered " + mood.name + " (" + registry[mood.name].modDir + ")");
+                throw new InvalidDataException("another kit map already registered " + mood.name + " (" + registry[mood.name].mapDir + ")");
             // GetOrCreateMood reads only name, GetFriendlyName() and moodTags; the stand-in carries those three.
             var standIn = ScriptableObject.CreateInstance<MoodSettings>();
             try
@@ -92,7 +92,7 @@ namespace MapKitLoader
                 mdd.GetOrCreateMood(standIn);
             }
             finally { UnityEngine.Object.Destroy(standIn); }
-            mood.modDir = dir;
+            mood.mapDir = dir;
             registry[mood.name] = mood;
             var row = mdd.GetMood(mood.name);
             Log("MOOD_ROW name=" + mood.name + " friendly=\"" + mood.friendlyName + "\" tags=" + string.Join(",", mood.tags ?? new string[0]) +
@@ -107,7 +107,7 @@ namespace MapKitLoader
             AssetBundle bundle = null;
             foreach (var b in AssetBundle.GetAllLoadedAssetBundles())
                 if (string.Equals(b.name, mood.bundle, StringComparison.OrdinalIgnoreCase)) { bundle = b; break; }
-            var path = Path.Combine(mood.modDir, mood.bundlePath);
+            var path = Path.Combine(mood.mapDir, mood.bundlePath);
             if (bundle != null)
                 Log("MOOD_BUNDLE " + mood.bundle + " already loaded");
             else

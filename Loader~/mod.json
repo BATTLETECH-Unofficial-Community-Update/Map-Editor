@@ -1,8 +1,8 @@
 {
     "Name": "MapKitLoader",
     "Enabled": true,
-    "Version": "0.3.0",
-    "Description": "UCU Map Kit loader: registers every installed kit map (each mod folder with a mapkit-map.json) with the game's map database. Install once; kit maps depend on it.",
+    "Version": "0.4.0",
+    "Description": "UCU Map Kit loader: registers every installed kit map (each folder with a mapkit-map.json, one map to a mod or several) with the game's map database. Install once; kit maps depend on it.",
     "Author": "BattleTech: Unofficial Community Update",
     "DLL": "MapKitLoader.dll",
     "DLLEntryPoint": "MapKitLoader.Entry.Init",

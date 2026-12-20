@@ -1,9 +1,11 @@
-// UCU Map Kit: the shared loader mod. Every kit map's mod folder carries a mapkit-map.json and no DLL; this one ModTek mod
+// UCU Map Kit: the shared loader mod. Every kit map's folder carries a mapkit-map.json and no DLL; this one ModTek mod
 // reads them all in a MetadataDatabase.Init postfix and writes each map's Map and EncounterLayer rows through HBS's own
 // MetadataDatabase API (MapsAndEncounters_MDDExtensions). One shared DLL, because a DLL per map with one assembly name
 // collides as soon as two kit maps are installed.
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using BattleTech;
 using BattleTech.Data;
 using HarmonyLib;
@@ -78,17 +80,25 @@ namespace MapKitLoader
             int found = 0, installed = 0;
             foreach (var dir in dirs)
             {
-                var file = Path.Combine(dir, FileName);
-                if (!File.Exists(file))
-                    continue;
-                found++;
-                if (!ModEnabled(dir)) { Log("MAPKIT_SKIP " + file + ": the map's mod is disabled"); continue; }
-                if (!BuiltForUnity7(dir)) continue;
-                // A bad file is logged and skipped; it never stops the other maps.
-                try { Install(mdd, file); installed++; }
-                catch (Exception e) { Log("MAPKIT_SKIP " + file + ": " + e.Message); }
+                foreach (var file in Files(dir, FileName))
+                {
+                    found++;
+                    if (!ModEnabled(dir)) { Log("MAPKIT_SKIP " + file + ": the map's mod is disabled"); continue; }
+                    if (!BuiltForUnity7(dir)) continue;
+                    // A bad file is logged and skipped; it never stops the other maps.
+                    try { Install(mdd, file); installed++; }
+                    catch (Exception e) { Log("MAPKIT_SKIP " + file + ": " + e.Message); }
+                }
             }
             Log("MAPKIT_DONE files=" + found + " installed=" + installed);
+        }
+
+        // A mod is one kit map, or a package of them with each map in maps/<map id>/ (the kit's MapPackage.cs).
+        internal static IEnumerable<string> Files(string modDir, string name)
+        {
+            var maps = Path.Combine(modDir, "maps");
+            return new[] { modDir }.Concat(Directory.Exists(maps) ? Directory.GetDirectories(maps).OrderBy(d => d, StringComparer.OrdinalIgnoreCase) : Enumerable.Empty<string>())
+                .Select(d => Path.Combine(d, name)).Where(File.Exists);
         }
 
         // A map mod the player turned off must not reach the map list: ModTek keeps the switch in modstate.json beside

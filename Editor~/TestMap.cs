@@ -134,7 +134,7 @@ namespace UCU.MapKit
         }
 
         // Delete, then copy, file by file: nothing is written through an old file or a link left in the target.
-        static string CopyFolder(string from, string to)
+        internal static string CopyFolder(string from, string to)
         {
             if (Directory.Exists(to)) Directory.Delete(to, true);
             int n = 0; long bytes = 0;
