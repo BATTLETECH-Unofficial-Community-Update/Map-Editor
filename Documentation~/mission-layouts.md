@@ -19,7 +19,7 @@ A contract picks a layout by its id and adds scenario modules that use it. [Miss
 
 Map Check lists a layout's mistakes: a spawner the map no longer has, spawners from two encounter layers, a reference to a missing item, two items with one id. It doesn't know which modules the game has or what they need, so read the game's MissionControl log the first time you use a module. Build Mod copies the layouts to `mcData/missionLayouts` in the mod folder.
 
-To try a change without building the map again, save the layout and copy its file over the one in your installed mod, then restart the game.
+To try a change without building the map again, save the layout, press **Send to game** and restart the game. It copies the layout into `Mods/<map id>` of the UCU install set in the Map Kit window's *Build* tab. The map must already be installed there, for example by **Test Map in UCU**.
 
 The modules and the file format are described in `scenarioModules/README.md` in the MissionControl mod folder.
 

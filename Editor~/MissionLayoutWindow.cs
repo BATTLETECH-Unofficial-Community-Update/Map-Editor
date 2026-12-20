@@ -77,6 +77,12 @@ namespace UCU.MapKit
             return true;
         }
 
+        public bool Send()
+        {
+            try { status = $"Sent to {MissionLayouts.SendTo(TestMap.InstallFolder, Map.path, layout)}. Restart the game to use it."; return true; }
+            catch (Exception e) when (e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException) { status = "Not sent: " + e.Message; return false; }
+        }
+
         void OnGUI()
         {
             if (string.IsNullOrEmpty(Map.path)) { EditorGUILayout.HelpBox("Open a saved map scene first.", MessageType.Info); return; }
@@ -91,6 +97,7 @@ namespace UCU.MapKit
                 using (new EditorGUI.DisabledScope(!HasLayout))
                 {
                     if (GUILayout.Button(new GUIContent("Save", "Writes the file named after the id. Change the id first to save a copy as another preset."), EditorStyles.toolbarButton)) Save();
+                    if (GUILayout.Button(new GUIContent("Send to game", "Copies the saved layout into this map's mod in your UCU install, so you can try it without Build Mod."), EditorStyles.toolbarButton)) Send();
                     bool show = GUILayout.Toggle(Walked, new GUIContent("Walked paths", "Shows the way a 'Mech lance would walk each patrol. Turn it off and on after changing the ground, the buildings or a spawn's lance."), EditorStyles.toolbarButton);
                     if (show != Walked) ShowWalkedPaths(show);
                 }

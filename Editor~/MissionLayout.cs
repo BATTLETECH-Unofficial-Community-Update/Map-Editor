@@ -174,5 +174,20 @@ namespace UCU.MapKit
             foreach (var f in files) File.Copy(f, Path.Combine(target, Path.GetFileName(f)));
             return files.Length;
         }
+
+        /// <summary>Puts the saved layout into the map's mod in a UCU install, over the one there. Returns the file it wrote.</summary>
+        public static string SendTo(string install, string scenePath, MissionLayout layout)
+        {
+            if (!IsSaved(scenePath, layout)) throw new InvalidOperationException("Save the layout first.");
+            if (string.IsNullOrEmpty(install)) throw new InvalidOperationException("Set the UCU install folder in the Map Kit window's Build tab first.");
+            var map = Path.GetFileNameWithoutExtension(scenePath);
+            var mod = Path.Combine(install, "Mods", map);
+            if (!File.Exists(Path.Combine(mod, BuildMod.MapFile))) throw new InvalidOperationException($"{mod} is not an installed kit map. Use Test Map in UCU, or Build Mod and copy its folder there.");
+            var target = Path.Combine(mod, "mcData", FolderName, layout.Id + ".json");
+            Directory.CreateDirectory(Path.GetDirectoryName(target));
+            File.Delete(target); // delete, then copy: never write through a link
+            File.Copy(FileOf(scenePath, layout), target);
+            return target;
+        }
     }
 }
