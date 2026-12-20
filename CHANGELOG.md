@@ -33,6 +33,12 @@ developed.
   were black. The preview now runs it, and undoes it on Close.
 - **Save PNG and map pictures keep bright detail.** They were rendered to an 8-bit image before the mood's exposure was
   applied, which turned sunlit snow flat.
+- **Mission Layouts…**: presets of lance spawns, patrol routes and trigger zones for one map, edited in the Scene view and
+  stored as files beside the scene. Contracts pick one by id, and MissionControl runs it. Map Check validates them and
+  Build Mod packs them.
+- **Foliage…**: a seeded plant scatter merged into a few meshes, which a map's repository can leave out and rebuild.
+- **Map Check finds buildings that give no cover**: tall objects with no `ObstructionGameLogic`, and buildings Export finds
+  no collider on.
 - **Built-in shaders replaced.** Retail materials on Unity's built-in Standard, Legacy Particles Additive and Additive
   (Soft), VertexLit and two unlit shaders now draw with UCU's URP replacements instead of Unity's pink error shader.
   `import_closure.py bind shaders` updates a project extracted before them.

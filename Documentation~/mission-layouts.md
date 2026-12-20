@@ -1,0 +1,59 @@
+# Mission layouts, foliage and building cover
+
+These three tools help one map serve many missions: layouts say where things happen, foliage dresses the ground, and the cover check makes sure buildings count on every contract.
+
+## Mission layouts
+
+A mission layout is a preset for one map. It says where lance spawners stand, which routes patrols walk and where trigger zones are. A map can have several, for example a short and a long route, and changing one needs no new bundle.
+
+A contract picks a layout by its id and adds scenario modules that use it. [MissionControl](https://github.com/CWolfs/MissionControl) runs them in the game, in UCU's version of it. Without MissionControl the map still loads, and its layouts do nothing.
+
+1. Open your map scene and choose **UCU Map Kit → Mission Layouts…**, then **New**.
+2. Set the **Id**. It is the file name, and what contracts refer to.
+3. **Add** what the mission needs. Each item gets a handle in the Scene view; points snap to hexes.
+   - A **lance spawn** moves one of the map's lance spawners to a new place and facing. Use spawners of one encounter layer in a layout, because a contract only has its own.
+   - A **patrol** is a route of at least two points: round and round (*Circuit*), back and forth (*PingPong*) or once (*OneWay*).
+   - A **zone** is an area modules can watch, such as a gate or a pickup point. Tick **Visible** to show it to the player.
+4. List **Scenario modules** if every mission with this layout should have them. They refer to the layout's items as `@spawns/<id>`, `@patrols/<id>` and `@zones/<id>`.
+5. **Save**. The file goes to `missionLayouts/<id>.json` beside the scene. To make another preset from this one, change the id and save again.
+
+Map Check lists a layout's mistakes: a spawner the map no longer has, spawners from two encounter layers, a reference to a missing item, two items with one id. It doesn't know which modules the game has or what they need, so read the game's MissionControl log the first time you use a module. Build Mod copies the layouts to `mcData/missionLayouts` in the mod folder.
+
+To try a change without building the map again, save the layout and copy its file over the one in your installed mod, then restart the game.
+
+The modules and the file format are described in `scenarioModules/README.md` in the MissionControl mod folder.
+
+## Foliage
+
+**UCU Map Kit → Foliage…** scatters grass and shrubs over the play area and merges them into a few meshes.
+
+1. Open the **Plants** list and add plant prefabs from your project. Extracting a retail map brings that biome's plants. **Weight** sets how often a plant comes up, and the heights are in metres.
+2. Press **Rebuild**, look at the result, adjust and rebuild. Each rebuild replaces the last one. It can't be undone with Ctrl+Z, but the same seed and settings give the same plants again.
+3. Save the scene straight away. Rebuild and Remove change the mesh file at once, so a scene closed without saving has no foliage until the next Rebuild.
+
+Plants keep **clearance** metres away from lance spawns, regions, dropships and buildings. They stay off water, roads, impassable ground and slopes over **maxSlope**.
+
+Plants are scenery. Where woods should give cover, paint **Forest** with **Paint Terrain Type**.
+
+If you keep your map in git, leave `<map id>_foliage.asset` out: it can be large, and **Rebuild** makes it again from `<map id>_foliage.json` in a project that has the same plants. Rebuild before you build the mod.
+
+## Buildings that give cover
+
+A building blocks sight and fire only if the game knows its height, and Export works that out from the building's colliders. Baked into the map like this, the cover works in every contract that uses the map, with no code.
+
+A building needs:
+
+- an `ObstructionGameLogic` with a building def, on the building's top object. Placed retail buildings have one;
+- a collider on each solid part, on any layer except *Ignore Raycast*;
+- a renderer at or under the same object, because Export only looks where the building is drawn.
+
+Leave colliders off parts units should shoot through, such as a fence or an open gate.
+
+Map Check warns about two mistakes on anything at least 8 m tall and 4 m wide:
+
+| Warning | What is wrong |
+|---|---|
+| *is … m tall but gives no cover* | It has an `ObstructionGameLogic`, but nowhere do its colliders fill half of a 4 m export square. A building thinner than 4 m isn't checked. |
+| *has … tall part(s) that are not a building to the game* | It is drawn, but has no `ObstructionGameLogic`. A long thin wall counts too, up to 300 m. |
+
+The check skips the kit's and the game's scenery containers (`GAME/Parent_*` other than `Parent_Structures`), and the districts and plots of urban maps.

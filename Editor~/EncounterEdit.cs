@@ -274,7 +274,8 @@ namespace UCU.MapKit
             Ground(t);
         }
 
-        static Vector3 OnHex(Vector3 p) => Grid.GetClosestPointOnGrid(p);
+        /// <summary>The centre of the hex a point is in.</summary>
+        public static Vector3 OnHex(Vector3 p) => Grid.GetClosestPointOnGrid(p);
 
         static void Ground(Transform t)
         {

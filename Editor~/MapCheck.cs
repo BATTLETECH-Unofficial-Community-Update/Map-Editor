@@ -80,7 +80,11 @@ namespace UCU.MapKit
 
             CheckObstructions(entries);
             if (scene.terrain != null)
+            {
+                BuildingCover.AddCheckEntries(scene.terrain, entries);
                 Roads.AddCheckEntries(scene.terrain, entries);
+                MissionLayouts.AddCheckEntries(scene.terrain.gameObject.scene, entries);
+            }
             if (masksOk)
                 CheckTrees(scene, entries);
             // A TerrainData or mask another scene uses too (a Save As made before the kit gave copies their own; MapOwnAssets.cs).

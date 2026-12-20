@@ -1,7 +1,7 @@
 // UCU Map Kit: "Build Mod…". Turns the open map scene into a mod folder under <project>/MapKitOutput/<map>/: the map data
 // (Export Map Data), a Skirmish icon, the scene AssetBundle, mapkit-map.json (the rows the shared MapKitLoader mod writes
 // into the game's map database), the map's moods with mapkit-moods.json when it has any (Moods.cs), the map's contracts
-// (data/<map>_<contract>.json, ContractWriter.cs), and mod.json. Writes
+// (data/<map>_<contract>.json, ContractWriter.cs), its mission layouts (MissionLayout.cs) and mod.json. Writes
 // nothing to the scene. Each step is named in the Console; the first failure stops the build and names its step.
 using System;
 using System.Collections.Generic;
@@ -180,7 +180,8 @@ namespace UCU.MapKit
                     Manifest = entries.ToArray(),
                 };
                 File.WriteAllText(Path.Combine(r.outputDir, "mod.json"), JsonUtility.ToJson(mod, true));
-                Done(r, step, $"{entries.Count} manifest entries");
+                int layouts = MissionLayouts.CopyTo(SceneManager.GetActiveScene(), r.outputDir);
+                Done(r, step, $"{entries.Count} manifest entries" + (layouts > 0 ? $"; {layouts} mission layouts" : ""));
 
                 r.files = Directory.GetFiles(r.outputDir, "*", SearchOption.AllDirectories)
                     .Select(p => p.Substring(r.outputDir.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToList();
