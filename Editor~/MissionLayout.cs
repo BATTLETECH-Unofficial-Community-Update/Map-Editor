@@ -68,6 +68,9 @@ namespace UCU.MapKit
     public static class MissionLayouts
     {
         public const string FolderName = "missionLayouts";
+        // Unity imports no folder whose name ends in ~, and Files, which Map Check and Build Mod use, does not look in subfolders.
+        public const string BackupFolder = "backups~";
+        public const int BackupsKept = 10;
         public const string CheckLayout = "mission-layout";
         static readonly JsonSerializerSettings Settings = new JsonSerializerSettings { MissingMemberHandling = MissingMemberHandling.Error };
         static readonly Regex Reference = new Regex(@"^@(\w+)/(.+)$");
@@ -92,8 +95,19 @@ namespace UCU.MapKit
             layout.Map = scene.name;
             Directory.CreateDirectory(Folder(scene));
             var file = FileOf(scene.path, layout);
-            File.WriteAllText(file, Text(layout));
+            var text = Text(layout);
+            if (File.Exists(file) && File.ReadAllText(file) != text) Backup(file);
+            File.WriteAllText(file, text);
             return file;
+        }
+
+        static void Backup(string file)
+        {
+            var folder = $"{Path.GetDirectoryName(file)}/{BackupFolder}";
+            var id = Path.GetFileNameWithoutExtension(file);
+            Directory.CreateDirectory(folder);
+            File.Copy(file, $"{folder}/{id}.{DateTime.Now:yyyyMMdd-HHmmss-fff}.json");
+            foreach (var old in Directory.GetFiles(folder, id + ".*.json").OrderByDescending(f => f, StringComparer.Ordinal).Skip(BackupsKept)) File.Delete(old);
         }
 
         static string Text(MissionLayout layout) => JsonConvert.SerializeObject(layout, Formatting.Indented) + "\n";

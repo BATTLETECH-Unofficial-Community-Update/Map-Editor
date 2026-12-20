@@ -17,6 +17,8 @@ A contract picks a layout by its id and adds scenario modules that use it. [Miss
 4. List **Scenario modules** if every mission with this layout should have them. They refer to the layout's items as `@spawns/<id>`, `@patrols/<id>` and `@zones/<id>`.
 5. **Save**. The file goes to `missionLayouts/<id>.json` beside the scene. To make another preset from this one, change the id and save again.
 
+Each save that changes a file first copies the old one to `missionLayouts/backups~/<id>.<date and time>.json`, and the last ten of each layout are kept. To go back to one, copy it over `missionLayouts/<id>.json`, then press **New** in the window and pick the layout again. Unity, Map Check and Build Mod ignore that folder.
+
 Map Check lists a layout's mistakes: a spawner the map no longer has, spawners from two encounter layers, a reference to a missing item, two items with one id. It doesn't know which modules the game has or what they need, so read the game's MissionControl log the first time you use a module. Build Mod copies the layouts to `mcData/missionLayouts` in the mod folder.
 
 To try a change without building the map again, save the layout, press **Send to game** and restart the game. It copies the layout into `Mods/<map id>` of the UCU install set in the Map Kit window's *Build* tab. The map must already be installed there, for example by **Test Map in UCU**.

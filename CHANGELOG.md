@@ -39,6 +39,7 @@ developed.
 - **Walked paths** in Mission Layouts: the way a 'Mech lance would walk each patrol, with the legs it cannot walk in red.
 - **Send to game** in Mission Layouts: copies the saved layout into the installed map's mod, with no new build.
 - **Turret rings** in Encounter mode: how far each turret sees and how far its sensors reach.
+- **Layout backups**: saving a mission layout keeps its last ten earlier versions in `missionLayouts/backups~`.
 - **Foliage…**: a seeded plant scatter merged into a few meshes, which a map's repository can leave out and rebuild.
 - **Map Check finds buildings that give no cover**: tall objects with no `ObstructionGameLogic`, and buildings Export finds
   no collider on.
