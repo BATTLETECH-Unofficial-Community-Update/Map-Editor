@@ -53,6 +53,9 @@ namespace UCU.MapKit
         /// <summary>How many encounter components the last Run put back after HBS's Validate changed them (evidence; 0 on a clean map).</summary>
         public static int LastRestoredCount { get; private set; }
 
+        /// <summary>Checks an add-on brings. Register from an [InitializeOnLoadMethod]; each runs at the end of every Map Check of a map with a terrain.</summary>
+        public static readonly List<Action<Terrain, List<MapCheckEntry>>> AddOnChecks = new List<Action<Terrain, List<MapCheckEntry>>>();
+
         public static List<MapCheckEntry> Run()
         {
             LastRestoredCount = 0;
@@ -91,6 +94,16 @@ namespace UCU.MapKit
             // A TerrainData or mask another scene uses too (a Save As made before the kit gave copies their own; MapOwnAssets.cs).
             if (scene.terrain != null)
                 MapOwnAssets.AddCheckEntries(scene.terrain.gameObject.scene, entries);
+            if (scene.terrain != null)
+                foreach (var check in AddOnChecks)
+                {
+                    try { check(scene.terrain, entries); }
+                    catch (Exception e)
+                    {
+                        Debug.LogException(e);
+                        entries.Add(new MapCheckEntry { severity = MapCheckSeverity.Error, check = "add-on", message = $"A check of the add-on {check.Method.DeclaringType.Namespace} failed: {e.Message}. The Console has the details." });
+                    }
+                }
             return entries;
         }
 

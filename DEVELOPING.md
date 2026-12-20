@@ -22,6 +22,16 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/coreclr10/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
 | `assetripper-patches/` | Mapkit Asset Manager: AssetRipper 1.3.14 plus the kit's patches (stable GUIDs). Built by the user; the kit makes no network call. | user, once |
 
+## Add-ons
+
+A mod with map data of its own can add to the kit without changing it. Its Editor scripts go in their own folder of the project, outside
+`Assets/MapKit`, and register from an `[InitializeOnLoadMethod]`:
+
+- `MapCheck.AddOnChecks`: a check, given the terrain and the list to add `MapCheckEntry` items to. An exception
+  becomes an error entry, and the other checks still run.
+- `BuildMod.AddOnSteps`: a build step, given the mod's folder and its `ModJson` before `mod.json` is written. It can copy files in
+  and add to `Manifest` and `DependsOn`. A map package keeps both. An exception stops the build.
+
 ## Files synced from UCU
 
 The kit draws its shaders and render settings from UCU (BTUCU-Internal, a private repository). They arrive one way, UCU →

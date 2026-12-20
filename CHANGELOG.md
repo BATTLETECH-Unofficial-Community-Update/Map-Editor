@@ -42,6 +42,7 @@ developed.
 - **Layout backups**: saving a mission layout keeps its last ten earlier versions in `missionLayouts/backups~`.
 - **Map package**: bundles several built maps into one mod, from the Map Kit window's *Build* tab. It needs `MapKitLoader` 0.4.0, which
   finds maps in a package's `maps/` folder; mods with one map work as before.
+- **Add-ons**: another mod's Editor scripts can add checks to Map Check and files to Build Mod. See `DEVELOPING.md`.
 - **Foliage…**: a seeded plant scatter merged into a few meshes, which a map's repository can leave out and rebuild.
 - **Map Check finds buildings that give no cover**: tall objects with no `ObstructionGameLogic`, and buildings Export finds
   no collider on.

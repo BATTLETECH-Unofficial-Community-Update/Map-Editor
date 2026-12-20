@@ -77,6 +77,10 @@ namespace UCU.MapKit
         // Retail's Skirmish icons (the staged *_icon.dds) are all 542x305.
         public const int IconWidth = 542, IconHeight = 305;
 
+        /// <summary>What an add-on puts in the mod, given the mod's folder and its mod.json before that is written. Register from an
+        /// [InitializeOnLoadMethod]. An exception stops the build at its last step.</summary>
+        public static readonly List<Action<string, ModJson>> AddOnSteps = new List<Action<string, ModJson>>();
+
         [MenuItem("UCU Map Kit/Build Mod…")]
         static void BuildMenu() => Build();
 
@@ -179,9 +183,10 @@ namespace UCU.MapKit
                     DependsOn = new[] { LoaderMod },
                     Manifest = entries.ToArray(),
                 };
+                foreach (var addOn in AddOnSteps) addOn(r.outputDir, mod);
                 File.WriteAllText(Path.Combine(r.outputDir, "mod.json"), JsonUtility.ToJson(mod, true));
                 int layouts = MissionLayouts.CopyTo(SceneManager.GetActiveScene(), r.outputDir);
-                Done(r, step, $"{entries.Count} manifest entries" + (layouts > 0 ? $"; {layouts} mission layouts" : ""));
+                Done(r, step, $"{mod.Manifest.Length} manifest entries" + (layouts > 0 ? $"; {layouts} mission layouts" : ""));
 
                 r.files = Directory.GetFiles(r.outputDir, "*", SearchOption.AllDirectories)
                     .Select(p => p.Substring(r.outputDir.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToList();
