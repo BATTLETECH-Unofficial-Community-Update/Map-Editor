@@ -15,7 +15,7 @@ namespace UCU.MapKit
 {
     public class MissionLayoutWindow : EditorWindow
     {
-        static readonly Color SpawnColour = new Color(0.25f, 0.75f, 1f), PatrolColour = new Color(1f, 0.85f, 0.2f), ZoneColour = new Color(1f, 0.4f, 0.3f);
+        static readonly Color SpawnColour = new Color(0.25f, 0.75f, 1f), PatrolColour = new Color(1f, 0.85f, 0.2f), ZoneColour = new Color(1f, 0.4f, 0.3f), BlockedColour = Color.red;
         static readonly string[] Transits = { nameof(RouteTransitType.Circuit), nameof(RouteTransitType.PingPong), nameof(RouteTransitType.OneWay) };
 
         [SerializeField] MissionLayout layout;
@@ -23,6 +23,7 @@ namespace UCU.MapKit
         [SerializeField] string savedId = "";
         Vector2 scroll;
         string status = "";
+        PatrolPaths paths; // null while the walked paths are not shown
 
         [MenuItem("UCU Map Kit/Mission Layouts…")]
         public static MissionLayoutWindow Open() => GetWindow<MissionLayoutWindow>("Mission Layouts");
@@ -58,6 +59,7 @@ namespace UCU.MapKit
             layout = next;
             map = Map.path;
             savedId = fileId;
+            paths = null;
             Redraw();
         }
 
@@ -87,7 +89,11 @@ namespace UCU.MapKit
                 if (pick != current && MayDiscard()) Load(files[pick]);
                 if (GUILayout.Button("New", EditorStyles.toolbarButton) && MayDiscard()) Show(new MissionLayout { Map = Map.name }, "");
                 using (new EditorGUI.DisabledScope(!HasLayout))
+                {
                     if (GUILayout.Button(new GUIContent("Save", "Writes the file named after the id. Change the id first to save a copy as another preset."), EditorStyles.toolbarButton)) Save();
+                    bool show = GUILayout.Toggle(Walked, new GUIContent("Walked paths", "Shows the way a 'Mech lance would walk each patrol. Turn it off and on after changing the ground, the buildings or a spawn's lance."), EditorStyles.toolbarButton);
+                    if (show != Walked) ShowWalkedPaths(show);
+                }
             }
             if (status.Length > 0) EditorGUILayout.HelpBox(status, MessageType.None);
             if (!HasLayout) { EditorGUILayout.HelpBox("Pick a layout or make a new one. A contract chooses a layout by its id.", MessageType.Info); return; }
@@ -141,6 +147,27 @@ namespace UCU.MapKit
             Number("Heading", "Degrees: 0 = +z, 90 = +x.", s.Heading, v => s.Heading = Mathf.Repeat(v, 360f));
         }
 
+        bool Walked => paths != null && paths.Valid;
+
+        public void ShowWalkedPaths(bool show)
+        {
+            paths = null;
+            status = "";
+            if (show)
+            {
+                var terrain = Terrain.activeTerrain;
+                // A contract uses the layer its spawners are on.
+                var lance = FindObjectsByType<LanceSpawnerGameLogic>(FindObjectsInactive.Include).FirstOrDefault(l => layout.Spawns.Any(s => s.LanceSpawnerGuid == l.encounterObjectGuid));
+                var layer = lance != null ? lance.GetComponentInParent<EncounterLayerData>(true) : EncounterEdit.ActiveLayer(EncounterEdit.Parent());
+                if (terrain == null) status = MapPreconditions.NoTerrain;
+                else if (layer == null) status = "The map has no encounter layer, so there is no play area to walk in.";
+                else
+                    try { paths = new PatrolPaths(terrain, layer); }
+                    catch (InvalidOperationException e) { status = e.Message; }
+            }
+            Redraw();
+        }
+
         static string LanceLabel(LanceSpawnerGameLogic l) => $"{l.GetComponentInParent<EncounterLayerData>(true)?.name}: {l.name}";
 
         LayoutPatrol NewPatrol()
@@ -163,6 +190,10 @@ namespace UCU.MapKit
                 using (new EditorGUI.DisabledScope(p.Points.Count <= 2))
                     if (GUILayout.Button("Remove last", GUILayout.Width(90f))) Edit("Remove patrol point", () => p.Points.RemoveAt(p.Points.Count - 1));
             }
+            if (!Walked) return;
+            var walk = paths.Walk(p);
+            for (int i = 0; i < walk.Count; i++)
+                if (walk[i] == null) EditorGUILayout.HelpBox($"A 'Mech cannot walk from point {i + 1} to point {(i + 1) % p.Points.Count + 1}.", MessageType.Warning);
         }
 
         void DrawZone(LayoutZone z)
@@ -234,7 +265,15 @@ namespace UCU.MapKit
                 }
                 var line = patrol.Points.Select(OnGround).ToList();
                 if (patrol.Transit == nameof(RouteTransitType.Circuit) && line.Count > 2) line.Add(line[0]);
-                Handles.DrawAAPolyLine(4f, line.ToArray());
+                if (!Walked) { Handles.DrawAAPolyLine(4f, line.ToArray()); continue; }
+                var walk = paths.Walk(patrol);
+                for (int i = 0; i < walk.Count; i++)
+                {
+                    if (walk[i] != null) { Handles.DrawAAPolyLine(4f, walk[i].Select(p => OnGround(new LayoutPoint(p))).ToArray()); continue; }
+                    Handles.color = BlockedColour;
+                    Handles.DrawDottedLine(line[i], line[i + 1], 6f);
+                    Handles.color = PatrolColour;
+                }
             }
 
             Handles.color = ZoneColour;

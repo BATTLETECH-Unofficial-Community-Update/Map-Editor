@@ -36,6 +36,7 @@ developed.
 - **Mission Layouts…**: presets of lance spawns, patrol routes and trigger zones for one map, edited in the Scene view and
   stored as files beside the scene. Contracts pick one by id, and MissionControl runs it. Map Check validates them and
   Build Mod packs them.
+- **Walked paths** in Mission Layouts: the way a 'Mech lance would walk each patrol, with the legs it cannot walk in red.
 - **Foliage…**: a seeded plant scatter merged into a few meshes, which a map's repository can leave out and rebuild.
 - **Map Check finds buildings that give no cover**: tall objects with no `ObstructionGameLogic`, and buildings Export finds
   no collider on.

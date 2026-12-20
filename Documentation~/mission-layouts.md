@@ -23,6 +23,12 @@ To try a change without building the map again, save the layout and copy its fil
 
 The modules and the file format are described in `scenarioModules/README.md` in the MissionControl mod folder.
 
+### Walked paths
+
+A patrol's yellow lines join its points directly, but a lance goes around cliffs, buildings and deep water. Turn on **Walked paths** in the window's toolbar to see the way a 'Mech lance would walk instead. A leg it cannot walk is a dotted red line, and the window names its two points. The walk stays inside the play area of the layout's encounter layer, and a leg ends where the lance counts as arrived, 40 m from the point.
+
+It uses the game's own grid, slope limit and ground costs, read from the open scene, so you don't need to export first. It's still an estimate: it doesn't know about other units, and vehicles can't climb everything a 'Mech can. Turn it off and on again after you change the ground, the buildings or a spawn's lance.
+
 ### Markers inside objects
 
 Map Check also warns when a lance spawn, a unit spawn point, a patrol point or the centre of a zone or region *is inside* a prop or building, in the scene or in a saved layout. It looks at what is drawn, so a prop without a collider counts. For a layout it works out where each unit of a moved lance will stand.
