@@ -27,6 +27,8 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule`, `UnityEngine.UI` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/coreclr10/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none or an older one, and keeps a newer one. The repository holds no built copy (P1c, still true for the repository: the .NET SDK is already required for `ilspycmd`, so an author's build step adds no prerequisite). Players get the author's build: the Build tab's **Release zip** (`ReleaseZip.cs`) puts it beside the map ([Shipping MapKitLoader](#shipping-mapkitloader)). | setup, Test map |
 | `LoaderCheck~/` | A developer's check that a built `MapKitLoader.dll` resolves every type and member it uses in a UCU install (System.Reflection.Metadata; loads nothing): `dotnet run -c Release --project LoaderCheck~ -- <MapKitLoader.dll> <UCU install>`. Keep its `Reflected` list in step with the loader's `AccessTools`/`Field` calls. | kit developer |
 | `assetripper-patches/` | Mapkit Asset Manager: AssetRipper 1.3.14 plus the kit's patches (stable GUIDs). Built by the user; the kit makes no network call. | user, once |
+| `Mcp~/` | The MCP server for AI assistants (`MapKitMcp`, .NET 10, the official `ModelContextProtocol` SDK), its tests (`MapKitMcp.Tests`, `dotnet test`, no Unity or UCU install) and `install.ps1`, which builds it and prints the client settings. `Core/MissionLayoutFile.cs` mirrors `Editor~/MissionLayout.cs`: change them together. [Documentation~/mcp.md](Documentation~/mcp.md). | user, once |
+| `Editor~/McpBridge.cs`, `Editor~/McpBridgeCommands.cs` | The AI assistant bridge: a loopback listener, off until its menu item turns it on, token-protected, running each typed command on the main thread as one Undo step. Copied into `Assets/MapKit/Editor` with the rest of `Editor~`. | Unity |
 
 ## Shipping MapKitLoader
 
@@ -104,6 +106,19 @@ The kit's developer tooling that needs a UCU checkout (batch and Hera helpers, t
 
 ## Driving a kit Editor from an agent
 
+- The MCP server (`Mcp~/`) and its bridge are for modders' assistants. The harness keeps using Hera; the bridge has no
+  command that runs code, so it cannot stand in for `hera-call.ps1`.
+- The bridge's `127.0.0.1` listener is the one exception to the kit's no-network rule (Sam, 2026-12-23): off until the
+  user turns it on, loopback only, a new token each Unity session. Keep it that way; any other listener or outgoing
+  connection needs a new ruling.
+- `Editor~/McpBridgeCommands.cs` calls kit functions directly (`EncounterEdit`, `MapCheck`, `ObjectPalette`, `BuildMod`,
+  `TestMap`, `TerrainTypesView`). When you change the signature or result of one of them, update the bridge command in
+  the same change: `Editor~` is one assembly, so a bridge that no longer compiles stops every kit script. A change to a
+  command's inputs or outputs also changes `Mcp~/MapKitMcp/Tools/EditorTools.cs` and, if it breaks old servers, the
+  protocol number on both sides.
+- MissionControl's scenario-module rules have two copies: `Editor~/ScenarioModules.cs` (Map Check, in Unity) and
+  `Mcp~/MapKitMcp/Core/ScenarioModules.cs` (the server, no Unity). Change them together; a fixture test both run is
+  planned.
 - The Hera connector is a harness step, not part of the kit: `py -3 tools/build-probe/add-hera-connector.py <project>`
   adds it at the main project's pin. Add it only after setup's compile gate: the connector depends on
   `com.unity.nuget.newtonsoft-json`, and that dependency hid the kit's own missing Newtonsoft package until P1b's

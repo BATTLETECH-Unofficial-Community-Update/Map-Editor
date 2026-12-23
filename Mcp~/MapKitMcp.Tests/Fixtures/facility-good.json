@@ -1,0 +1,18 @@
+{
+  "Id": "test-plant",
+  "MapId": "mapKit_test",
+  "Nodes": [
+    { "Id": "generator", "ObjectGuid": "g-1", "Service": "coolant", "OverheatRounds": 2 },
+    { "Id": "cooler", "ObjectGuid": "g-2" },
+    { "Id": "turret", "ObjectGuid": "g-3.0", "WhenUnsupplied": "Shutdown" },
+    { "Id": "depot", "ObjectGuid": "g-4", "FireRadiusMeters": 32 }
+  ],
+  "Links": [
+    { "Id": "cooling", "Service": "coolant", "From": "cooler", "To": "generator" },
+    { "Id": "feed", "From": "generator", "To": "turret" }
+  ],
+  "Sabotage": [ { "Id": "cut", "NodeId": "generator", "CutsLinks": [ "feed" ], "RadiusMeters": 48, "Rounds": 2 } ],
+  "Lights": [ { "Id": "lamp", "NodeId": "turret", "X": 10, "Z": 20, "RadiusMeters": 100 } ],
+  "IffWindows": [ { "LanceSpawnerGuids": [ "lance-1" ], "Rounds": 3 } ],
+  "Losses": [ { "NodeId": "depot", "CBills": 1000 } ]
+}

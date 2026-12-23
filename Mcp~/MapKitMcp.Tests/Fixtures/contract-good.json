@@ -1,0 +1,14 @@
+{
+  "ID": "mapKit_test_SimpleBattle_Patrol",
+  "contractName": "Patrol test",
+  "contractTypeID": "SimpleBattle",
+  "requirementList": [
+    { "Scope": "Map", "RequirementTags": { "items": [ "mapKit_test" ], "tagSetSourceFile": "" }, "ExclusionTags": { "items": [], "tagSetSourceFile": "" }, "RequirementComparisons": [] }
+  ],
+  "MissionControl": {
+    "MissionLayout": "standard",
+    "ScenarioModules": [
+      { "Module": "PatrolRoute", "With": { "LanceSpawnerGuid": "@spawns/garrison", "Patrol": "@patrols/perimeter" } }
+    ]
+  }
+}

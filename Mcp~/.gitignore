@@ -1,0 +1,4 @@
+# Build output of the MCP server and its tests (Mcp~/install.ps1, dotnet build, dotnet test).
+bin/
+obj/
+TestResults/

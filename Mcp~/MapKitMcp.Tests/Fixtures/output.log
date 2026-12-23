@@ -1,0 +1,8 @@
+[DataManager] Loading custom data
+[DataManager.LoadScenarioFiles] Could not read 'C:\UCU\Mods\x\mcData\missionLayouts\bad.json': Unexpected end
+[Contract] Starting contract 'Other_Contract' on map 'mapRetail_city'
+[ScenarioModuleRunner] Could not build the scenario modules of contract 'mapKit_test_SimpleBattle_Patrol': System.FormatException: Scenario module 'Teleporter' is not installed
+   at MissionControl.ScenarioModules.ScenarioCompiler.Compile()
+   at MissionControl.ScenarioModules.ScenarioModuleRunner.Build()
+[Something] unrelated line
+[ScenarioModuleRunner] Built layout 'standard' for contract 'mapKit_test_SimpleBattle_Patrol': 1 chunk(s), 0 already there from a save, 1 trigger(s)
