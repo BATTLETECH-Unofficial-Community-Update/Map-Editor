@@ -62,3 +62,37 @@ print(f"codegen files removed={removed}")
 # preview's and the map settings' supported-mood lists throw (mapkit-urp P2). UCU's source and the Unity 6 decompile have the cast.
 edit(os.path.join('BattleTech.Data', 'Tags_MDDExtenstions.cs'),
      r'(WHERE ts\.TagSetTypeId = \{)(tagSetType\})', r'\1(int)\2', 'enum interpolation -> (int) cast (SQL tag-set query)')
+# 8. Object initializer on a struct with init-only properties printed as `T v = default(T);` and one `v.P = x;` per property
+# (CS8852: an init-only property can only be assigned in an object initializer). UCU's source has `new T { P = x, ... }`
+# (WeaponFactsQuery in AIAttackEvaluator.cs, UCU 3.1.12-2B). Found by type, not by a file list: every struct or class that
+# declares an `init` accessor, then every such run of single-line assignments, put back as an initializer.
+sources = []
+for sub in ('HBS-Decompiled', 'Plugins/HBS-Decompiled-firstpass'):
+    for folder, _, files in os.walk(os.path.join(assets, sub)):
+        sources += [os.path.join(folder, name) for name in files if name.endswith('.cs')]
+init_types = set()
+for path in sources:
+    text = open(path, encoding='utf-8').read()
+    if re.search(r'\bget;\s*init;', text):
+        init_types.update(re.findall(r'\b(?:struct|class)\s+(\w+)', text))
+initializers = 0
+if init_types:
+    run = re.compile(r'^(\t+)(' + '|'.join(sorted(map(re.escape, init_types))) + r') (\w+) = default\(\2\);\n((?:\1\3\.\w+ = [^\n]*;\n)+)', re.M)
+    def initializer(m):
+        tabs, typ, var = m.group(1), m.group(2), m.group(3)
+        rows = [row[len(tabs) + len(var) + 1:-1] for row in m.group(4).splitlines()]   # "P = x"
+        if any(re.search(r'\b' + re.escape(var) + r'\b', row.split(' = ', 1)[1]) for row in rows):
+            return m.group(0)   # a value that reads the variable itself is not an initializer
+        return f"{tabs}{typ} {var} = new {typ}\n{tabs}{{\n" + ''.join(f"{tabs}\t{row},\n" for row in rows) + f"{tabs}}};\n"
+    for path in sources:
+        text = open(path, encoding='utf-8').read()
+        if 'default(' not in text:
+            continue
+        for m in run.finditer(text):
+            if initializer(m) != m.group(0):
+                print(f"edit {os.path.relpath(path, root)}:{text[:m.start()].count(chr(10)) + 1} default({m.group(2)}) and assignments -> object initializer (CS8852)")
+                initializers += 1
+        fixed = run.sub(initializer, text)
+        if fixed != text:
+            open(path, 'w', encoding='utf-8', newline='').write(fixed)
+print(f"init-only types={len(init_types)} initializers restored={initializers}")

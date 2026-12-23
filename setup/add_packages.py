@@ -10,29 +10,30 @@ import sys
 
 # id -> pinned version.
 PACKAGES = {
-    # The game's code needs these two. uGUI 7.0.0 is the editor-bundled package of Unity 7000.0.0b1 (and the version
+    # The game's code needs these two. uGUI 7.0.0 is the editor-bundled package of Unity 7000.0.0b2 (and the version
     # UCU's Unity 7 game project uses); it carries TextMesh Pro, which the decompiled game code uses.
     "com.unity.ugui": "7.0.0",
     "com.unity.mathematics": "1.4.0",
     # Newtonsoft JSON for the game code (BattleTech.ModSupport, JsonProperty on the defs). Addressables does not bring it: the
     # earlier kit projects got it only as a dependency of the agents' Hera connector, at this resolved version (map-kit P1b).
-    # 3.2.2 is the version Editor 7000.0.0b1 bundles.
+    # 3.2.2 is the version Editor 7000.0.0b2 bundles.
     "com.unity.nuget.newtonsoft-json": "3.2.2",
-    # No com.unity.addressables: 3.1.0 does not compile on 7000.0.0b1 (its Editor code calls BuildHistory.TryGetMetadataPath,
+    # No com.unity.addressables: 3.1.0 did not compile on 7000.0.0b1 (its Editor code calls BuildHistory.TryGetMetadataPath,
     # BuildPlayerContext.AddAdditionalMetadataPathToPlayerOptions and ScriptCompilationOptions.DevelopmentBuild, which a23 made
     # obsolete-errors, and the removed ContentPipeline.BuildContentDirectories/BuildContentDirectoriesTask). Neither the kit nor
     # the decompiled game code references UnityEngine.AddressableAssets, and the player ships no Unity.Addressables.dll.
-    # URP 17.7.0: the render pipeline UCU's Unity 7 game project ships (BattleTech-Unity7, unity7-srp). Editor 7000.0.0b1
+    # Editor 7000.0.0b2 bundles Addressables 5.0.0; the kit has not tried it.
+    # URP 17.7.0: the render pipeline UCU's Unity 7 game project ships (BattleTech-Unity7, unity7-srp). Editor 7000.0.0b2
     # bundles it as a built-in package (Data/Resources/PackageManager/BuiltInPackages, with render-pipelines.core and
     # universal-config 17.7.0).
     "com.unity.render-pipelines.universal": "17.7.0",
     # Terrain Tools: the terrain inspector's noise, erosion and stamp brushes, and PaintTerrainType.cs's UnityEditor.TerrainTools
-    # API. 5.3.4 is the version bundled with Editor 7000.0.0b1; its Hidden/Builtin_TerrainVisualization is expanded pass code.
+    # API. 5.3.4 is the version bundled with Editor 7000.0.0b2; its Hidden/Builtin_TerrainVisualization is expanded pass code.
     # 5.3.3 shipped the same shader as a `#pragma surface` shader, which a23 refuses ("Surface shaders are no longer
     # supported"), so it logged a shader error on every import.
     "com.unity.terrain-tools": "5.3.4",
     # Splines: the road tool draws a road as a Unity spline (Roads.cs, map-kit X4). 2.9.2 is the version bundled with
-    # Editor 7000.0.0b1 (Data/Resources/PackageManager/Editor/com.unity.splines-2.9.2.tgz). Unity Companion License.
+    # Editor 7000.0.0b2 (Data/Resources/PackageManager/Editor/com.unity.splines-2.9.2.tgz). Unity Companion License.
     "com.unity.splines": "2.9.2",
     # Built-in modules the decompiled game code uses and a new project does not enable by default. NVIDIA: the game's DLSS
     # code (Assets/HBS-Decompiled/BattleTech.Rendering/UcuDlss.cs) uses UnityEngine.NVIDIA.GraphicsDevice/DLSSContext, which

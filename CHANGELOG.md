@@ -7,10 +7,11 @@ developed.
 
 ### Changed
 
-- **Unity 7000.0.0b1 (the first Unity 7 beta) with URP 17.7**, the engine and render pipeline of UCU's Unity 7 line, instead of Unity 6.
+- **Unity 7000.0.0b2 (the second Unity 7 beta) with URP 17.7**, the engine and render pipeline of UCU 3.1, instead of Unity 6.
+  A project made with 7000.0.0b1 is not accepted: make a new project with 7000.0.0b2 and run setup on it.
   Setup adds the URP package and copies UCU's pipeline assets (`UCU_URP_Asset`, the Deferred+ renderer) into the project,
   and the project starts on Direct3D 12.
-- **Needs UCU 3.0.0-1B (3.0 Beta 1) or later.** Maps built with this kit load only in UCU 3.x. UCU 2.x is not supported.
+- **Needs UCU 3.1.12-2B or later.** Maps built with this kit load only in UCU 3.x. UCU 2.x is not supported.
 - **Uses the ModTek 5 that UCU 3.x installs.** Setup and **Test Map in UCU** look for Harmony in
   `Mods/ModTek/lib/coreclr10`, where ModTek 5 keeps it, and no longer ask for ModTek 4, which does not run on UCU 3.x.
 - **The kit's Editor code is copied into `Assets/MapKit/Editor`** by setup (`setup/install_editor_code.py`), because
@@ -20,7 +21,7 @@ developed.
   folder.
 - **No lighting bake.** UCU's Unity 7 line lights every map at runtime from its mood, and the kit does the same: a new
   map needs no bake, and a retail map keeps its own lighting data.
-- **Shaders come from UCU.** The kit's shaders are UCU's URP versions, copied from a UCU release (currently 3.0.0-1B)
+- **Shaders come from UCU.** The kit's shaders are UCU's URP versions, copied from a UCU release (currently 3.1.12-2B)
   instead of kept as the kit's own copies.
 
 ### Added
@@ -56,6 +57,9 @@ developed.
 
 ### Fixed
 
+- **Setup compiles UCU 3.1's game code.** The decompiler prints an object initializer on a type with init-only
+  properties as separate assignments, which do not compile (`CS8852`, seven errors in `AIAttackEvaluator.cs` on UCU
+  3.1.12-2B). Setup now puts the initializer back (`setup/fix-artefacts.py`).
 - A Build Mod stopped partway (Unity closed or killed during the bundle step) no longer leaves the map scene without
   its terrain-type masks: the next time the project opens, the kit puts back the scene it saved before the build, and a
   later Build Mod never takes the stripped scene as its backup.

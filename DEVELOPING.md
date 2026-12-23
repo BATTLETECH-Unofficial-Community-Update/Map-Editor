@@ -43,12 +43,12 @@ file and the UCU commit it came from.
 - **What syncs:** the paths in `UCU-SYNC.tsv`: `Shaders/Resources/hbs-shaders/` with `setup/shader-set.tsv`,
   `Shaders/Resources/urp-shaders/`, `Shaders/URP/`, `setup/URP~/`,
   `setup/urp-script-guids.tsv` and `setup/ProjectSettings~/TagManager.asset`. Adding a file is a request to the UCU side.
-- **Which UCU commit:** the one the kit's target player release was built from, currently 3.0.0-1B (`UCU-SYNC.tsv` names
+- **Which UCU commit:** the one the kit's target player release was built from, currently 3.1.12-2B (`UCU-SYNC.tsv` names
   both). The kit decompiles that player's `Assembly-CSharp`, so files from a newer UCU commit can name a renderer feature or
   script the player lacks, and it loads as a missing script.
 - **Check what the sync leaves out.** After a sync, every `#include` in `Shaders/` and every shader named by the assets in
   `setup/URP~/` must resolve inside the kit or a Unity package. A new UCU renderer feature usually needs new rows in UCU's
-  `tools/map-kit-dev/sync-list.tsv` (the 3.0.0-1B sync needed 13).
+  `tools/map-kit-dev/sync-list.tsv` (the 3.0.0-1B sync needed 13; the 3.1.12-2B sync needed none).
 - **When:** when the kit moves to a new target player release, and when the kit asks for a new file. A sync is one commit
   on `main`, "Sync from UCU <sha>".
 - **Pull requests:** a pull request here is reviewed and merged here. One that changes a synced file is copied back into UCU
@@ -75,7 +75,7 @@ The kit's developer tooling that needs a UCU checkout (batch and Hera helpers, t
 ## Testing a package change
 
 The package is tested from a `git archive` of a commit of this repository, outside any checkout, so nothing can lean on a
-repo (for uncommitted work, commit it in a scratch clone and archive that): a fresh 7000.0.0b1 project
+repo (for uncommitted work, commit it in a scratch clone and archive that): a fresh 7000.0.0b2 project
 (`Unity.exe -batchmode -quit -createProject <folder>`), `setup/setup-project.ps1` against a UCU install with `Mods\ModTek`
 and a retail install, the batch compile (0 `error CS`, exit 0), the read-backs (graphics APIs D3D12 first; `ProjectName.txt`;
 the URP pipeline asset on `GraphicsSettings` and on every quality level; standalone static batching off; the mesh buffer

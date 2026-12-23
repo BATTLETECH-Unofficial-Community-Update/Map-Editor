@@ -2,7 +2,7 @@
 
 > **Status: Beta: in development. Requires UCU to use and to play modded maps.**
 >
-> **This kit is for Unity 7** (7000.0.0b1) with URP, and for UCU 3.x. Maps made with it do not load in UCU 2.x. The earlier
+> **This kit is for Unity 7** (7000.0.0b2) with URP, and for UCU 3.1.12-2B or later. Maps made with it do not load in UCU 2.x. The earlier
 > Unity 6 kit is no longer developed. What changed from it is in [CHANGELOG.md](CHANGELOG.md).
 
 The UCU Map Kit lets you make a new map for BATTLETECH and play a contract on it. It is a set of tools that runs inside
@@ -65,7 +65,9 @@ The UCU team that publishes MapKit does not have experience in 3D level design o
 What has been tried on Unity 7: agents set up a new project on a second machine with the 7000.0.0a23 version of this kit, made a template map,
 built it with Build Mod and loaded it in UCU 3.0.0-3A, and extracted and opened all 85 retail maps. On 7000.0.0b1, scripts ran Setup in a new project, extracted two retail maps,
 made a template map with no Map Check errors, built it with Build Mod, and rendered the Game-View Preview of it and of Taiga River in
-all six moods of their biome. That build has not been loaded in a game yet. The rest of this section is the Unity 6 kit's record.
+all six moods of their biome. That build has not been loaded in a game yet. On 7000.0.0b2, a script ran Setup in a new project against
+UCU 3.1.12-2B: all nine steps passed, `MapKitLoader` built, and the kit's 98 shaders and the renderer's 19 features loaded with no
+errors. No map has been extracted, made, built or loaded in a game with 7000.0.0b2 yet. The rest of this section is the Unity 6 kit's record.
 
 What has been tried with the Unity 6 kit: agents followed this README in a new project on a second machine, with nothing but this kit, Unity, a
 UCU install and a retail install. They drove the steps with scripts, not by clicking: some scripts call the same menu actions,
@@ -98,8 +100,8 @@ of the windows and buttons. Nobody has followed these documents by hand from sta
 | You need | Notes |
 |---|---|
 | **Windows** | Only Windows has been tried. |
-| **Unity Hub and Unity Editor 7000.0.0b1** | The exact version UCU's Unity 7 line is built with. Free from [unity.com](https://unity.com/download). No extra install module: Build Mod builds the map for Windows 64-bit (`BuildTarget.StandaloneWindows64`), and the Windows Editor carries that build support itself. |
-| **A UCU 3.x install, with mod support on** | Setup reads the game code from it, and you test your map in it. Your map arrives as a mod, so the install needs mod support: keep the *Mod support* box on in UCU's launcher (it is on by default). UCU 3.x brings its own ModTek 5, and that box installs it, so `<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll` exists. Don't put another ModTek in its place: ModTek 4.x does not run on UCU 3.x. Setup and **Test Map in UCU** refuse a UCU folder without it and say what is missing. A UCU install takes about 40 GB. Lowest UCU version the kit supports: 3.0.0-1B. UCU 2.x is not supported. |
+| **Unity Hub and Unity Editor 7000.0.0b2** | The exact version UCU 3.1 is built with. Setup refuses any other. Free from [unity.com](https://unity.com/download). No extra install module: Build Mod builds the map for Windows 64-bit (`BuildTarget.StandaloneWindows64`), and the Windows Editor carries that build support itself. |
+| **A UCU 3.x install, with mod support on** | Setup reads the game code from it, and you test your map in it. Your map arrives as a mod, so the install needs mod support: keep the *Mod support* box on in UCU's launcher (it is on by default). UCU 3.x brings its own ModTek 5, and that box installs it, so `<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll` exists. Don't put another ModTek in its place: ModTek 4.x does not run on UCU 3.x. Setup and **Test Map in UCU** refuse a UCU folder without it and say what is missing. A UCU install takes about 40 GB. Lowest UCU version the kit supports: 3.1.12-2B. UCU 2.x is not supported. |
 | **Your retail BATTLETECH install** (Steam or GOG) | The kit copies art from it into your project, on your machine. Tested with GOG and with a Steam install on a second drive. |
 | **.NET SDK 10 or later, .NET 8 runtime and `ilspycmd` 9.0.0.7889** | Install a .NET SDK (10 or later) and the .NET 8 runtime: `ilspycmd` runs only on .NET 8, Mapkit Asset Manager is built for `net10.0`, and a newer runtime alone does not replace .NET 8. `dotnet tool install -g ilspycmd --version 9.0.0.7889`. Setup uses `ilspycmd` to turn UCU's game code into source the Editor compiles, and refuses another version. Setup and Test Map in UCU also use the SDK to build `MapKitLoader` (`assetripper-patches/README.md`). Tested with SDK 11.0.100. |
 | **git** | Only to build Mapkit Asset Manager: the build fetches AssetRipper's source with it (`assetripper-patches/README.md`). Tested with git 2.54.0. |
@@ -113,12 +115,12 @@ You do not need the UCU source code, its `tools/` folder, or any UCU developer s
 ## Setup
 
 1. Install Unity Hub, sign in and activate a licence first (Unity's own instructions: [Managing licenses](https://docs.unity.com/en-us/hub/manage-license)), then
-   install Unity Editor 7000.0.0b1 from the Hub.
-2. Create a new, empty project with Unity 7000.0.0b1 from the command line (Unity makes the project and quits). Name the
+   install Unity Editor 7000.0.0b2 from the Hub.
+2. Create a new, empty project with Unity 7000.0.0b2 from the command line (Unity makes the project and quits). Name the
    project folder after your map mod, for example `<some folder>\mapKit_myMap`, not `Project`:
 
    ```
-   & "$env:ProgramFiles\Unity\Hub\Editor\7000.0.0b1\Editor\Unity.exe" -batchmode -quit -createProject "<your project folder>"
+   & "$env:ProgramFiles\Unity\Hub\Editor\7000.0.0b2\Editor\Unity.exe" -batchmode -quit -createProject "<your project folder>"
    ```
 
    That is the PowerShell form, with Unity Hub's default install folder; use yours if the Editor is elsewhere. The kit was tested with a project
@@ -136,7 +138,7 @@ You do not need the UCU source code, its `tools/` folder, or any UCU developer s
 
    Setup names the project after its folder: Unity Hub lists it under that name, and it is the project's product name.
    Add `-Name "<name>"` to choose another name, and `-Company "<name>"` for the company name (default `UCU Map Kit`).
-   Add `-Unity "<path to Unity.exe>"` if Unity 7000.0.0b1 is not in Unity Hub's default folder. Setup writes its logs and
+   Add `-Unity "<path to Unity.exe>"` if Unity 7000.0.0b2 is not in Unity Hub's default folder. Setup writes its logs and
    the decompiler's output to `mapkit-work` beside your project (`-Work "<folder>"` to choose another). It runs two batch
    Unity sessions and takes a while; it ends with `SETUP OK`, or names the step that failed and stops there.
 5. Open the project in Unity. The first open took at most 16 minutes on the one machine where it was timed. The Console
@@ -467,7 +469,7 @@ You don't need this section to use the kit, but it explains what the menu items 
 
 The kit's `Shaders/` folder holds UCU's recovered BATTLETECH shaders in their URP versions, the ones UCU's Unity 7 line
 draws with, so the game's materials draw in your Editor as they do in UCU. They are copied from a UCU release (currently
-3.0.0-1B), not written for the kit.
+3.1.12-2B), not written for the kit.
 
 Some retail materials use Unity's own built-in shaders, which URP does not draw: Standard, Legacy Particles Additive and
 Additive (Soft), VertexLit (some rocks), and two unlit shaders the terrain-stamp previews use. Extraction points those
@@ -489,9 +491,9 @@ played with.
 - Bundle textures are larger than retail's (one measured bundle: 392.7 MiB of textures against about 76 MB in retail).
 - Contract types other than SimpleBattle and ArenaSkirmish come only from retail layers (**Add Contract Layer…**).
 - Baking a road again after moving it does not give the old band its old terrain texture back (Undo does).
-- Lowest supported UCU version: 3.0.0-1B, the release the kit's render settings and shaders come from. `MapKitLoader` 0.3.0
-  was last loaded in a running game on 3.0.0-3A; against 3.0.0-1B it has been built, not yet played. 0.4.0 has been built against a
-  UCU 3.x install and finds the maps in a package, but has not been loaded in a game yet.
+- Lowest supported UCU version: 3.1.12-2B, the release the kit's render settings and shaders come from. `MapKitLoader` 0.3.0
+  was last loaded in a running game on 3.0.0-3A. 0.4.0 has been built against UCU 3.1.12-2B and finds the maps in a package,
+  but has not been loaded in a game yet.
 - Cloning a map you made with the kit (rather than one of the game's) is not documented or tried.
 - **New Mood…** can start only from a mood already in the project: extract a map of a biome to get that biome's retail moods.
   Copying one was tried on a tundra map only.

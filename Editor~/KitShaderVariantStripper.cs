@@ -1,4 +1,4 @@
-// UCU Map Kit: strips dead shader variants when Build Mod builds a map bundle, under Unity 7000.0.0b1 + URP 17.7 Deferred+.
+// UCU Map Kit: strips dead shader variants when Build Mod builds a map bundle, under Unity 7000.0.0b2 + URP 17.7 Deferred+.
 // This is UCU's Project/Assets/Editor/RetailShaderVariantStripper.cs (the URP branch) pointed at the kit's shader folders and
 // narrowed to the kit's own shaders: the same dead-keyword list, the per-pragma and retail-material tables, the DeferredPlus
 // collapsing and the refusal to empty a pass. The rules and their per-row basis are UCU's (.hermes/reports/d3-visual-fix-38/
