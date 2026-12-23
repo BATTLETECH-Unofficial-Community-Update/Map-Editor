@@ -10,7 +10,8 @@ $MapKitDotnetSdkMin = 10                 # Loader~ and Mapkit Asset Manager targ
 $MapKitPythonPackages = @(               # to extract retail maps: import name, pip name, exact version or ''
     @('UnityPy', 'UnityPy', '1.25.0'), @('numpy', 'numpy', ''), @('imagecodecs', 'imagecodecs', ''),
     @('OpenEXR', 'OpenEXR', ''), @('PIL', 'Pillow', ''))
-$MapKitSetupFreeGB   = 15                # setup alone: game code, packages and the first compile's Library (see doctor.ps1)
+$MapKitSetupFreeGB   = 5                 # setup alone: 1.2 GB measured (project with Library 1.16 GB, work folder 0.04 GB;
+                                         # new-project.ps1 on Unity 7000.0.0b2, 2026-12-23), with room for Unity's temp files
 $MapKitExtractFreeGB = 30                # one retail map: its peak is up to 2.75 times its input (README, Disk space)
 
 function Get-MapKitUnityDefault { Join-Path $env:ProgramFiles "Unity\Hub\Editor\$MapKitUnityVersion\Editor\Unity.exe" }
@@ -113,7 +114,9 @@ function Get-MapKitSetupChecks([string]$Ucu, [string]$Retail, [string]$Unity, [s
     if (-not $Ucu) {
         New-MapKitCheck $g 'UCU install' 'fail' 'no UCU folder given' 'Pass -Ucu "<the folder with UCU''s BattleTech.exe>"'
     } elseif (-not (Test-Path (Join-Path $Ucu 'Managed\Assembly-CSharp.dll'))) {
-        $why = if (Test-Path (Join-Path $Ucu 'BattleTech_Data\Managed\Assembly-CSharp.dll')) { 'that is a retail (Unity 2018) install, not UCU 3.x' } else { 'Managed\Assembly-CSharp.dll is missing beside BattleTech.exe' }
+        $why = if (-not (Test-Path -LiteralPath $Ucu)) { 'the folder does not exist' }
+               elseif (Test-Path (Join-Path $Ucu 'BattleTech_Data\Managed\Assembly-CSharp.dll')) { 'that is a retail (Unity 2018) install, not UCU 3.x' }
+               else { 'Managed\Assembly-CSharp.dll is missing beside BattleTech.exe' }
         New-MapKitCheck $g 'UCU install' 'fail' "$Ucu is not a UCU 3.x install: $why" 'Pass -Ucu with the folder UCU 3.x is installed in (it has Managed\Assembly-CSharp.dll beside BattleTech.exe)'
     } else {
         $pv = Get-MapKitExeVersion (Join-Path $Ucu 'BattleTech.exe')
