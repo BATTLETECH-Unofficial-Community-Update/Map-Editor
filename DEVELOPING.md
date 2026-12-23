@@ -24,8 +24,46 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | `setup/shader-set.tsv` | The kit's HBS shader set (75 rows: path, size, sha256, GUID, shader name, reason). The set is the kit's; sizes, hashes and names are rewritten by the UCU sync. | kit developer |
 | `Shaders/Resources/hbs-shaders/`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/` | UCU's recovered HBS shaders (URP versions), the URP feature shaders and bundle shims, the `BTUrp*.hlsl` includes and the feature computes. Synced from UCU (below), includes pointing at `Packages/com.ucu.mapkit/Shaders/URP/`. | Unity |
 | `UCU-SYNC.tsv` | The UCU commit the synced files came from, and each synced file's size and sha256. | UCU sync |
-| `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/coreclr10/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
+| `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/coreclr10/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none or an older one, and keeps a newer one. The repository holds no built copy (P1c, still true for the repository: the .NET SDK is already required for `ilspycmd`, so an author's build step adds no prerequisite). Players get the author's build: the Build tab's **Release zip** (`ReleaseZip.cs`) puts it beside the map ([Shipping MapKitLoader](#shipping-mapkitloader)). | setup, Test map |
+| `LoaderCheck~/` | A developer's check that a built `MapKitLoader.dll` resolves every type and member it uses in a UCU install (System.Reflection.Metadata; loads nothing): `dotnet run -c Release --project LoaderCheck~ -- <MapKitLoader.dll> <UCU install>`. Keep its `Reflected` list in step with the loader's `AccessTools`/`Field` calls. | kit developer |
 | `assetripper-patches/` | Mapkit Asset Manager: AssetRipper 1.3.14 plus the kit's patches (stable GUIDs). Built by the user; the kit makes no network call. | user, once |
+
+## Shipping MapKitLoader
+
+Every kit map needs the `MapKitLoader` mod, and only one copy may run. Until kit 0.5.0 an author's map folder did not hold
+it, so a player who downloaded a map had no loader unless the author handed one over.
+
+**What ModTek 5 does with several copies** (ModTek `ModDefsDatabase.InitModsLoop`, `LoadOrder.SortPaths`): it searches
+`Mods` recursively for `mod.json` (`SearchModsInSubDirectories`, on by default), sorts the paths by depth and then
+ordinally, keeps the first mod of each name and marks every later one `{duplicate n}`, disabled, with a load failure. So
+`Mods\MapKitLoader` always wins over a copy nested in a map's folder; among copies at the same depth the first by folder
+name wins, whatever its version.
+
+| Option | For | Against | State |
+|---|---|---|---|
+| **Release zip**: Build tab, *Release zip* writes `MapKitOutput/_release/<mod>.zip` with `<mod>/`, `MapKitLoader/` (the project's build: `.dll` and `mod.json`) and `INSTALL.txt` | One download; nothing else changes; works with every UCU 3.x | Unzipping can replace a newer installed loader with an older one: Windows asks first, `INSTALL.txt` says to keep the newer, and loader 0.5.0+ logs it (below) | **Done** (`ReleaseZip.cs`) |
+| Loader inside each map's folder (`Mods/<map>/MapKitLoader/`) | Unzip needs no care | Every map after the first adds a failed duplicate to the player's mod list; the copy that runs is the first by map name, not the newest; never seen when `SearchModsInSubDirectories` is off | Rejected |
+| Versioned folder names (`Mods/MapKitLoader-0.5.0/`) | Copies never overwrite each other | Ordinal order runs the oldest (and `0.10` sorts before `0.9`); duplicates still listed as failures | Rejected |
+| A built loader on the kit's release page, built by the kit developer against `$MapKitUcuRelease` | Players get it from one place; authors need no SDK for it | A binary per kit release to build and check; changes P1c; authors still need the SDK for setup | Not done: Sam's decision |
+| **UCU installs `MapKitLoader`** with mod support, as it installs ModTek | Always present, always one copy, updated with UCU, so maps ship without it | Needs a change in UCU, and a UCU release per loader change | Proposal for UCU (not this repository) |
+
+**Loader 0.5.0 makes a mismatch visible.** Build Mod and Map package write `"MapKitLoaderVersion"` (the kit's
+`Loader~/mod.json` version) into the mod's `mod.json`. At start the loader logs its own version
+(`MAPKIT_LOADER`), every other `MapKitLoader` it finds under `Mods` (`MAPKIT_LOADER_OTHER`), a newer one that ModTek
+passed over (`MAPKIT_LOADER_OLDER`, with what to delete), and each mod built for a newer loader than itself
+(`MAPKIT_NEEDS_NEWER_LOADER`). Loaders before 0.5.0 ignore the field. Test Map keeps an installed loader that is newer than
+the kit's, and builds one only when the installed one is missing or older.
+
+**Is a loader built against one UCU 3.x build safe on another?** It binds by name and signature, on first use, to 124
+types and members in `Assembly-CSharp`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule`, `Newtonsoft.Json`
+(13.0.0.0) and ModTek's `0Harmony` (2.16.1.0 or later), plus 12 game members it reaches by name. Evidence, 2026-12-23:
+`LoaderCheck~` resolved all of them in UCU 3.1.10-2B, the only 3.x install on the test machine, and the game members also in
+retail BATTLETECH's own `Assembly-CSharp` (only its older Newtonsoft failed), so the loader uses HBS's long-standing API, not
+UCU's additions. In UCU's source, the 12 files that define that API changed between `v3.0.0-1B` and `v3.1.12-2B` only in
+`MoodController.cs` (23 lines added, none removed). The check finds a real gap: run on Abilifier's DLL against retail it
+reported the field UCU's build adds. So a build from any UCU 3.x release is expected to run on the others up to 3.1.12-2B;
+not shown by running one build in another release's game. Run `LoaderCheck~` against each new UCU release (and add the
+release to `setup/ucu-releases.tsv`); a Unity engine or .NET major change is the likeliest break.
 
 ## Add-ons
 

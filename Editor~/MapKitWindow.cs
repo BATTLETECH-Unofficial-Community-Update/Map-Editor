@@ -3,7 +3,8 @@
 // - Check: runs MapCheck on the open map and lists each entry with a severity icon and word, a plain sentence, the object,
 //   a Select button and, where the kit can repair it, a Fix button (one Undo step, then the check runs again); HBS's own
 //   message is the tooltip. The summary says when the scene has unsaved changes (a Fix makes some), which Build Mod refuses.
-// - Build: the UCU install folder (per machine) and Test map in UCU (TestMap.cs). The kit bakes no lighting: the game lights
+// - Build: the UCU install folder (per machine), Test map in UCU (TestMap.cs), Map package (MapPackage.cs) and the release zip
+//   (ReleaseZip.cs: a built map or package with MapKitLoader, for players). The kit bakes no lighting: the game lights
 //   a map at runtime from its mood (map-kit-u7 D1), and a retail map keeps its own lighting data.
 // The window holds no map state: it reads and writes the open scene. Buttons take keyboard focus (Tab) and activate with
 // Enter or Space; the window and each action have a menu item, which the Shortcut Manager lists for a key binding.
@@ -130,10 +131,13 @@ namespace UCU.MapKit
         string[] builtMaps = new string[0];
         readonly List<string> packed = new List<string>();
         string packageName = "", packageStatus = "";
+        string[] releasable = new string[0];
+        int releaseIndex;
+        string releaseStatus = "";
 
         void BuildGUI()
         {
-            if (Event.current.type == EventType.Layout) builtMaps = MapPackage.BuiltMaps();
+            if (Event.current.type == EventType.Layout) { builtMaps = MapPackage.BuiltMaps(); releasable = ReleaseZip.Releasable(); }
             buildScroll = EditorGUILayout.BeginScrollView(buildScroll);
             EditorGUIUtility.labelWidth = 150f;
 
@@ -178,6 +182,20 @@ namespace UCU.MapKit
                 try { packageStatus = $"Built {MapPackage.Build(packageName, packed.Where(builtMaps.Contains).ToList())}. Copy that folder into UCU's Mods folder."; }
                 catch (System.Exception e) when (e is System.InvalidOperationException || e is IOException || e is System.UnauthorizedAccessException) { packageStatus = "Not built: " + e.Message; }
             if (packageStatus.Length > 0) EditorGUILayout.HelpBox(packageStatus, MessageType.None);
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Release zip", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField($"One zip for players: a map or package you built, with the {BuildMod.LoaderMod} it needs and an INSTALL.txt. They unzip it into UCU's Mods folder.", EditorStyles.wordWrappedMiniLabel);
+            if (releasable.Length == 0) EditorGUILayout.LabelField(" ", "Nothing built yet: run Build Mod or Build package first.", EditorStyles.miniLabel);
+            else
+            {
+                releaseIndex = Mathf.Clamp(releaseIndex, 0, releasable.Length - 1);
+                releaseIndex = EditorGUILayout.Popup(new GUIContent("Map or package", "A folder in MapKitOutput that Build Mod or Build package made. The zip holds it as it was last built."), releaseIndex, releasable);
+                if (GUILayout.Button("Make release zip"))
+                    try { releaseStatus = $"Wrote {ReleaseZip.Build(releasable[releaseIndex])}."; }
+                    catch (System.Exception e) when (e is System.InvalidOperationException || e is IOException || e is System.UnauthorizedAccessException) { releaseStatus = "Not made: " + e.Message; }
+            }
+            if (releaseStatus.Length > 0) EditorGUILayout.HelpBox(releaseStatus, MessageType.None);
             EditorGUILayout.EndScrollView();
         }
 

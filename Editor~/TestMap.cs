@@ -155,12 +155,13 @@ namespace UCU.MapKit
             return m.Success ? m.Groups[1].Value : null;
         }
 
-        // One MapKitLoader serves every kit map. When it is missing it is built from the kit's Loader~ source against
-        // this install's game code and ModTek's Harmony (the README's dotnet command), outside the package, then copied in.
+        // One MapKitLoader serves every kit map. When it is missing or older than the kit's, it is built from the kit's Loader~ source
+        // against this install's game code and ModTek's Harmony (the README's dotnet command), outside the package, then copied in.
+        // A newer one (from a map's release zip, or a newer kit) is kept: it reads every map an older one does.
         static string InstallLoader(string install)
         {
             var target = Path.Combine(install, "Mods", BuildMod.LoaderMod);
-            // An older loader has no -ucuMap, so the same version in source and install is the test, not the DLL alone.
+            // An older loader lacks what this kit's maps and Test Map use (-ucuMap, packages), so the version is the test, not the DLL alone.
             var installedVersion = LoaderVersion(Path.Combine(target, "mod.json"));
             // The kit's scripts run from the copy in Assets/MapKit/Editor (map-kit-u7 D2), so Loader~ is found in the installed
             // package, not beside this script.
@@ -168,8 +169,9 @@ namespace UCU.MapKit
             var src = Path.Combine(root, "Loader~");
             if (!File.Exists(Path.Combine(src, BuildMod.LoaderMod + ".csproj")))
                 throw new InvalidOperationException($"The kit's loader source is not at {src}.");
-            if (File.Exists(Path.Combine(target, BuildMod.LoaderMod + ".dll")) && installedVersion != null && installedVersion == LoaderVersion(Path.Combine(src, "mod.json")))
-                return $"already installed in {target}";
+            var kitVersion = LoaderVersion(Path.Combine(src, "mod.json"));
+            if (File.Exists(Path.Combine(target, BuildMod.LoaderMod + ".dll")) && installedVersion != null && ReleaseZip.CompareVersions(installedVersion, kitVersion) >= 0)
+                return installedVersion == kitVersion ? $"{installedVersion} already installed in {target}" : $"kept the installed {installedVersion}, newer than this kit's {kitVersion}, in {target}";
             var work = Path.Combine(Path.GetDirectoryName(Application.dataPath), "MapKitOutput", "_loader");
             if (Directory.Exists(work)) Directory.Delete(work, true);
             var srcCopy = Path.Combine(work, "src");

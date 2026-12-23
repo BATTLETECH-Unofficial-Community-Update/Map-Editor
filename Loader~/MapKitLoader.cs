@@ -38,8 +38,10 @@ namespace MapKitLoader
     public static class Entry
     {
         public const string FileName = "mapkit-map.json";
+        public const string ModName = "MapKitLoader";
         static string logPath;
         internal static string modsDir;
+        internal static Version version;
 
         public static void Init(string directory, string settingsJSON)
         {
@@ -47,6 +49,9 @@ namespace MapKitLoader
             logPath = Path.Combine(own, "MapKitLoader.log");
             modsDir = Path.GetDirectoryName(own);
             try { File.WriteAllText(logPath, ""); } catch { }
+            version = ModVersion(Path.Combine(own, "mod.json"));
+            Log("MAPKIT_LOADER version=" + version + " at " + own);
+            try { OtherCopies(own); } catch (Exception e) { Log("MAPKIT_LOADER_SCAN_ERROR " + e.Message); }
             try
             {
                 var harmony = new Harmony("ucu.mapkit.loader");
@@ -66,6 +71,52 @@ namespace MapKitLoader
             catch (Exception e) { Log("PATCH_ERROR " + e); }
         }
 
+        // "Version" of a mod.json, or 0.0 when it has none.
+        internal static Version ModVersion(string modJson)
+        {
+            try
+            {
+                var token = File.Exists(modJson) ? Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(modJson))["Version"] : null;
+                if (token != null && Version.TryParse((string)token, out var v)) return v;
+            }
+            catch (Exception e) { Log("MAPKIT_STATE_ERROR " + modJson + ": " + e.Message); }
+            return new Version(0, 0);
+        }
+
+        // Several maps can each bring a MapKitLoader. ModTek loads one mod per name: the copy nearest the Mods folder, then the
+        // first by path (ModTek LoadOrder.SortPaths), whatever its version, and marks the others duplicates. So this copy says
+        // which others it found, and when one is newer, what to delete.
+        static void OtherCopies(string own)
+        {
+            foreach (var modJson in Directory.EnumerateFiles(modsDir, "mod.json", SearchOption.AllDirectories))
+            {
+                var dir = Path.GetDirectoryName(modJson);
+                if (string.Equals(Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar), own, StringComparison.OrdinalIgnoreCase)) continue;
+                string name = null;
+                try { name = (string)Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(modJson))["Name"]; } catch { }
+                if (name != ModName) continue;
+                var other = ModVersion(modJson);
+                Log("MAPKIT_LOADER_OTHER version=" + other + " at " + dir + " (ModTek loads only one MapKitLoader: this one)");
+                if (other > version)
+                    Log("MAPKIT_LOADER_OLDER this MapKitLoader " + version + " runs, but " + other + " at " + dir + " is newer: ModTek picks the copy nearest " +
+                        "the Mods folder, then the first by name. Put the newer one in Mods\\" + ModName + " and delete the others.");
+            }
+        }
+
+        // Build Mod writes the MapKitLoader version the map was built with into its mod.json (MapKitLoaderVersion, kit 0.5.0 on).
+        static void CheckBuiltFor(string dir)
+        {
+            try
+            {
+                var path = Path.Combine(dir, "mod.json");
+                var token = File.Exists(path) ? Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path))["MapKitLoaderVersion"] : null;
+                if (token != null && Version.TryParse((string)token, out var wants) && wants > version)
+                    Log("MAPKIT_NEEDS_NEWER_LOADER " + dir + " was built for MapKitLoader " + wants + "; this is " + version +
+                        ". Its maps load, but what it needs from the newer loader may not work: install the MapKitLoader that came with it.");
+            }
+            catch (Exception e) { Log("MAPKIT_STATE_ERROR " + dir + ": " + e.Message); }
+        }
+
         /// <summary>Set to 1 by the kit's Test map on the UCU process it starts.</summary>
         public const string TestMapVariable = "UCU_MAPKIT_TESTMAP";
 
@@ -80,6 +131,7 @@ namespace MapKitLoader
             int found = 0, installed = 0;
             foreach (var dir in dirs)
             {
+                if (Files(dir, FileName).Any()) CheckBuiltFor(dir);
                 foreach (var file in Files(dir, FileName))
                 {
                     found++;

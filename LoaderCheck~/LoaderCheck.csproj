@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- MapKitLoader API check: does a built MapKitLoader.dll find, in a UCU player's game code, every type and member it was
+       compiled against? A kit developer runs it on each UCU release (DEVELOPING.md, Shipping MapKitLoader; the command is there).
+       Reads both files with System.Reflection.Metadata; loads and runs neither. Not part of the loader mod. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

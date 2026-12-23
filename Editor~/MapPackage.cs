@@ -55,6 +55,7 @@ namespace UCU.MapKit
                 Description = $"UCU Map Kit maps: {string.Join(", ", maps)}. Needs the {BuildMod.LoaderMod} mod.",
                 DependsOn = built.Values.SelectMany(m => m["DependsOn"].Values<string>()).Distinct().ToArray(),
                 Manifest = entries.ToArray(),
+                MapKitLoaderVersion = ReleaseZip.KitLoaderVersion(),
             };
             File.WriteAllText(Path.Combine(target, "mod.json"), JsonUtility.ToJson(mod, true));
             Debug.Log($"UCU Map Kit: {maps.Count} maps bundled in {target}. Copy that folder into <UCU>/Mods/, and take the same maps' own folders out of it.");

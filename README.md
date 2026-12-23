@@ -440,13 +440,24 @@ once, and the drop does not set it off.
 **Nothing is baked.** The game lights a kit map at runtime from its mood, as UCU's Unity 7 player lights every map, and a
 retail map keeps its own lighting data.
 
+### Release zip: what you give players
+
+A player needs your map **and** `MapKitLoader`. In the Map Kit window's *Build* tab, under **Release zip**, pick a map you
+built (or a package) and press **Make release zip**. It writes `MapKitOutput/_release/<map id>.zip` holding two folders,
+`<map id>/` as Build Mod made it and `MapKitLoader/` (your project's build of the loader), and `INSTALL.txt`, which tells the
+player to unzip it into `<UCU>/Mods` and, if they already have a `MapKitLoader`, to keep the newer one (the `Version` line in
+its `mod.json`). Only one copy of `MapKitLoader` runs: UCU's mod loader runs the one nearest the `Mods` folder and lists any
+other as a failed duplicate, which is why the loader is not put inside the map's own folder. The zip needs the loader built
+in your project (setup builds it; **Test map in UCU** builds it again when the kit's is newer). `MapKitLoader` 0.5.0 and later
+log, in `MapKitLoader.log`, any other copy they find and any map built for a newer loader than the one running.
+
 ### Map package
 
 A package is one mod with several maps. Run Build Mod on each map. Then, in the Map Kit window's *Build* tab, tick the maps under
 **Map package**, type a name and press **Build package**. It bundles the maps as they were last built, so run Build Mod again after a change.
 
-The package is `MapKitOutput/<name>/`: copy that folder into `<UCU>/Mods/`. It needs `MapKitLoader` 0.4.0 or later; an older one
-does not see the maps in it. **Test Map in UCU** replaces an older loader, or build it again as [below](#test-in-ucu). Don't keep a map's own
+The package is `MapKitOutput/<name>/`: copy that folder into `<UCU>/Mods/`, or make a [release zip](#release-zip-what-you-give-players)
+of it. It needs `MapKitLoader` 0.4.0 or later; an older one does not see the maps in it. **Test Map in UCU** replaces an older loader, or build it again as [below](#test-in-ucu). Don't keep a map's own
 mod folder (which Test Map installs) beside a package that holds the same map.
 
 | In the folder | What it is |
@@ -474,7 +485,9 @@ By hand:
    layer to `MapKitLoader.log` in its own folder; if one map's `mapkit-map.json` is broken, the log says so, and the other
    maps still load. The kit ships its source (`Loader~`), not a built copy. Setup built it into your project's
    `MapKitOutput/_loader/MapKitLoader` folder (`MapKitLoader.dll`, its `.pdb` and `mod.json`): that folder is the mod, so copy it.
-   Test Map in UCU builds and copies it for you. For another UCU install, build it again from `Loader~` with the .NET SDK:
+   Test Map in UCU builds and copies it for you, and keeps an installed one that is newer than the kit's. A build from one UCU
+   3.x release is expected to run on the others ([DEVELOPING.md](DEVELOPING.md#shipping-mapkitloader) says how that was
+   checked). To build it again from `Loader~` with the .NET SDK:
 
    ```
    dotnet build -c Release "-p:ManagedDir=<UCU>\Managed" "-p:HarmonyDll=<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll" -o "<somewhere outside the kit>\MapKitLoader"
@@ -548,7 +561,8 @@ played with.
 - Baking a road again after moving it does not give the old band its old terrain texture back (Undo does).
 - Lowest supported UCU version: 3.1.12-2B, the release the kit's render settings and shaders come from. `MapKitLoader` 0.3.0
   was last loaded in a running game on 3.0.0-3A. 0.4.0 has been built against UCU 3.1.12-2B and finds the maps in a package,
-  but has not been loaded in a game yet.
+  but has not been loaded in a game yet. 0.5.0 has been built against UCU 3.1.10-2B and its new log lines tried outside the
+  game; it has not been loaded in a game.
 - Cloning a map you made with the kit (rather than one of the game's) is not documented or tried.
 - **New Mood…** can start only from a mood already in the project: extract a map of a biome to get that biome's retail moods.
   Copying one was tried on a tundra map only.

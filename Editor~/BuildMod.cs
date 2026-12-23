@@ -58,6 +58,9 @@ namespace UCU.MapKit
         public ModManifestEntry[] Manifest;
         // Unity 7 line marker: the Unity 7 MapKitLoader skips a map without it (Unity 6 kit maps do not load in Unity 7 players).
         public int MapKitUnity = 7;
+        // The MapKitLoader version of the kit that built the mod (Loader~/mod.json). MapKitLoader 0.5.0 and later log when a mod was
+        // built for a newer loader than the one running (ReleaseZip.cs, DEVELOPING.md Shipping MapKitLoader).
+        public string MapKitLoaderVersion;
     }
 
     public class BuildModResult
@@ -182,6 +185,7 @@ namespace UCU.MapKit
                     Description = $"UCU Map Kit map \"{rows.displayName}\". Needs the {LoaderMod} mod.",
                     DependsOn = new[] { LoaderMod },
                     Manifest = entries.ToArray(),
+                    MapKitLoaderVersion = ReleaseZip.KitLoaderVersion(),
                 };
                 foreach (var addOn in AddOnSteps) addOn(r.outputDir, mod);
                 File.WriteAllText(Path.Combine(r.outputDir, "mod.json"), JsonUtility.ToJson(mod, true));
@@ -190,7 +194,7 @@ namespace UCU.MapKit
 
                 r.files = Directory.GetFiles(r.outputDir, "*", SearchOption.AllDirectories)
                     .Select(p => p.Substring(r.outputDir.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToList();
-                Debug.Log($"UCU Map Kit: Build Mod wrote {r.files.Count} files to {r.outputDir}. Copy that folder into <UCU>/Mods/.");
+                Debug.Log($"UCU Map Kit: Build Mod wrote {r.files.Count} files to {r.outputDir}. Copy that folder into <UCU>/Mods/, with {LoaderMod}; or make a release zip that holds both (Map Kit window, Build tab).");
             }
             catch (Exception e)
             {

@@ -26,6 +26,11 @@ developed.
 
 ### Added
 
+- **Release zip** in the Map Kit window's *Build* tab: a built map or package together with `MapKitLoader` and an
+  `INSTALL.txt`, in one zip a player unpacks into `Mods`. Before, a player who downloaded a map had no loader unless the
+  author handed one over. **`MapKitLoader` 0.5.0** logs other copies of itself it finds under `Mods` and any map built for
+  a newer loader (Build Mod now writes `MapKitLoaderVersion` into `mod.json`), and **Test Map in UCU** no longer replaces an
+  installed loader that is newer than the kit's.
 - **A doctor, one-command setup and an update path.** `setup/doctor.ps1` checks the computer against the Prerequisites
   (Unity 7000.0.0b2, the UCU install and which release it is, ModTek 5, the retail install, the .NET SDK and .NET 8
   runtime, `ilspycmd`, Python and the pip packages for extraction, `git`, `ffmpeg`, disk space and long paths) and prints
