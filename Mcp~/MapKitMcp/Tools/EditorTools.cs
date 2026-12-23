@@ -46,7 +46,7 @@ public sealed class EditorTools(BridgeClient bridge)
 
     [McpServerTool(Name = "list_objects", Title = "List placeable objects", ReadOnly = true, OpenWorld = false, UseStructuredContent = true)]
     [Description("Lists the Objects palette's entries (the prefabs the kit extracted from retail maps): prefab path (for place_object), name and kind.")]
-    public Task<JsonElement> ListObjects([Description("All, Rocks, Structures, Water, Decals or Lights.")] string kind = "All",
+    public Task<JsonElement> ListObjects([Description("All, Rocks, Structures, Water, Decals, Lights or Groups (a saved group of objects).")] string kind = "All",
         [Description("Only entries whose name or path contains this text (case ignored).")] string? filter = null,
         [Description("The most entries to return.")] int max = 50,
         IProgress<ProgressNotificationValue>? progress = null, CancellationToken ct = default) =>

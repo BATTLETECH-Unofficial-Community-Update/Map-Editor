@@ -188,12 +188,12 @@ namespace UCU.MapKit
             var filter = (string)a["filter"];
             int max = Math.Max(1, Math.Min(1000, (int?)a["max"] ?? 50));
             var all = ObjectPalette.LoadEntries();
-            var hits = all.Where(e => kind == ObjectKind.All || ObjectPalette.KindOf(e.container) == kind)
+            var hits = all.Where(e => kind == ObjectKind.All || e.kind == kind)
                 .Where(e => string.IsNullOrEmpty(filter) || (e.name ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0 || (e.path ?? "").IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             return new JObject
             {
                 ["total"] = hits.Count, ["library"] = all.Count,
-                ["entries"] = new JArray(hits.Take(max).Select(e => new JObject { ["prefab"] = e.path, ["name"] = e.name, ["kind"] = ObjectPalette.KindOf(e.container).ToString() })),
+                ["entries"] = new JArray(hits.Take(max).Select(e => new JObject { ["prefab"] = e.path, ["name"] = e.name, ["kind"] = e.kind.ToString() })),
                 ["note"] = all.Count == 0 ? "The Objects palette is empty: extract a retail map, or run UCU Map Kit > Objects… > Build library." : null,
             };
         }
