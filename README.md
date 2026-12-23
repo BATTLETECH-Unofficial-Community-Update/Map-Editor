@@ -59,6 +59,7 @@ The UCU team that publishes MapKit does not have experience in 3D level design o
 | [Your first map, step by step](Documentation~/walkthrough.md) | You are new to the kit or to Unity. It walks you from an empty project to a contract played on your own map, in two guides: make a new map, or clone a retail map. |
 | [Map Atlas](Documentation~/atlas.html) | You want to pick a retail map to clone or study. It lists every map the game ships, filterable by biome, kind, content pack and contract type, with each map's playable area and the contracts it supports. Download it and open it in a browser. |
 | [Mission layouts, foliage and building cover](Documentation~/mission-layouts.md) | You want presets of spawns, patrols and trigger zones for missions on your map, ground plants, or buildings of your own that give cover. |
+| [The Map Kit for AI assistants](Documentation~/mcp.md) | You want Claude Desktop, Claude Code or another MCP client to check your setup, layouts and contracts, read the logs for your map, start UCU on it, and, with the optional Editor bridge, edit and build the open map for you. |
 | This README | Prerequisites, setup, the menu items and the editing tools, building the mod and testing it in UCU. |
 | [DEVELOPING.md](DEVELOPING.md) | You work on the kit itself. |
 
@@ -236,7 +237,8 @@ supply the art (biomes, terrain textures, moods, objects) your own maps use.
 1. Build Mapkit Asset Manager once:
    `powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\assetripper-patches\build.ps1" -Src "<a work folder>" -Out "<a tool folder>"`
    (needs `git`, and internet once for the source and the NuGet packages). The kit itself makes no network call and does
-   not build it for you. AssetRipper is GPL-3.0; the kit runs it as a separate program and never links it.
+   not build it for you. (The one listener it has, the optional [AI assistant bridge](Documentation~/mcp.md#security), is
+   off until you turn it on and accepts connections from this computer only, on `127.0.0.1`.) AssetRipper is GPL-3.0; the kit runs it as a separate program and never links it.
 2. **UCU Map Kit → Setup → Extract Retail Maps…**: check the retail BATTLETECH folder (setup filled it in; **Find my
    install** or **Browse** to change it), choose `<tool folder>\AssetRipper.CLI.dll`, press **List the retail maps**, tick
    the maps you want (each shows its peak disk need), press **Extract**. The maps are done one at a time; each scene

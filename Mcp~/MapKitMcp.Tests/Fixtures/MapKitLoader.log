@@ -1,0 +1,12 @@
+PATCH installed MetadataDatabase.Init postfix; mods folder C:\UCU\Mods
+TESTMAP first-run notices skipped for this session (UCU_MAPKIT_TESTMAP=1)
+LAUNCH -ucuMap mapKit_test
+MAPKIT_ROW Map id=mapKit_test name="Test" path=Assets/MapKitMaps/mapKit_test/mapKit_test.unity biome=tundraFrozen
+MAPKIT_ROW EncounterLayer id=mapKit_test.l1 name=SimpleBattle friendly="Simple Battle"
+MAPKIT_ROW EncounterLayer id=mapKit_test.l2 name=ArenaSkirmish friendly="Arena"
+MAPKIT_READBACK map=mapKit_test path=Assets/MapKitMaps/mapKit_test/mapKit_test.unity layers=2
+MAPKIT_ROW Map id=mapKit_test_two name="Other" path=x biome=desertParched
+MAPKIT_SKIP C:\UCU\Mods\old\mapkit-map.json: built with the Unity 6 kit
+MAPKIT_DONE files=3 installed=2
+LAUNCH pressed Skirmish_Singleplayer; 40 maps listed, Test among them
+LAUNCH_STOP gave up after 60 s waiting for the lobby; the loader leaves the game where it is

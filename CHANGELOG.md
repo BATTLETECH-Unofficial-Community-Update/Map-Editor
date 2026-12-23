@@ -52,6 +52,17 @@ developed.
 - **Built-in shaders replaced.** Retail materials on Unity's built-in Standard, Legacy Particles Additive and Additive
   (Soft), VertexLit and two unlit shaders now draw with UCU's URP replacements instead of Unity's pink error shader.
   `import_closure.py bind shaders` updates a project extracted before them.
+- **An MCP server for AI assistants** (`Mcp~/`, [Documentation~/mcp.md](Documentation~/mcp.md)): Claude Desktop, Claude
+  Code or another MCP client can check the machine and project, list maps, built mods and installed mods, read, check,
+  save and send mission layouts (with the kit's backups and Map Check's own messages), list the scenario modules
+  MissionControl would load, check facility maps and contract overrides, start UCU on a map, and read `MapKitLoader.log`
+  and MissionControl's log for one map. It needs the .NET 10 SDK the kit already asks for, and Unity can be closed.
+  Typed tools only: none runs code or a shell command.
+- **AI Assistant Bridge** (**UCU Map Kit → AI Assistant Bridge → Turn On**): lets the MCP server describe the open map,
+  run Map Check and its fixes, move lances, resize the play area, place objects, and run Build Mod and Test Map in UCU,
+  each change one Undo step. It is off until you turn it on, listens on `127.0.0.1` only and needs a token that each Unity
+  session makes anew. This is the kit's first listener: the kit still makes no outgoing network call and sends nothing
+  anywhere.
 - **Build Mod compiles only the effect-shader variants a map uses.** It reads which effect keywords the map's own
   materials enable and leaves the rest out of the bundle, which keeps a first build from running past an hour.
 

@@ -1,0 +1,17 @@
+// Test module: sends a lance along a patrol.
+{
+  "Key": "PatrolRoute",
+  "Parameters": {
+    "LanceSpawnerGuid": null, // Required. "@spawns/<id>"
+    "Patrol": null,           // Required. "@patrols/<id>"
+    "Sprint": false
+  },
+  "Triggers": [
+    {
+      "Name": "Trigger_PatrolRoute_${Patrol}",
+      "TriggerOn": "OnLanceSpawned",
+      "Conditionals": [{ "Type": "ObjectInvolved", "InvolvedObjectGuid": "$LanceSpawnerGuid" }],
+      "Results": [{ "Type": "SetAIPatrolRoute", "UnitTypeGuid": "$LanceSpawnerGuid", "RouteGuid": "$Patrol", "ShouldSprint": "$Sprint" }]
+    }
+  ]
+}

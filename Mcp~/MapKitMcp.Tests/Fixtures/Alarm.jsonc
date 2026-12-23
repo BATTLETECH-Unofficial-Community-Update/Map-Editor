@@ -1,0 +1,16 @@
+// Test module: an alarm on a zone, then a delay.
+{
+  "Key": "Alarm",
+  "Parameters": {
+    "Zone": null, // Required. "@zones/<id>"
+    "Rounds": 2
+  },
+  "Chunks": [
+    { "Name": "Chunk_Alarm", "Type": "Chunk", "SubType": "Container", "Guid": "@self/chunk", "Children": [] }
+  ],
+  "Triggers": [
+    { "Name": "Trigger_Alarm", "TriggerOn": "OnRegionEntered",
+      "Conditionals": [{ "Type": "Region", "RegionGuid": "$Zone" }],
+      "Results": [{ "Type": "Delay", "Name": "wait", "Rounds": "$Rounds" }] }
+  ]
+}

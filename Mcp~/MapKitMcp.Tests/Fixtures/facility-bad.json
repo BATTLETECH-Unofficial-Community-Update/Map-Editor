@@ -1,0 +1,13 @@
+{
+  "Id": "broken",
+  "MapID": "mapKit_test",
+  "Nodes": [
+    { "Id": "a", "Service": "coolant", "OverheatRounds": 2, "WhenUnsupplied": "Shutdown" },
+    { "Id": "a", "JamRadiusMeters": 50, "FireRounds": 0 },
+    { "Id": "b", "WhenUnsupplied": "Explode" }
+  ],
+  "Links": [ { "Id": "l", "From": "a", "To": "nowhere" } ],
+  "Sabotage": [ { "Id": "s", "NodeId": "b", "Rounds": 0 } ],
+  "Lights": [ { "Id": "dark" } ],
+  "IffWindows": [ { "LanceSpawnerGuids": [], "Rounds": 0 } ]
+}

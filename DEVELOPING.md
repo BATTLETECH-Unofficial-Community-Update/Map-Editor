@@ -21,6 +21,8 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | `UCU-SYNC.tsv` | The UCU commit the synced files came from, and each synced file's size and sha256. | UCU sync |
 | `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/coreclr10/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none. No built copy is shipped (P1c: the .NET SDK is already required for `ilspycmd`, so a build step adds no prerequisite and the source stays the only copy). | setup, Test map |
 | `assetripper-patches/` | Mapkit Asset Manager: AssetRipper 1.3.14 plus the kit's patches (stable GUIDs). Built by the user; the kit makes no network call. | user, once |
+| `Mcp~/` | The MCP server for AI assistants (`MapKitMcp`, .NET 10, the official `ModelContextProtocol` SDK), its tests (`MapKitMcp.Tests`, `dotnet test`, no Unity or UCU install) and `install.ps1`, which builds it and prints the client settings. `Core/MissionLayoutFile.cs` mirrors `Editor~/MissionLayout.cs`: change them together. [Documentation~/mcp.md](Documentation~/mcp.md). | user, once |
+| `Editor~/McpBridge.cs`, `Editor~/McpBridgeCommands.cs` | The AI assistant bridge: a loopback listener, off until its menu item turns it on, token-protected, running each typed command on the main thread as one Undo step. Copied into `Assets/MapKit/Editor` with the rest of `Editor~`. | Unity |
 
 ## Add-ons
 
@@ -59,6 +61,8 @@ The kit's developer tooling that needs a UCU checkout (batch and Hera helpers, t
 
 ## Driving a kit Editor from an agent
 
+- The MCP server (`Mcp~/`) and its bridge are for modders' assistants. The harness keeps using Hera; the bridge has no
+  command that runs code, so it cannot stand in for `hera-call.ps1`.
 - The Hera connector is a harness step, not part of the kit: `py -3 tools/build-probe/add-hera-connector.py <project>`
   adds it at the main project's pin. Add it only after setup's compile gate: the connector depends on
   `com.unity.nuget.newtonsoft-json`, and that dependency hid the kit's own missing Newtonsoft package until P1b's

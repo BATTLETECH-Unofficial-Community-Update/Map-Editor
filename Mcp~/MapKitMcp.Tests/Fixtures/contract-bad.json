@@ -1,0 +1,13 @@
+{
+  "ID": "mapKit_test_SimpleBattle_Broken",
+  "contractTypeID": "SimpleBattle",
+  "requirementList": [ { "Scope": "Map", "RequirementTags": { "items": [ "mapKit_test" ] } } ],
+  "MissionControl": {
+    "MissionLayout": "standard",
+    "ScenarioModules": [
+      { "Module": "PatrolRoute", "With": { "LanceSpawnerGuid": "@spawns/nobody", "Patrol": "@patrols/perimeter", "Speed": 3 } },
+      { "Module": "Teleporter" },
+      { "Module": "Alarm" }
+    ]
+  }
+}
