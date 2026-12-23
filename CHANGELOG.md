@@ -26,6 +26,17 @@ developed.
 
 ### Added
 
+- **Scenario modules are a form** in Mission Layouts: **Add module** lists the modules of the UCU install set in the
+  *Build* tab, each parameter is a typed field with the module's own notes, required ones are marked, and spawns,
+  patrols and zones are picked from the layout. **Edit as JSON** keeps the text. The file format is unchanged. With a
+  module list to check against, Map Check names an unknown module, an unknown or missing parameter, and two modules with
+  one id.
+- **New Contract…**: a contract for one encounter layer, with its name and descriptions, the retail contract it starts
+  from, a mission layout and scenario modules (MissionControl's `MissionControl` block). Build Mod writes and packs it
+  with the kit's other contracts. Map Check checks its layer, layout and modules.
+- **Add Contract Layer…** and **Add Ambush** name the retail maps that have the layer they need when no extracted map
+  has one, from the game's own map list, smallest extraction first. Add Contract Layer can open Extract Retail Maps with
+  that map ticked.
 - **Release zip** in the Map Kit window's *Build* tab: a built map or package together with `MapKitLoader` and an
   `INSTALL.txt`, in one zip a player unpacks into `Mods`. Before, a player who downloaded a map had no loader unless the
   author handed one over. **`MapKitLoader` 0.5.0** logs other copies of itself it finds under `Mods` and any map built for

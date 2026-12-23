@@ -14,16 +14,30 @@ A contract picks a layout by its id and adds scenario modules that use it. [Miss
    - A **lance spawn** moves one of the map's lance spawners to a new place and facing. Use spawners of one encounter layer in a layout, because a contract only has its own.
    - A **patrol** is a route of at least two points: round and round (*Circuit*), back and forth (*PingPong*) or once (*OneWay*).
    - A **zone** is an area modules can watch, such as a gate or a pickup point. Tick **Visible** to show it to the player.
-4. List **Scenario modules** if every mission with this layout should have them. They refer to the layout's items as `@spawns/<id>`, `@patrols/<id>` and `@zones/<id>`.
+4. Add **Scenario modules** if every mission with this layout should have them. **Add module** lists the modules of the UCU install set in the Map Kit window's *Build* tab. Each module shows its parameters as fields, with the module's own notes as tips. A parameter marked `*` is required. A parameter that names a spawn, patrol or zone has a list of this layout's items, and a text box beside it for anything else, such as a lance spawner's GUID. A field left at the module's default is not written. **Edit as JSON** shows the same list as text, in MissionControl's format.
 5. **Save**. The file goes to `missionLayouts/<id>.json` beside the scene. To make another preset from this one, change the id and save again.
 
 Each save that changes a file first copies the old one to `missionLayouts/backups~/<id>.<date and time>.json`, and the last ten of each layout are kept. To go back to one, copy it over `missionLayouts/<id>.json`, then press **New** in the window and pick the layout again. Unity, Map Check and Build Mod ignore that folder.
 
-Map Check lists a layout's mistakes: a spawner the map no longer has, spawners from two encounter layers, a reference to a missing item, two items with one id. It doesn't know which modules the game has or what they need, so read the game's MissionControl log the first time you use a module. Build Mod copies the layouts to `mcData/missionLayouts` in the mod folder.
+Map Check lists a layout's mistakes: a spawner the map no longer has, spawners from two encounter layers, a reference to a missing item, two items with one id. When the install's MissionControl has modules, it also names a module that is not installed, a parameter the module does not have, a required parameter with no value, and two modules with one id. The game refuses all of these. With no install set, or a MissionControl without modules, it cannot check modules, so read the game's MissionControl log the first time you use one. Build Mod copies the layouts to `mcData/missionLayouts` in the mod folder.
+
+The module list comes from the folders MissionControl reads: `scenarioModules` in its own mod folder, and `mcData/scenarioModules` in each mod folder. If its `settings.json` sets `CustomData.SearchType` to *Deep*, the list also takes `mcData` folders deeper in `Mods`. The list is read once. Press **Reload modules** after you add or change one.
 
 To try a change without building the map again, save the layout, press **Send to game** and restart the game. It copies the layout into the map's mod in the UCU install set in the Map Kit window's *Build* tab. The map must already be installed there, for example by **Test Map in UCU** or in a [map package](../README.md#map-package).
 
 The modules and the file format are described in `scenarioModules/README.md` in the MissionControl mod folder.
+
+### A contract that uses a layout
+
+**UCU Map Kit → New Contract…** makes a contract for one of your map's encounter layers. It names a layout and adds modules, which is MissionControl's `MissionControl` block in the contract file. In the window:
+
+1. Press **New**, set the **Id**, and pick the **Encounter layer** the contract plays.
+2. **Start from** is the retail contract whose objectives, lances and text it begins with. *Best fitting* takes the one of the layer's type that names the fewest objects your layer lacks. The kit's other contracts start from the same one. The list comes from your retail install, and without one the contract starts from the layer's own objectives.
+3. Give it a **Name** and descriptions. Left empty, they are the base contract's.
+4. Pick a **Mission layout** of this map, and add **Scenario modules** as in a layout. Their pickers offer that layout's spawns, patrols and zones.
+5. **Save** writes `contracts/<id>.json` beside the scene. **Preview** lists what the contract will hold and writes nothing.
+
+Export and Build Mod write each one as `<map id>_<id>.json`. Build Mod lists it in `mod.json` like the kit's other contracts, and binds it to your map in the same way. A layer with a contract of its own gets no other contract from the kit. Map Check gives an error for a contract whose layer, layout or modules are wrong, and Build Mod stops on it.
 
 ### Walked paths
 

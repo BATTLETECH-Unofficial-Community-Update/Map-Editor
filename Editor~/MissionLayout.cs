@@ -166,6 +166,7 @@ namespace UCU.MapKit
 
         public static void AddCheckEntries(Scene scene, List<MapCheckEntry> entries)
         {
+            ModuleCatalogue modules = null;
             foreach (var file in Files(scene))
             {
                 var asset = UnityEditor.AssetDatabase.LoadMainAssetAtPath(file);
@@ -175,6 +176,9 @@ namespace UCU.MapKit
                 try { layout = Read(file); }
                 catch (JsonException e) { entries.Add(Entry(MapCheckSeverity.Error, e.Message)); continue; }
                 entries.AddRange(Problems(scene, layout).Select(p => Entry(MapCheckSeverity.Error, p)));
+                // Judged only when the install's module list is known (ScenarioModules.cs): MissionControl refuses these too.
+                try { entries.AddRange(ScenarioModules.Problems(layout.Modules, modules = modules ?? ScenarioModules.For(TestMap.InstallFolder, refresh: true)).Select(p => Entry(MapCheckSeverity.Error, p))); }
+                catch (JsonException) { } // Problems already said the modules are not an array
             }
         }
 

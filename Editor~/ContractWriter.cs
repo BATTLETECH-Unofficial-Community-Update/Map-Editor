@@ -19,6 +19,10 @@
 // Retail scenes carry placeholder dialogue text ("(TODO - Finailize default success)") that retail contracts replace, so a
 // dialogue is written only when the kit made or filled it, never because the scene has text. A layer with none of these
 // gets no contract, and the game keeps using the retail ones.
+// - Defined (ContractDefinitions.cs, "New Contract…"): a layer with definitions gets one contract per definition instead, always,
+//   with the definition's name and descriptions, its own id (<map>_<definition id>), the retail base it names if any, and its
+//   "MissionControl" block added to the JSON HBS writes (HBS's ContractOverride has no such field; MissionControl reads the key
+//   from the file, ContractOverrideDataStore there).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -27,6 +31,7 @@ using BattleTech;
 using BattleTech.Designed;
 using BattleTech.Framework;
 using HBS.Collections;
+using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -40,6 +45,10 @@ namespace UCU.MapKit
         public string id, baseId, baseFile;
         public int baseMissing;
         public List<string> added = new List<string>();
+        /// <summary>The definition the contract was written from; null for the kit's per-layer contract.</summary>
+        public ContractDefinition definition;
+        /// <summary>The "MissionControl" block written into the file; null for none.</summary>
+        public JObject missionControl;
         public string FileName => id + ".json";
     }
 
@@ -103,13 +112,16 @@ namespace UCU.MapKit
             .Where(d => recorded.Contains(d.encounterObjectGuid) && d.conversationContent?.contents != null && d.conversationContent.contents.Any(c => c != null && !string.IsNullOrWhiteSpace(c.words)));
 
         /// <summary>The contract Export would write for the layer, or null when the layer adds nothing to one.</summary>
-        public static ContractPlan Plan(EncounterLayerData layer, string map)
+        public static ContractPlan Plan(EncounterLayerData layer, string map) => Plan(layer, map, null);
+
+        /// <summary>The contract Export writes for a definition (never null), or with none, as above.</summary>
+        public static ContractPlan Plan(EncounterLayerData layer, string map, ContractDefinition def)
         {
             var recorded = RecordedDialogues(layer.gameObject.scene);
             var ambushes = WiredAmbushes(layer).ToList();
             var dialogues = KitDialogues(layer, recorded).ToList();
-            if (ambushes.Count == 0 && dialogues.Count == 0) return null;
-            var plan = Base(layer);
+            if (def == null && ambushes.Count == 0 && dialogues.Count == 0) return null;
+            var plan = Base(layer, def?.Base);
             var co = plan.contract;
             var have = new HashSet<string>(co.chunkList.Select(c => c.GUID));
             foreach (var a in ambushes.Where(a => !have.Contains(a.encounterObjectGuid)))
@@ -148,24 +160,61 @@ namespace UCU.MapKit
             co.requirementList.Add(new RequirementDef { Scope = EventScope.Map, RequirementTags = new TagSet(new[] { MapTag(map) }) });
             plan.added.Add($"requirementList Scope=Map RequirementTags=[{MapTag(map)}]");
             plan.id = $"{map}_{plan.baseId}";
+            if (def != null)
+            {
+                plan.definition = def;
+                plan.id = $"{map}_{def.Id}";
+                if (!string.IsNullOrWhiteSpace(def.Name)) { co.contractName = def.Name.Trim(); plan.added.Add($"contractName {co.contractName}"); }
+                if (!string.IsNullOrWhiteSpace(def.ShortDescription)) { co.shortDescription = def.ShortDescription.Trim(); plan.added.Add("shortDescription"); }
+                if (!string.IsNullOrWhiteSpace(def.LongDescription)) { co.longDescription = def.LongDescription.Trim(); plan.added.Add("longDescription"); }
+                plan.missionControl = ContractDefinitions.MissionControlBlock(def);
+                if (plan.missionControl != null) plan.added.Add($"{ContractDefinitions.MissionControlKey} {plan.missionControl.ToString(Newtonsoft.Json.Formatting.None)}");
+            }
             co.AssignID(plan.id);
             return plan;
         }
 
-        /// <summary>Export: writes <map>_<contract>.json for each layer that adds something; problems go to the validation list.</summary>
+        /// <summary>Export: writes <map>_<contract>.json for each layer that adds something, and <map>_<id>.json for each contract
+        /// definition (whose layer then gets no other); problems go to the validation list.</summary>
         public static List<ContractPlan> WriteAll(EncounterLayerParent parent, string map, string outputDir, List<string> problems)
         {
             var written = new List<ContractPlan>();
-            foreach (var layer in EncounterEdit.Layers(parent))
+            var scene = parent.gameObject.scene;
+            var defs = ContractDefinitions.ReadAll(scene, problems);
+            var defined = new HashSet<string>(defs.Select(d => d.Layer));
+            var modules = ScenarioModules.For(TestMap.InstallFolder, refresh: true);
+            foreach (var layer in EncounterEdit.Layers(parent).Where(l => !defined.Contains(l.encounterObjectGuid)))
             {
                 ContractPlan plan;
                 try { plan = Plan(layer, map); }
                 catch (Exception e) { problems.Add($"{layer.name}: contract: {e.Message}"); continue; }
                 if (plan == null) continue;
-                File.WriteAllText(Path.Combine(outputDir, plan.FileName), plan.contract.ToJSON());
+                File.WriteAllText(Path.Combine(outputDir, plan.FileName), Json(plan));
+                written.Add(plan);
+            }
+            foreach (var def in defs)
+            {
+                var wrong = ContractDefinitions.Problems(scene, parent, def, modules);
+                if (wrong.Count > 0) { problems.AddRange(wrong.Select(w => $"Contract {def.Id}: {w}")); continue; }
+                ContractPlan plan;
+                try { plan = Plan(ContractDefinitions.LayerOf(parent, def), map, def); }
+                catch (Exception e) { problems.Add($"Contract {def.Id}: {e.Message}"); continue; }
+                File.WriteAllText(Path.Combine(outputDir, plan.FileName), Json(plan));
                 written.Add(plan);
             }
             return written;
+        }
+
+        /// <summary>The file's text: HBS's own ToJSON, with the MissionControl block added as the last key of the root object.
+        /// Added as text, so HBS's output is kept as it writes it.</summary>
+        public static string Json(ContractPlan plan)
+        {
+            var text = plan.contract.ToJSON();
+            if (plan.missionControl == null) return text;
+            int end = text.LastIndexOf('}');
+            if (end < 0) throw new InvalidOperationException("HBS's ContractOverride.ToJSON wrote no JSON object.");
+            var block = string.Join("\n  ", plan.missionControl.ToString(Newtonsoft.Json.Formatting.Indented).Replace("\r\n", "\n").Split('\n'));
+            return text.Substring(0, end).TrimEnd() + $",\n  \"{ContractDefinitions.MissionControlKey}\": {block}\n" + text.Substring(end);
         }
 
         /// <summary>A written contract read back with HBS's own deserializer (the full read the game makes on rehydrate).</summary>
@@ -210,13 +259,30 @@ namespace UCU.MapKit
             return dir != null && Directory.Exists(dir) ? dir : null;
         }
 
-        static ContractPlan Base(EncounterLayerData layer)
+        /// <summary>The ids of the retail contracts of a type, from the retail install; empty with none.</summary>
+        public static List<string> RetailContracts(ContractTypeValue type)
+        {
+            var dir = RetailContractsDir();
+            var folder = dir == null || type == null ? null : Path.Combine(dir, type.Name.ToLowerInvariant());
+            return folder == null || !Directory.Exists(folder) ? new List<string>()
+                : Directory.GetFiles(folder, "*.json").Select(Path.GetFileNameWithoutExtension).OrderBy(f => f, StringComparer.Ordinal).ToList();
+        }
+
+        static ContractPlan Base(EncounterLayerData layer, string named = null)
         {
             var type = layer.SupportedContractTypeValue;
             if (type == null || type.IsInvalidUnsetRow) throw new InvalidOperationException($"Encounter layer {layer.name} has no contract type.");
             var guids = new HashSet<string>(layer.GetComponentsInChildren<EncounterObjectGameLogic>(true).Select(o => o.encounterObjectGuid));
             var dir = RetailContractsDir();
             var folder = dir == null ? null : Path.Combine(dir, type.Name.ToLowerInvariant());
+            if (!string.IsNullOrEmpty(named))
+            {
+                var file = folder == null ? null : Path.Combine(folder, named + ".json");
+                if (file == null || !File.Exists(file)) throw new InvalidOperationException($"The retail contract {named} is not in {folder ?? "the retail install (none was found)"}. Pick another base, or the best-fitting one.");
+                var co = Read(file);
+                if (co.ContractTypeValue == null || co.ContractTypeValue.Name != type.Name) throw new InvalidOperationException($"The retail contract {named} is not a {type.Name} contract.");
+                return new ContractPlan { layer = layer, contract = co, baseId = named, baseFile = file, baseMissing = Guids(co).Count(g => !guids.Contains(g)) };
+            }
             ContractPlan best = null;
             if (folder != null && Directory.Exists(folder))
                 foreach (var f in Directory.GetFiles(folder, "*.json").OrderBy(f => f, StringComparer.Ordinal))

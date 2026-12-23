@@ -1,6 +1,7 @@
 // UCU Map Kit: "Mission Layouts…". Edits the open map's layout presets (MissionLayout.cs) with handles in the Scene view: lance
 // spawns with a facing, patrol waypoints and trigger zones. Points snap to the game's hexes, as the game places them. Nothing in
-// the scene changes: a preset is a JSON file beside it, written by Save. The window keeps unsaved edits, with Undo.
+// the scene changes: a preset is a JSON file beside it, written by Save. The window keeps unsaved edits, with Undo. Its scenario
+// modules are a form (ScenarioModuleForm.cs) over the install's module list, or JSON text.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -21,6 +22,7 @@ namespace UCU.MapKit
         [SerializeField] MissionLayout layout;
         [SerializeField] string map;
         [SerializeField] string savedId = "";
+        [SerializeField] bool modulesAsJson;
         Vector2 scroll;
         string status = "";
         PatrolPaths paths; // null while the walked paths are not shown
@@ -113,10 +115,8 @@ namespace UCU.MapKit
             Section("Patrols", layout.Patrols, NewPatrol, p => p.Points.FirstOrDefault(), DrawPatrol);
             Section("Zones", layout.Zones, () => new LayoutZone { Id = NextId("zone", layout.Zones.Select(z => z.Id)), Position = ViewCentre() }, z => z.Position, DrawZone);
 
-            EditorGUILayout.LabelField(new GUIContent("Scenario modules", "A JSON array. Refer to this layout's items as @spawns/<id>, @patrols/<id> and @zones/<id>. MissionControl's scenarioModules/README.md lists the modules."), EditorStyles.boldLabel);
-            EditorGUI.BeginChangeCheck();
-            var modules = EditorGUILayout.TextArea(layout.modulesText, GUILayout.MinHeight(90f));
-            if (EditorGUI.EndChangeCheck()) Edit("Edit modules", () => layout.modulesText = modules);
+            ScenarioModuleForm.Draw("Scenario modules", "What the layout does in the game: the modules MissionControl runs with this layout, from the UCU install set in the Build tab. Pickers offer this layout's spawns, patrols and zones.",
+                layout.modulesText, ScenarioModules.Current, ScenarioModuleForm.RefsOf(layout), ref modulesAsJson, (label, text) => Edit(label, () => layout.modulesText = text));
             EditorGUILayout.EndScrollView();
         }
 

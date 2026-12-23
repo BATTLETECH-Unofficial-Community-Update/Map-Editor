@@ -101,7 +101,8 @@ namespace UCU.MapKit
             var layer = RequireLayer(out var target);
             var sources = ContractLayers.Index().Where(s => s.typeName == AmbushSourceType && s.scenePath != target.path).OrderBy(s => s.map, StringComparer.Ordinal).ToList();
             if (sources.Count == 0)
-                throw new InvalidOperationException("No extracted retail map has a DestroyBase layer, the only retail layers with a working ambush. Extract one first (UCU Map Kit > Extract Retail Maps).");
+                throw new InvalidOperationException("No extracted retail map has a DestroyBase layer, the only retail layers with a working ambush. " +
+                    ContractLayers.RetailMapsHint(ContractLayers.SupportedTypes().FirstOrDefault(t => t.Name == AmbushSourceType)) + " Extract one first (UCU Map Kit > Setup > Extract Retail Maps…).");
             var res = new AmbushAddResult();
             res.copy.layer = layer;
             const string label = "Map Kit: add ambush";

@@ -120,6 +120,51 @@ namespace UCU.MapKit
         // Skirmish (ArenaSkirmish) is not procedural in HBS's table; a cloned campaign map needs its layer to appear in Skirmish.
         static bool CanAdd(ContractTypeValue t) => !t.IsInvalidUnsetRow && (t.IsSinglePlayerProcedural || t.IsSkirmish) && !t.IsStoryOrRestoration;
 
+        // ---- Which retail maps have a layer, for a type no extracted map has ----
+
+        /// <summary>A row of the game's map database: a map with a layer of the asked-for contract type.</summary>
+        public class RetailLayerMap
+        {
+            public string MapID { get; set; }
+            public string FriendlyName { get; set; }
+            /// <summary>The files Extract Retail Maps reads for it, when it has scanned the install; 0 when not known.</summary>
+            public long inputBytes;
+        }
+
+        /// <summary>The retail maps that have a layer of the type and are not in the project yet, from the game's map database (the
+        /// MetadataDatabase the setup copies from the UCU install: its EncounterLayer and Map tables, the rows the game itself
+        /// builds and offers). Smallest extraction first when Extract Retail Maps has scanned the install. Empty, with why set,
+        /// when the database cannot be read.</summary>
+        public static List<RetailLayerMap> RetailMapsWith(ContractTypeValue type, out string why)
+        {
+            why = "";
+            if (type == null || type.IsInvalidUnsetRow) { why = "no contract type"; return new List<RetailLayerMap>(); }
+            List<RetailLayerMap> rows;
+            try
+            {
+                rows = BattleTech.Data.MetadataDatabase.Instance.Query<RetailLayerMap>(
+                    "SELECT DISTINCT m.MapID AS MapID, m.FriendlyName AS FriendlyName FROM EncounterLayer el JOIN Map m ON m.MapID = el.MapID " +
+                    "WHERE el.ContractTypeID = @T AND el.IncludeInBuild = 1 AND m.IncludeInBuild = 1", new { T = type.ID }).ToList();
+            }
+            catch (Exception e) { why = e.Message; return new List<RetailLayerMap>(); }
+            var sizes = RetailMaps.LoadCatalog().ToDictionary(m => m.id, m => m.inputBytes);
+            foreach (var r in rows) r.inputBytes = sizes.TryGetValue(r.MapID, out var b) ? b : 0;
+            return rows.Where(r => !File.Exists(RetailMaps.SceneFile(r.MapID)))
+                .OrderBy(r => r.inputBytes == 0 ? long.MaxValue : r.inputBytes).ThenBy(r => r.FriendlyName, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>A sentence that names the retail maps to extract for a layer of the type, smallest first.</summary>
+        public static string RetailMapsHint(ContractTypeValue type, int shown = 6)
+        {
+            var maps = RetailMapsWith(type, out var why);
+            if (maps.Count == 0)
+                return why.Length > 0 ? $"(The game's map list could not be read to say which retail maps have one: {why})" : $"No retail map that is not in the project yet has a {type?.Name} layer.";
+            string Label(RetailLayerMap m) => m.inputBytes > 0 ? $"{m.FriendlyName} ({m.MapID}, {RetailMaps.Size(m.inputBytes)} to read)" : $"{m.FriendlyName} ({m.MapID})";
+            var list = string.Join(", ", maps.Take(shown).Select(Label));
+            return $"{maps.Count} retail map{(maps.Count == 1 ? " has" : "s have")} one{(maps.Count > shown ? $", among them {list}" : $": {list}")}" +
+                (maps.Any(m => m.inputBytes > 0) ? " (smallest extraction first)." : ".");
+        }
+
         /// <summary>The contract types a modder can add: HBS's single-player procedural types that are not story or restoration, and Skirmish.</summary>
         public static List<ContractTypeValue> SupportedTypes() => ContractTypeEnumeration.ContractTypeValueList
             .Where(CanAdd).OrderBy(t => t.Name, StringComparer.Ordinal).ToList();

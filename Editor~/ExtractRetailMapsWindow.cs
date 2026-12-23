@@ -30,6 +30,17 @@ namespace UCU.MapKit
             w.Reload();
         }
 
+        /// <summary>Opens the window with one map ticked, as its checkbox would tick it. Nothing is extracted until Extract is pressed.</summary>
+        public static ExtractRetailMapsWindow OpenWith(string id)
+        {
+            Open();
+            var w = GetWindow<ExtractRetailMapsWindow>("Extract Retail Maps");
+            w.Pick(id);
+            w.filter = "";
+            w.Repaint();
+            return w;
+        }
+
         void OnEnable()
         {
             EditorApplication.update += Poll;
