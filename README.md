@@ -574,7 +574,7 @@ played with.
   was last loaded in a running game on 3.0.0-3A. 0.4.0 has been built against UCU 3.1.12-2B and finds the maps in a package,
   but has not been loaded in a game yet. 0.5.0 has been built against UCU 3.1.10-2B and its new log lines tried outside the
   game; it has not been loaded in a game. 0.6.0 (mood and lance arguments) has been built against 3.1.10-2B, and every
-  member it uses resolves there; it has not run in a game.
+  game member it uses resolves there and in 3.1.12-2B; it has not run in a game.
 - Cloning a map you made with the kit (rather than one of the game's) is not documented or tried.
 - **New Mood…** can start only from a mood already in the project: extract a map of a biome to get that biome's retail moods.
   Copying one was tried on a tundra map only.

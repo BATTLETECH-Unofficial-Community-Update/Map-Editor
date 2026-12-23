@@ -56,8 +56,10 @@ the kit's, and builds one only when the installed one is missing or older.
 
 **Is a loader built against one UCU 3.x build safe on another?** It binds by name and signature, on first use, to 124
 types and members in `Assembly-CSharp`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule`, `Newtonsoft.Json`
-(13.0.0.0) and ModTek's `0Harmony` (2.16.1.0 or later), plus 12 game members it reaches by name. Evidence, 2026-12-23:
-`LoaderCheck~` resolved all of them in UCU 3.1.10-2B, the only 3.x install on the test machine, and the game members also in
+(13.0.0.0) and ModTek's `0Harmony` (2.16.1.0 or later), plus 14 game members it reaches by name (12 until 0.6.0 added
+the lobby's lance list and dropdown). Evidence, 2026-12-23: `LoaderCheck~` resolved all of them in UCU 3.1.10-2B, and 0.6.0
+built there resolved all but `0Harmony` in a 3.1.12-2B player (`builds\win-3112-2B`, which has no ModTek; 139 references,
+14 members). 0.5.0's 12 game members also resolved in
 retail BATTLETECH's own `Assembly-CSharp` (only its older Newtonsoft failed), so the loader uses HBS's long-standing API, not
 UCU's additions. In UCU's source, the 12 files that define that API changed between `v3.0.0-1B` and `v3.1.12-2B` only in
 `MoodController.cs` (23 lines added, none removed). The check finds a real gap: run on Abilifier's DLL against retail it
