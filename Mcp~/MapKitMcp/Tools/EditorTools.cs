@@ -65,7 +65,7 @@ public sealed class EditorTools(BridgeClient bridge)
     }
 
     [McpServerTool(Name = "set_play_area", Title = "Resize the play area", Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
-    [Description("Moves edges of an encounter layer's play area (its EncounterBoundaryRect) to world coordinates, as dragging the Encounter-mode handles does: the opposite edge stays, the centre lands on HBS's 4 m step. One Undo step. Returns the new edges.")]
+    [Description("Moves edges of an encounter layer's play area (its EncounterBoundaryRect) to world coordinates, as dragging the Encounter-mode handles does: the opposite edge stays and the centre lands on HBS's 4 m step, so an edge can land up to 4 m from the number given. One Undo step. Returns the new edges.")]
     public Task<JsonElement> SetPlayArea([Description("West edge, world x.")] float? west = null, [Description("East edge, world x.")] float? east = null,
         [Description("South edge, world z.")] float? south = null, [Description("North edge, world z.")] float? north = null,
         [Description("The encounter layer's name or GUID; the active layer when not given.")] string? layer = null,

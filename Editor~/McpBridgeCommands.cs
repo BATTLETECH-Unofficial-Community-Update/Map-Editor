@@ -257,7 +257,7 @@ namespace UCU.MapKit
             });
             var r = PlayArea(rect);
             r["layer"] = layer.name;
-            r["note"] = "The centre snaps to HBS's 4 m step, so an edge can land up to 2 m from the number given. Map Check warns if a lance is now outside.";
+            r["note"] = "The centre snaps to HBS's 4 m step and the opposite edge stays, so a moved edge can land up to 4 m from the number given. Map Check warns if a lance is now outside.";
             return r;
         }
 
