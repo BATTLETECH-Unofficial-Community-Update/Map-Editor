@@ -148,7 +148,8 @@ Designed, not built yet:
 
 - **Local only.** The server talks to its client over stdio. The bridge listens on `127.0.0.1` only, on a port the system
   picks, and only while you have it turned on. Neither makes any other network connection, and neither sends anything
-  anywhere: no analytics, no telemetry.
+  anywhere: no analytics, no telemetry. The kit's rule is that it makes no network call; this loopback listener is the one
+  exception, approved by Sam on 2026-12-23.
 - **The bridge needs a token.** Each Unity session makes a new random token and writes it, with the port, to
   `<project>\Library\MapKitBridge\bridge.json`; Turn Off and quitting Unity delete that file. A program that cannot read
   your project folder cannot use the bridge. A program that runs as you can, as it could already open and change your

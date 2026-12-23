@@ -63,6 +63,17 @@ The kit's developer tooling that needs a UCU checkout (batch and Hera helpers, t
 
 - The MCP server (`Mcp~/`) and its bridge are for modders' assistants. The harness keeps using Hera; the bridge has no
   command that runs code, so it cannot stand in for `hera-call.ps1`.
+- The bridge's `127.0.0.1` listener is the one exception to the kit's no-network rule (Sam, 2026-12-23): off until the
+  user turns it on, loopback only, a new token each Unity session. Keep it that way; any other listener or outgoing
+  connection needs a new ruling.
+- `Editor~/McpBridgeCommands.cs` calls kit functions directly (`EncounterEdit`, `MapCheck`, `ObjectPalette`, `BuildMod`,
+  `TestMap`, `TerrainTypesView`). When you change the signature or result of one of them, update the bridge command in
+  the same change: `Editor~` is one assembly, so a bridge that no longer compiles stops every kit script. A change to a
+  command's inputs or outputs also changes `Mcp~/MapKitMcp/Tools/EditorTools.cs` and, if it breaks old servers, the
+  protocol number on both sides.
+- MissionControl's scenario-module rules have two copies: `Editor~/ScenarioModules.cs` (Map Check, in Unity) and
+  `Mcp~/MapKitMcp/Core/ScenarioModules.cs` (the server, no Unity). Change them together; a fixture test both run is
+  planned.
 - The Hera connector is a harness step, not part of the kit: `py -3 tools/build-probe/add-hera-connector.py <project>`
   adds it at the main project's pin. Add it only after setup's compile gate: the connector depends on
   `com.unity.nuget.newtonsoft-json`, and that dependency hid the kit's own missing Newtonsoft package until P1b's

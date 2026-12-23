@@ -238,7 +238,8 @@ supply the art (biomes, terrain textures, moods, objects) your own maps use.
    `powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\assetripper-patches\build.ps1" -Src "<a work folder>" -Out "<a tool folder>"`
    (needs `git`, and internet once for the source and the NuGet packages). The kit itself makes no network call and does
    not build it for you. (The one listener it has, the optional [AI assistant bridge](Documentation~/mcp.md#security), is
-   off until you turn it on and accepts connections from this computer only, on `127.0.0.1`.) AssetRipper is GPL-3.0; the kit runs it as a separate program and never links it.
+   off until you turn it on and accepts connections from this computer only, on `127.0.0.1`. It is the one exception to
+   the no-network rule, and Sam approved it on 2026-12-23.) AssetRipper is GPL-3.0; the kit runs it as a separate program and never links it.
 2. **UCU Map Kit → Setup → Extract Retail Maps…**: check the retail BATTLETECH folder (setup filled it in; **Find my
    install** or **Browse** to change it), choose `<tool folder>\AssetRipper.CLI.dll`, press **List the retail maps**, tick
    the maps you want (each shows its peak disk need), press **Extract**. The maps are done one at a time; each scene

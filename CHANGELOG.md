@@ -61,8 +61,8 @@ developed.
 - **AI Assistant Bridge** (**UCU Map Kit → AI Assistant Bridge → Turn On**): lets the MCP server describe the open map,
   run Map Check and its fixes, move lances, resize the play area, place objects, and run Build Mod and Test Map in UCU,
   each change one Undo step. It is off until you turn it on, listens on `127.0.0.1` only and needs a token that each Unity
-  session makes anew. This is the kit's first listener: the kit still makes no outgoing network call and sends nothing
-  anywhere.
+  session makes anew. This is the kit's first listener and the one exception to its no-network rule (approved by Sam,
+  2026-12-23): the kit still makes no outgoing network call and sends nothing anywhere.
 - **Build Mod compiles only the effect-shader variants a map uses.** It reads which effect keywords the map's own
   materials enable and leaves the rest out of the bundle, which keeps a first build from running past an hour.
 
