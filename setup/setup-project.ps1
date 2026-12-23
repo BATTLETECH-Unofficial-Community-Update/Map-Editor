@@ -17,10 +17,11 @@
 # <project>\MapKitOutput\_loader\MapKitLoader (where Test Map in UCU builds it), 9 the first compile (gate: Unity exit 0 and no
 # `error CS`). Ends with SETUP OK or exit 1.
 param([Parameter(Mandatory)][string]$Ucu, [Parameter(Mandatory)][string]$Retail, [Parameter(Mandatory)][string]$Project,
-      [string]$Unity = (Join-Path $env:ProgramFiles 'Unity\Hub\Editor\7000.0.0b2\Editor\Unity.exe'), [string]$Work = '',
+      [string]$Unity = '', [string]$Work = '',
       [string]$Name = '', [string]$Company = '')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'mapkit-common.ps1')
+if (-not $Unity) { $Unity = Get-MapKitUnityDefault }   # the Editor version lives in mapkit-common.ps1 only
 $kit = Split-Path $PSScriptRoot -Parent
 $Project = (Resolve-Path $Project).Path.TrimEnd('\')
 if (-not $Work) { $Work = Join-Path (Split-Path $Project -Parent) 'mapkit-work' }
@@ -33,12 +34,12 @@ if (-not (Test-Path "$Ucu\Managed\Assembly-CSharp.dll")) { throw "Not a UCU inst
 if (-not (Test-Path "$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll")) { throw "$Ucu has no Mods\ModTek ($Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll is missing; MapKitLoader is built against it). Turn on Mod support in UCU's launcher: it installs the ModTek 5 that UCU 3.x needs into $Ucu\Mods\ModTek. ModTek 4.x does not run on UCU 3.x." }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "The .NET SDK (dotnet) is not on PATH: setup builds MapKitLoader with it." }
 if (-not (Test-Path "$Retail\BattleTech_Data")) { throw "Not a BATTLETECH install: $Retail\BattleTech_Data is missing." }
-if (-not (Test-Path "$Project\Packages\manifest.json")) { throw "Not a Unity project: $Project\Packages\manifest.json is missing. Create the project with Unity 7000.0.0b2 first." }
-if (-not (Select-String -Quiet -SimpleMatch 'm_EditorVersion: 7000.0.0b2' "$Project\ProjectSettings\ProjectVersion.txt")) { throw "The project is not a Unity 7000.0.0b2 project ($Project\ProjectSettings\ProjectVersion.txt)." }
+if (-not (Test-Path "$Project\Packages\manifest.json")) { throw "Not a Unity project: $Project\Packages\manifest.json is missing. Create the project with Unity $MapKitUnityVersion first." }
+if (-not (Select-String -Quiet -SimpleMatch "m_EditorVersion: $MapKitUnityVersion" "$Project\ProjectSettings\ProjectVersion.txt")) { throw "The project is not a Unity $MapKitUnityVersion project ($Project\ProjectSettings\ProjectVersion.txt)." }
 if ((Test-Path "$Project\Packages\com.ucu.mapkit") -or (Test-Path "$Project\Assets\HBS-Decompiled")) { throw "Setup runs once, on a new project: $Project already has the kit or the game code." }
 if ($kit.TrimEnd('\').StartsWith($Project + '\', [StringComparison]::OrdinalIgnoreCase)) { throw "Run setup from a kit folder outside the project, not from $kit." }
 if ((Get-Content -Raw "$kit\package.json") -notmatch '"name":\s*"com\.ucu\.mapkit"') { throw "$kit is not the UCU Map Kit (package.json)." }
-if (-not (Test-Path $Unity)) { throw "Unity 7000.0.0b2 is not at $Unity (pass -Unity <Unity.exe>)." }
+if (-not (Test-Path $Unity)) { throw "Unity $MapKitUnityVersion is not at $Unity (pass -Unity <Unity.exe>)." }
 $rx = [regex]::Escape($Project) + '(["\s\\]|$)'
 function Test-ProjectOpen { @(Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/', '\') -match $rx }).Count -gt 0 }
 if (Test-ProjectOpen) { throw "Unity has $Project open. Close it and run setup again." }
