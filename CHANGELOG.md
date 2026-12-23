@@ -15,8 +15,9 @@ developed.
 - **Uses the ModTek 5 that UCU 3.x installs.** Setup and **Test Map in UCU** look for Harmony in
   `Mods/ModTek/lib/coreclr10`, where ModTek 5 keeps it, and no longer ask for ModTek 4, which does not run on UCU 3.x.
 - **The kit's Editor code is copied into `Assets/MapKit/Editor`** by setup (`setup/install_editor_code.py`), because
-  Unity 7 compiles no package script without an assembly definition. After updating the kit folder in a project, run
-  that script once with Unity closed ([Updating the kit in a project](README.md#updating-the-kit-in-a-project)).
+  Unity 7 compiles no package script without an assembly definition. To move a project to a newer kit folder, run
+  `setup/update-project.ps1` with Unity closed; it copies the code again
+  ([Updating the kit in a project](README.md#updating-the-kit-in-a-project)).
 - **`MapKitLoader` 0.3.0** is built for UCU's Unity 7 player (.NET 10, CoreCLR), from your UCU install's `Managed`
   folder.
 - **No lighting bake.** UCU's Unity 7 line lights every map at runtime from its mood, and the kit does the same: a new
@@ -63,11 +64,6 @@ developed.
 - **The renderer's effect shaders.** The kit now carries the shaders that UCU's renderer names for ambient occlusion,
   deferred and screen-space reflections, the urban irradiance volume and ray tracing. The first three were named but
   missing before, so those effects could not run in the Game-View Preview.
-- **The Game-View Preview lights a map by its mood again.** On UCU 3.x the game sets the sun's brightness, the cloud shadows
-  and the ambient scale in a part of its code the preview did not run, so night came out brighter than day and some shadows
-  were black. The preview now runs it, and undoes it on Close.
-- **Save PNG and map pictures keep bright detail.** They were rendered to an 8-bit image before the mood's exposure was
-  applied, which turned sunlit snow flat.
 - **Mission Layouts…**: presets of lance spawns, patrol routes and trigger zones for one map, edited in the Scene view and
   stored as files beside the scene. Contracts pick one by id, and MissionControl runs it. Map Check validates them and
   Build Mod packs them.
@@ -105,6 +101,11 @@ developed.
 - **Setup compiles UCU 3.1's game code.** The decompiler prints an object initializer on a type with init-only
   properties as separate assignments, which do not compile (`CS8852`, seven errors in `AIAttackEvaluator.cs` on UCU
   3.1.12-2B). Setup now puts the initializer back (`setup/fix-artefacts.py`).
+- **The Game-View Preview lights a map by its mood again.** On UCU 3.x the game sets the sun's brightness, the cloud shadows
+  and the ambient scale in a part of its code the preview did not run, so night came out brighter than day and some shadows
+  were black. The preview now runs it, and undoes it on Close.
+- **Save PNG and map pictures keep bright detail.** They were rendered to an 8-bit image before the mood's exposure was
+  applied, which turned sunlit snow flat.
 - A Build Mod stopped partway (Unity closed or killed during the bundle step) no longer leaves the map scene without
   its terrain-type masks: the next time the project opens, the kit puts back the scene it saved before the build, and a
   later Build Mod never takes the stripped scene as its backup.

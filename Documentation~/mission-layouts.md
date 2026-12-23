@@ -27,6 +27,8 @@ To try a change without building the map again, save the layout, press **Send to
 
 The modules and the file format are described in `scenarioModules/README.md` in the MissionControl mod folder.
 
+An AI assistant connected through the kit's [MCP server](mcp.md) can list, check, save and send layouts too, with Unity closed.
+
 ### A contract that uses a layout
 
 **UCU Map Kit → New Contract…** makes a contract for one of your map's encounter layers. It names a layout and adds modules, which is MissionControl's `MissionControl` block in the contract file. In the window:

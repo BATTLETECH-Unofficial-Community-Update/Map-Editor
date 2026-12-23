@@ -16,7 +16,8 @@ Both start with [Part 1](#part-1-set-up-once), which you do once, and both end w
 
 This guide only says what to do. To learn what terrain, encounter layers or moods are, read
 [How it works](../README.md#how-it-works). The README also describes the tools this guide does not walk through (roads,
-moods, ambushes, dialogue, extra contract layers): [The editing tools](../README.md#the-editing-tools).
+moods, ambushes, dialogue, extra contract layers): [The editing tools](../README.md#the-editing-tools). Mission layouts,
+contracts of your own and foliage are in [Mission layouts, foliage and building cover](mission-layouts.md).
 
 Before you start, read the requirements in [README.md](../README.md#prerequisites). Where this guide says
 `<UCU>`, it means the folder UCU is installed in (the one with `BattleTech.exe`). `<retail>` is the folder of your
@@ -126,7 +127,7 @@ Copy the kit folder to a place outside `<project>`, for example next to it. Down
    before the kit is in the project, not a menu item in Unity.
 3. Wait. Setup decompiles the game's code and compiles the project, so it takes a while.
 
-**You should see:** nine lines beginning `== 1/9 packages` to `== 9/9 first compile`, and last
+**You should see:** the doctor's check lines first, then nine lines beginning `== 1/9 packages` to `== 9/9 first compile`, and last
 `SETUP OK: <project> (log …)`. Setup writes its logs to a folder named `mapkit-work` beside your project. If it stops
 earlier, the last lines name what is wrong: see [If setup stops](#if-setup-stops). Setup runs once per project: running it
 again on the same project is refused.
@@ -301,7 +302,7 @@ entry again to leave the mode.
 ### Step A3: Shape the ground
 
 The template's ground is a Unity *terrain*: a grid of heights. You raise, lower and roughen it with brushes. Setup added
-Unity's **Terrain Tools** package (`com.unity.terrain-tools` 5.3.3) to your project, and it supplies the brushes used here.
+Unity's **Terrain Tools** package (`com.unity.terrain-tools` 5.3.4) to your project, and it supplies the brushes used here.
 
 *Unity basics:* a *brush* paints in the Scene view while you hold the left mouse button and drag over the ground.
 
@@ -410,10 +411,9 @@ The **Objects** palette holds the game's rocks, buildings and other props. It fi
 extraction builds for every retail map it brings in (step 1.7), in `Assets/MapKitLibrary`.
 
 1. With your own map's scene open, choose **UCU Map Kit → Objects…**. The **Objects** palette opens.
-2. Type in the search box to find an object, or press a kind button: **All**, **Rocks**, **Structures**, **Water**, **Decals** or
-   **Lights**. Drag a tile into the Scene view, or select it and click in the Scene view. **Random rotation** and **Random
-   scale** vary what you place.
-
+2. Type in the search box to find an object, or press a kind button: **All**, **Rocks**, **Structures**, **Water**, **Decals**,
+   **Lights** or **Groups** (the groups you saved, below). Drag a tile into the Scene view, or select it and click in the
+   Scene view. **Random rotation** and **Random scale** vary what you place.
 3. To reuse a cluster of objects (a rock outcrop, a walled yard), select them in the Scene view, type a name in **Group
    name** at the bottom of the palette, and press **Save selection as group**. The **Groups** kind lists it; place it like
    any tile.
@@ -577,12 +577,12 @@ see it before you build, choose **UCU Map Kit → Preview → Open Game-View Pre
 1. Make sure the scene is saved. Build Mod refuses a scene with unsaved changes.
 2. Choose **UCU Map Kit → Build Mod…**. The kit works through six steps, and names each in the Console as it finishes:
    **1/6 Map id**, **2/6 Check and export**, **3/6 Icon**, **4/6 Bundle**, **5/6 mapkit-map.json**, **6/6 mod.json**. The first
-   Build Mod in a new project is long: 53 minutes for a template map with no dropship (one run on one
-   machine). It compiles the game's shaders for the bundle and keeps them in the project's `Library` folder, and the Editor
-   is busy until it ends. Later builds reuse them: the second build of a Taiga River clone took 131 seconds; a template map's
-   second build was not timed. The first Build Mod of a map that holds a dropship, Taiga River among them, is long too (54
-   minutes on the tested machine, even in a project that had built before). Don't close the Editor while it works. **Test map
-   in UCU** runs the same build.
+   Build Mod in a new project takes longest: it compiles the game's shaders for the bundle and keeps them in the
+   project's `Library` folder, and the Editor is busy until it ends. A template map's Build Mod took 153 seconds in a
+   project where an earlier, interrupted build had already compiled part of the shaders; a first build in a fresh
+   project has not been timed on Unity 7. A later build of the same map took 5 seconds. The Unity 6 kit's first builds
+   took 53 minutes for a template map and 54 minutes for a map that holds a dropship (Taiga River among them); neither
+   has been timed on Unity 7. Don't close the Editor while it works. **Test map in UCU** runs the same build.
 3. Open the folder `<project>\MapKitOutput\<map name>`. This is your mod.
 
 **You should see:** a Console line `UCU Map Kit: Build Mod wrote 14 files to <project>\MapKitOutput\<map name>. Copy that folder into
@@ -620,15 +620,28 @@ Use this to put the map into another UCU install, or when you want to start UCU 
 2. Copy `<project>\MapKitOutput\<map name>` into `<UCU>\Mods`.
 3. Start UCU, press **Skirmish**, and pick your map. Or start it from a command line with the map's id and let
    `MapKitLoader` do those clicks: `BattleTech.exe -ucuMap <map name>`. Add `-ucuContract "<layer id, name or guid>"` to pick
-   one of the map's Skirmish layers; with no match, or without it, the first Skirmish layer is used.
+   one of the map's Skirmish layers; with no match, or without it, the first Skirmish layer is used. The
+   [README](../README.md#test-in-ucu) lists the arguments for the mood and the lances.
 
 **You should see:** `<UCU>\Mods\<map name>\mod.json` and `<UCU>\Mods\MapKitLoader\MapKitLoader.dll`, and your map in the
 Skirmish map list under its display name. When you start UCU yourself without `-ucuMap`, the game's first-launch notices show
 as they normally would.
 
+### Step 2.6: Give the map to other players (optional)
+
+A player needs your map and `MapKitLoader`, and the release zip holds both.
+
+1. In the **Map Kit** window's **Build** tab, under **Release zip**, pick the map you built and press **Make release zip**.
+2. Send the player `<project>\MapKitOutput\_release\<map name>.zip`. They unzip it into `<UCU>\Mods`; the `INSTALL.txt` inside
+   tells them how, and what to do if they already have a `MapKitLoader`.
+
+**You should see:** the zip in `MapKitOutput\_release`, holding `<map name>\`, `MapKitLoader\` and `INSTALL.txt`. The
+[README](../README.md#release-zip-what-you-give-players) says more.
+
 ## If something goes wrong
 
-Start with the Console in Unity: a red line says what is wrong, and most of what follows is what that line means.
+Start with the Console in Unity: a red line says what is wrong, and most of what follows is what that line means. If you
+use an AI assistant, the kit's [MCP server](mcp.md) lets it run the doctor and read the game's logs for your map.
 
 ### If setup stops
 
@@ -650,15 +663,16 @@ line names the problem.
 | `Run setup from a kit folder outside the project` | Move the kit folder out of `<project>` (step 1.4). |
 | `Unity 7000.0.0b2 is not at …` | Pass `-Unity "<path to Unity.exe>"`. |
 | `Unity has … open. Close it and run setup again.` | Close Unity (step 1.5). |
-| an error from PowerShell naming `py` or `python`, at step 1 | Install Python 3 (step 1.1). |
-| `ilspycmd is not installed: …` or `ilspycmd 9.0.0.7889 is needed (found: …)` (step 5) | Run the `dotnet tool` command it prints, then see the next paragraph. |
-| `ilspycmd did not start (exit …) …` (step 5) | Install the .NET 8 runtime (step 1.1): this `ilspycmd` runs on no other version. Then see the next paragraph. |
+| an error from PowerShell naming `py` or `python`, at setup's step 1 | Install Python 3 (step 1.1). |
+| `ilspycmd is not installed: …` or `ilspycmd 9.0.0.7889 is needed (found: …)` (setup's step 4) | Run the `dotnet tool` command it prints, then see the next paragraph. |
+| `ilspycmd did not start (exit …) …` (setup's step 4) | Install the .NET 8 runtime (step 1.1): this `ilspycmd` runs on no other version. Then see the next paragraph. |
 | `SETUP FAILED at the first compile` | The first compile had errors. Open the log it names, in `mapkit-work\logs`. |
 
-Setup stops at the first step that fails. Its logs are in `mapkit-work\logs`, beside your project. Once step 5 has copied the
-game code into the project (or step 6 has copied the kit), setup refuses to run on that project again, so a failure after that
-point needs a new project (step 1.3). The `ilspycmd` check at step 5 comes before that copy, so a rerun after installing the
-right `ilspycmd`, or the .NET 8 runtime, is allowed.
+Setup stops at the first step that fails. Its logs are in `mapkit-work\logs`, beside your project. The step numbers in the
+table are setup's own, the `== 4/9` it prints. Once its step 4 has copied the game code into the project (or its step 7 has
+copied the kit), setup refuses to run on that project again, so a failure after that point needs a new project (step 1.3).
+The `ilspycmd` check in step 4 comes before that copy, so a rerun after installing the right `ilspycmd`, or the .NET 8
+runtime, is allowed. The doctor's checks at the start catch a missing Python or `ilspycmd` first on most machines.
 
 ### If the template will not create
 
@@ -727,6 +741,9 @@ or the lobby. If a map's `mapkit-map.json` is broken, the log says so, and the o
 
 - **The first Build Mod keeps the Editor busy for a long time.** This is the shader compile. Later builds reuse it,
   except the first one of a map that holds a dropship, Taiga River among them, which is long too (step 2.4 has the times).
+- **UCU updated and the Editor no longer matches the game.** The project's game code and `MapKitLoader` were built from
+  the UCU install as it was at setup. Close Unity and run `update-project.ps1` with `-Ucu`
+  ([After UCU updates](../README.md#after-ucu-updates)); the doctor tells you when it is needed.
 - **The Extract Retail Maps fields point at another project's tool.** They are remembered per Windows user, not per project.
   Check **Mapkit Asset Manager** and **Retail BATTLETECH folder** before you press **Extract**.
 - **A road you baked does not show in the game.** A template map's ground is the biome's dirt-road texture, which is what shows

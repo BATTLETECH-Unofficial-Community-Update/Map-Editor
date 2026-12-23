@@ -63,12 +63,23 @@ The UCU team that publishes MapKit does not have experience in 3D level design o
 | This README | Prerequisites, setup, the menu items and the editing tools, building the mod and testing it in UCU. |
 | [DEVELOPING.md](DEVELOPING.md) | You work on the kit itself. |
 
-What has been tried on Unity 7: agents set up a new project on a second machine with the 7000.0.0a23 version of this kit, made a template map,
-built it with Build Mod and loaded it in UCU 3.0.0-3A, and extracted and opened all 85 retail maps. On 7000.0.0b1, scripts ran Setup in a new project, extracted two retail maps,
-made a template map with no Map Check errors, built it with Build Mod, and rendered the Game-View Preview of it and of Taiga River in
-all six moods of their biome. That build has not been loaded in a game yet. On 7000.0.0b2, a script ran Setup in a new project against
-UCU 3.1.12-2B: all nine steps passed, `MapKitLoader` built, and the kit's 98 shaders and the renderer's 19 features loaded with no
-errors. No map has been extracted, made, built or loaded in a game with 7000.0.0b2 yet. The rest of this section is the Unity 6 kit's record.
+What has been tried on Unity 7:
+
+- **7000.0.0a23.** Agents set up a new project on a second machine, made a template map, built it with Build Mod and
+  loaded it in UCU 3.0.0-3A, and extracted and opened all 85 retail maps.
+- **7000.0.0b1.** Scripts ran Setup in a new project, extracted two retail maps, made a template map with no Map Check
+  errors, built it with Build Mod, and rendered the Game-View Preview of it and of Taiga River in all six moods of their
+  biome. That build was not loaded in a game.
+- **7000.0.0b2**, the version the kit is on now. A script ran Setup in a new project against UCU 3.1.12-2B: all nine
+  steps passed, `MapKitLoader` built, and the kit's 98 shaders and the renderer's 19 features loaded with no errors.
+  `new-project.ps1` made and set up another project in one command, against a UCU 3.1.10-2B install (older than the kit
+  supports; the doctor warns about it), and `update-project.ps1` moved projects to a newer kit and refreshed the game
+  code. Batch-mode checks of heightmap import, the ground shapes, object groups and the Test Map command line passed
+  (23 checks). The AI assistant bridge ran in a batch-mode Editor on a test scene
+  ([what was tried](Documentation~/mcp.md#what-has-been-tried)). On 7000.0.0b2 no person has opened a Map Kit window,
+  and no map has been extracted, made from the template, built or loaded in a game.
+
+The rest of this section is the Unity 6 kit's record.
 
 What has been tried with the Unity 6 kit: agents followed this README in a new project on a second machine, with nothing but this kit, Unity, a
 UCU install and a retail install. They drove the steps with scripts, not by clicking: some scripts call the same menu actions,
@@ -121,7 +132,7 @@ the kit's Editor windows remembered on this computer. Setup runs the same requir
 | **Python 3** | Tested with 3.12 and 3.13. Setup's own steps need only Python; extracting retail maps also needs `pip install UnityPy==1.25.0 numpy imagecodecs OpenEXR Pillow` (the doctor checks each one). |
 | **ffmpeg** with libvpx and libvorbis | Only for urban maps, whose billboard screens carry video. A full build (`winget install Gyan.FFmpeg`, or gyan.dev) with `ffmpeg` and `ffprobe` on PATH before you start the Editor. The kit converts retail's H.264 clips to VP8 `.webm`, as UCU does, because H.264 plays as colour bars under Proton. Without ffmpeg the conversion refuses and changes nothing. |
 | **Mapkit Asset Manager** | Only to extract retail maps. It is AssetRipper 1.3.14 with the kit's patches (`assetripper-patches/`), built once by you. See [Extract a retail map](#extract-a-retail-map). |
-| **Disk space** | About 23 GB for a project holding one map's art. Extracting a map needs up to 2.75 times its input files at its peak (Taiga River 19.6 GB, Terrace Plaza 23.6 GB), and each map adds about 1 to 3 GB to the project. Not measured for a project that holds only template maps. |
+| **Disk space** | A new project is about 1.2 GB after setup, and setup refuses to start with less than 5 GB free. About 23 GB for a project holding one map's art. Extracting a map needs up to 2.75 times its input files at its peak (Taiga River 19.6 GB, Terrace Plaza 23.6 GB), and each map adds about 1 to 3 GB to the project; the doctor warns below 30 GB free. Not measured for a project that holds only template maps. |
 
 You do not need the UCU source code, its `tools/` folder, or any UCU developer setup.
 
@@ -165,7 +176,8 @@ step 5. The steps below do the same by hand.
    Add `-Name "<name>"` to choose another name, and `-Company "<name>"` for the company name (default `UCU Map Kit`).
    Add `-Unity "<path to Unity.exe>"` if Unity 7000.0.0b2 is not in Unity Hub's default folder. Setup writes its logs and
    the decompiler's output to `mapkit-work` beside your project (`-Work "<folder>"` to choose another). It runs two batch
-   Unity sessions and takes a while; it ends with `SETUP OK`, or names the step that failed and stops there.
+   Unity sessions and took about 4 minutes where it was timed (creating the empty project in step 2 took from 24 seconds
+   to 15 minutes). It ends with `SETUP OK`, or names the step that failed and stops there.
 5. Open the project in Unity. The first open took at most 16 minutes on the one machine where it was timed. The Console
    should show no red lines. The project starts on Direct3D 12 (setup puts it first in the graphics API list, then Direct3D 11).
 6. Bring in the art of at least one map with the biome you want ([Extract a retail map](#extract-a-retail-map)):
@@ -194,8 +206,8 @@ don't do any of them by hand. Nothing is written to your UCU or retail install.
    `Assembly-CSharp.dll` into `Assets/HBS-Decompiled` and `Assembly-CSharp-firstpass.dll` into
    `Assets/Plugins/HBS-Decompiled-firstpass`, from your UCU install's `Managed` folder (a Unity 7 CoreCLR player keeps its
    managed assemblies beside `BattleTech.exe`, not under `BattleTech_Data`). It moves the folder `BattleTech.Framework/` to
-   `BattleTech/Framework/` (Unity skips any folder whose name ends in `.Framework`) and corrects eight lines the decompiler
-   gets wrong, found by their content, not their line numbers. It rewrites each file's `namespace X;` line into the older
+   `BattleTech/Framework/` (Unity skips any folder whose name ends in `.Framework`) and corrects seven kinds of mistake
+   the decompiler makes, found by their content, not their line numbers. It rewrites each file's `namespace X;` line into the older
    `namespace X { … }` form: without that, Unity attaches none of the game's components to the objects in a scene, even
    though it reports no missing scripts. It copies the third-party DLLs the game code needs from your UCU install's
    `Managed` folder (Harmony, DOTween, Steamworks.NET, protobuf-net, Mono.Data.Sqlite and others; not
@@ -293,9 +305,9 @@ supply the art (biomes, terrain textures, moods, objects) your own maps use.
 1. Build Mapkit Asset Manager once:
    `powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\assetripper-patches\build.ps1" -Src "<a work folder>" -Out "<a tool folder>"`
    (needs `git`, and internet once for the source and the NuGet packages). The kit itself makes no network call and does
-   not build it for you. (The one listener it has, the optional [AI assistant bridge](Documentation~/mcp.md#security), is
-   off until you turn it on and accepts connections from this computer only, on `127.0.0.1`. It is the one exception to
-   the no-network rule, and Sam approved it on 2026-12-23.) AssetRipper is GPL-3.0; the kit runs it as a separate program and never links it.
+   not build it for you. Its one listener, the optional [AI assistant bridge](Documentation~/mcp.md#security), is off
+   until you turn it on and accepts connections from this computer only (`127.0.0.1`); Sam approved that one exception
+   on 2026-12-23. AssetRipper is GPL-3.0; the kit runs it as a separate program and never links it.
 2. **UCU Map Kit → Setup → Extract Retail Maps…**: check the retail BATTLETECH folder (setup filled it in; **Find my
    install** or **Browse** to change it), choose `<tool folder>\AssetRipper.CLI.dll`, press **List the retail maps**, tick
    the maps you want (each shows its peak disk need), press **Extract**. The maps are done one at a time; each scene
@@ -403,7 +415,8 @@ The shortcuts can be changed in **Edit → Shortcuts…** under `UCU Map Kit`.
 | **Mission Layouts…** | Presets of lance spawns, patrol routes and trigger zones for one map, with Scene-view handles. Each is a file beside the scene that contracts pick by id; MissionControl runs them. Scenario modules are a form, filled from the modules your UCU install has, or JSON text. **Walked paths** shows the way a lance would walk each patrol and flags legs it cannot walk; **Send to game** puts a saved layout into the installed map without Build Mod. [Mission layouts](Documentation~/mission-layouts.md#mission-layouts). |
 | **New Contract…** | A contract for one encounter layer: its name and descriptions, the retail contract it starts from, a mission layout and scenario modules. Build Mod writes and packs it with the map. [A contract that uses a layout](Documentation~/mission-layouts.md#a-contract-that-uses-a-layout). |
 | **Foliage…** | Scatters plants over the play area, clear of spawns, buildings, roads and water, and merges them into a few meshes. The same seed gives the same plants. [Foliage](Documentation~/mission-layouts.md#foliage). |
-| **Test map in UCU** | The Map Kit window's *Build* tab (**UCU Map Kit → Test Map Settings** opens it): [Build Mod](#build-mod), [Map package](#map-package) and [Test in UCU](#test-in-ucu). |
+| **Test map in UCU** | The Map Kit window's *Build* tab (**UCU Map Kit → Test Map Settings** opens it): [Build Mod](#build-mod), [Release zip](#release-zip-what-you-give-players), [Map package](#map-package) and [Test in UCU](#test-in-ucu). |
+| **AI Assistant Bridge** | **Turn On** lets an AI assistant you connected through the kit's MCP server work on the open map: describe it, run Map Check and its fixes, move lances, resize the play area, place objects, build and test. Each change is one Undo step. It is off whenever Unity starts. [The Map Kit for AI assistants](Documentation~/mcp.md). |
 
 ## Build Mod
 
@@ -458,6 +471,9 @@ its `mod.json`). Only one copy of `MapKitLoader` runs: UCU's mod loader runs the
 other as a failed duplicate, which is why the loader is not put inside the map's own folder. The zip needs the loader built
 in your project (setup builds it; **Test map in UCU** builds it again when the kit's is newer). `MapKitLoader` 0.5.0 and later
 log, in `MapKitLoader.log`, any other copy they find and any map built for a newer loader than the one running.
+
+UCU's launcher is to offer `MapKitLoader` as an option a player turns on; it will not be installed by default. That is
+decided but not built, so for now the release zip is how a player gets the loader.
 
 ### Map package
 
@@ -581,6 +597,9 @@ played with.
 - Cloning a map you made with the kit (rather than one of the game's) is not documented or tried.
 - **New Mood…** can start only from a mood already in the project: extract a map of a biome to get that biome's retail moods.
   Copying one was tried on a tundra map only.
+- The MCP server for AI assistants has not been used from Claude Desktop, Claude Code or another chat client yet, and
+  its Test Map, object placing and game-starting tools have not run against a real map or install
+  ([what was tried](Documentation~/mcp.md#what-has-been-tried)).
 
 ## Rights and licensing
 

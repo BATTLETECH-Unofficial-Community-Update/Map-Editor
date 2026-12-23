@@ -9,19 +9,19 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 | `Editor~/` | The kit's Editor scripts, C# source. `setup/install_editor_code.py` copies them to `<project>/Assets/MapKit/Editor` on setup and on update, where they compile into the project's `Assembly-CSharp-Editor` (Unity 7 compiles no asmdef-less package script); never edit the copy. | setup, Unity |
 | `Editor/` | `TerrainTypesOverlay.shader` only. | Unity |
 | `setup/setup-project.ps1` | The setup step a modder runs: packages, layer table, `csc.rsp`, `decompile.ps1`, `fix-artefacts.py`, `block-ns.py`, `urp-assets.py`, `MapKitSetup.cs`, the kit copy, the `MapKitLoader` build, the first compile. | modder |
-| `setup/mapkit-common.ps1` | What the setup scripts share: the versions the kit is built for (`$MapKitUnityVersion` 7000.0.0b2, `$MapKitUcuRelease` 3.1.12-2B, `$MapKitIlspyVersion`, the pip pins), the doctor's checks, the `MapKitLoader` build and `ProjectSettings/MapKitGameCode.json`. Change a version here, not in the scripts that dot-source it. ASCII only: Windows PowerShell 5.1 reads a `.ps1` without a BOM as ANSI. | setup scripts |
+| `setup/mapkit-common.ps1` | What the setup scripts share: the versions the kit is built for (`$MapKitUnityVersion` 7000.0.0b2, `$MapKitUcuRelease` 3.1.12-2B, `$MapKitIlspyVersion`, the pip pins), the doctor's checks, the `MapKitLoader` build and `ProjectSettings/MapKitGameCode.json`. Change a version here, not in the scripts that dot-source it. Setup's free-disk check is `$MapKitSetupFreeGB`, 5 GB: a new project measured 1.2 GB (Sam, 2026-12-23). ASCII only: Windows PowerShell 5.1 reads a `.ps1` without a BOM as ANSI. | setup scripts |
 | `setup/doctor.ps1` | Read-only check of a machine (and, with `-Project`, of a set-up project) against the README's Prerequisites: one line per check with its fix. Exit 1: setup cannot run; exit 2: another group failed. Runs its programs from `%SystemRoot%`, never from the temp or project folder (a stray `inspect.py` in `%TEMP%` broke Python's `importlib.metadata`, and Unity 7 writes a `global.json` into a project that pins a .NET SDK). | modder |
 | `setup/new-project.ps1` | The doctor's required checks, `Unity.exe -batchmode -quit -createProject`, a wait for `Packages\manifest.json`, then `setup-project.ps1`. | modder |
 | `setup/update-project.ps1`, `setup/refresh_game_code.py` | Moves a set-up project to the kit folder the script is run from (setup steps 1, 2, 3, 5 and 7 again, then a batch compile); with `-Ucu`, also the game code (decompiled into the work folder, then copied in keeping each script's `.meta`, so scene references to game components survive) and `MapKitLoader`. Never step 6, which would reset the project's name. | modder |
 | `setup/ucu-releases.tsv` | Each UCU release's `Managed/Assembly-CSharp.dll` SHA-512, from its public `ucu-manifest-u7.tsv`; names an install's release for the doctor and `MapKitGameCode.json`. Add a row for each UCU release the kit should name. | kit developer |
-| `setup/fix-artefacts.py` | Repairs decompiler artefacts in the decompiled game code, one numbered rule per artefact with its `file:line` and reason (rule 7: puts back the `(int)` cast that the Unity 7 player assembly loses in an interpolated string, so the MetadataDatabase tag-set query names a number, not `Mood`). Idempotent. | setup |
+| `setup/fix-artefacts.py` | Repairs decompiler artefacts in the decompiled game code, one numbered rule per artefact with its `file:line` and reason (rule 7: puts back the `(int)` cast that the Unity 7 player assembly loses in an interpolated string, so the MetadataDatabase tag-set query names a number, not `Mood`; rule 8: puts back an object initializer on a type with init-only properties, which the decompiler prints as separate assignments that do not compile, `CS8852`, first seen in UCU 3.1's `AIAttackEvaluator.cs`). Idempotent. | setup |
 | `setup/urp-assets.py` | Copies the synced URP assets (`setup/URP~/*.asset` + `.meta`: `UCU_URP_Asset`, the Deferred+ and portrait renderers, the default volume profile and URP's global settings) into the project's `Assets/URP`, then writes each decompiled `UCU.URP.*` script's `.meta` GUID from `setup/urp-script-guids.tsv`, so the renderer asset's feature list resolves. The data is synced from UCU's Unity 7 game project; the kit needs it synced. Stops when either file is missing. | setup |
 | `setup/MapKitSetup.cs` | Project settings, D3D12 first; the project's name and company (`-Name`, `-Company`; `ProjectSettings/ProjectName.txt` is the title Unity Hub shows). Wrapped in `#if MAPKIT_SETUP` so it never compiles inside the package; setup stages a copy with the define. | setup |
 | `setup/ProjectSettings~/TagManager.asset` | A copy of UCU's `Project/ProjectSettings/TagManager.asset`, kept current by the UCU sync (below). The `~` keeps Unity from importing it inside the package. | setup |
 | `setup/URP~/`, `setup/urp-script-guids.tsv` | UCU's URP pipeline asset, both renderers, `DefaultVolumeProfile` and the URP global settings, with their `.meta`; and the namespace, class and GUID of each UCU URP runtime script. Synced from UCU (below). | setup |
 | `setup/*.py`, `setup/*.ps1` called by `Editor~/RetailExtraction.cs` | The extraction chain (stage, export, embed, cut, import, delete). | Extract Retail Maps |
 | `setup/to_webm.py`, `setup/repair_videoclips.py` | Old-project repairs a modder runs by hand with the Editor closed: `.m4v` billboard clips to VP8 `.webm` keeping each GUID; and clips extracted before the media-staging fix (KFIX5), whose media is put back under the clip's GUID, the urban scenes repointed, then converted. Both are idempotent. | modder |
-| `setup/shader-set.tsv` | The kit's HBS shader set (75 rows: path, size, sha256, GUID, shader name, reason). The set is the kit's; sizes, hashes and names are rewritten by the UCU sync. | kit developer |
+| `setup/shader-set.tsv` | The kit's HBS shader set (77 rows: path, size, sha256, GUID, shader name, reason). The set is the kit's; sizes, hashes and names are rewritten by the UCU sync. | kit developer |
 | `Shaders/Resources/hbs-shaders/`, `Shaders/Resources/urp-shaders/`, `Shaders/URP/` | UCU's recovered HBS shaders (URP versions), the URP feature shaders and bundle shims, the `BTUrp*.hlsl` includes and the feature computes. Synced from UCU (below), includes pointing at `Packages/com.ucu.mapkit/Shaders/URP/`. | Unity |
 | `UCU-SYNC.tsv` | The UCU commit the synced files came from, and each synced file's size and sha256. | UCU sync |
 | `Loader~/` | `MapKitLoader` source, built for `net10.0` with the .NET SDK's own reference pack (no Developer Pack). It references the Unity 7 UCU install's `Managed\Assembly-CSharp.dll`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule`, `UnityEngine.UI` and `Newtonsoft.Json` (`Managed` sits beside `BattleTech.exe`), and ModTek's `Mods/ModTek/lib/coreclr10/0Harmony.dll`. It skips a map whose `mod.json` lacks `"MapKitUnity": 7`. Setup step 8 builds it with `dotnet` into `<project>/MapKitOutput/_loader/MapKitLoader`; Test Map in UCU builds it the same way when the install has none or an older one, and keeps a newer one. The repository holds no built copy (P1c, still true for the repository: the .NET SDK is already required for `ilspycmd`, so an author's build step adds no prerequisite). Players get the author's build: the Build tab's **Release zip** (`ReleaseZip.cs`) puts it beside the map ([Shipping MapKitLoader](#shipping-mapkitloader)). | setup, Test map |
@@ -32,8 +32,8 @@ For people who work on the kit itself. A modder needs only [README.md](README.md
 
 ## Shipping MapKitLoader
 
-Every kit map needs the `MapKitLoader` mod, and only one copy may run. Until kit 0.5.0 an author's map folder did not hold
-it, so a player who downloaded a map had no loader unless the author handed one over.
+Every kit map needs the `MapKitLoader` mod, and only one copy may run. A map's own folder does not hold it, so before the
+release zip (which came with loader 0.5.0) a player who downloaded a map had no loader unless the author handed one over.
 
 **What ModTek 5 does with several copies** (ModTek `ModDefsDatabase.InitModsLoop`, `LoadOrder.SortPaths`): it searches
 `Mods` recursively for `mod.json` (`SearchModsInSubDirectories`, on by default), sorts the paths by depth and then
@@ -46,8 +46,8 @@ name wins, whatever its version.
 | **Release zip**: Build tab, *Release zip* writes `MapKitOutput/_release/<mod>.zip` with `<mod>/`, `MapKitLoader/` (the project's build: `.dll` and `mod.json`) and `INSTALL.txt` | One download; nothing else changes; works with every UCU 3.x | Unzipping can replace a newer installed loader with an older one: Windows asks first, `INSTALL.txt` says to keep the newer, and loader 0.5.0+ logs it (below) | **Done** (`ReleaseZip.cs`) |
 | Loader inside each map's folder (`Mods/<map>/MapKitLoader/`) | Unzip needs no care | Every map after the first adds a failed duplicate to the player's mod list; the copy that runs is the first by map name, not the newest; never seen when `SearchModsInSubDirectories` is off | Rejected |
 | Versioned folder names (`Mods/MapKitLoader-0.5.0/`) | Copies never overwrite each other | Ordinal order runs the oldest (and `0.10` sorts before `0.9`); duplicates still listed as failures | Rejected |
-| A built loader on the kit's release page, built by the kit developer against `$MapKitUcuRelease` | Players get it from one place; authors need no SDK for it | A binary per kit release to build and check; changes P1c; authors still need the SDK for setup | Not done: Sam's decision |
-| **UCU installs `MapKitLoader`** with mod support, as it installs ModTek | Always present, always one copy, updated with UCU, so maps ship without it | Needs a change in UCU, and a UCU release per loader change | Proposal for UCU (not this repository) |
+| A built loader on the kit's release page, built by the kit developer against `$MapKitUcuRelease` | Players get it from one place; authors need no SDK for it | A binary per kit release to build and check; changes P1c; authors still need the SDK for setup | Not done |
+| **UCU's launcher offers `MapKitLoader`** as an option the player turns on | One copy, updated with UCU, so a player who turned it on needs only the map | Needs a change in UCU, and a UCU release per loader change; the player has to turn it on, and the release zip still serves installs without it | Decided, not built (Sam, 2026-12-23: "an option on the launcher but not installed by default"). UCU work, not this repository |
 
 **Loader 0.5.0 makes a mismatch visible.** Build Mod and Map package write `"MapKitLoaderVersion"` (the kit's
 `Loader~/mod.json` version) into the mod's `mod.json`. At start the loader logs its own version
@@ -55,6 +55,10 @@ name wins, whatever its version.
 passed over (`MAPKIT_LOADER_OLDER`, with what to delete), and each mod built for a newer loader than itself
 (`MAPKIT_NEEDS_NEWER_LOADER`). Loaders before 0.5.0 ignore the field. Test Map keeps an installed loader that is newer than
 the kit's, and builds one only when the installed one is missing or older.
+
+**Loader 0.6.0 picks the test's mood and lances** in the lobby's own lists (`-ucuMood`, `-ucuPlayerLance`,
+`-ucuEnemyLance`) and writes no setting itself. The lobby's Play then stores those lances as the player's last-used
+Skirmish lances, as any Skirmish Play does. The loader does not put the earlier ones back (Sam, 2026-12-23).
 
 **Is a loader built against one UCU 3.x build safe on another?** It binds by name and signature, on first use, to 124
 types and members in `Assembly-CSharp`, `UnityEngine.CoreModule`, `UnityEngine.AssetBundleModule`, `Newtonsoft.Json`
@@ -142,6 +146,11 @@ the URP pipeline asset on `GraphicsSettings` and on every quality level; standal
 target Raw; the Deferred+ renderer's feature list with no missing script), `MapKitLoader` built and its Init in a player's
 ModTek log, one extraction of a `tundraFrozen` map, then **New Map from Template** and Map Check 0. The agents' harness for it is
 `tools/build-probe/map-kit-package-leg.ps1` (in the UCU repository, not in the kit).
+
+`setup/new-project.ps1` does the project creation and setup in one command, and `setup/update-project.ps1` brings an
+existing test project to the kit folder it is run from, with a batch compile (about half a minute). Three checks need no
+Unity: `setup/doctor.ps1`, the server's tests (`dotnet test Mcp~/MapKitMcp.Tests`), and `LoaderCheck~` for a loader
+change.
 
 ## Shader coverage (from the SHD0 census)
 

@@ -62,7 +62,7 @@ The assistant asks before it calls a tool, unless you told your client to allow 
    Another client: run `dotnet <that dll>` with the same arguments over stdio.
 
 3. Ask the assistant to "run the Map Kit doctor". It checks the server's settings, your project, your UCU install,
-   `MapKitLoader`, MissionControl, the .NET SDK and Python, and runs the kit's `setup/doctor.ps1` too when the kit has it.
+   `MapKitLoader`, MissionControl, the .NET SDK and Python, and runs the kit's own doctor (`setup/doctor.ps1`) too.
 
 The server's settings are its arguments: `--project` (your kit project), `--ucu` (your UCU install), `--retail` (your retail
 install, for the doctor only) and `--kit` (the kit folder; by default the one the server was built in). The environment
@@ -92,23 +92,23 @@ what to do. Inputs named `map` are a map id: the scene's file name, such as `map
 
 | Tool | Inputs | What it returns | Writes |
 |---|---|---|---|
-| `doctor` | none | The server's settings and where each came from; checks of the project, the Unity version, the UCU install (`BattleTech.exe`, `Managed`, ModTek 5), `MapKitLoader` and its version against the kit's, MissionControl, the .NET SDK, Python and the bridge; the text and exit code of the kit's `setup/doctor.ps1` when it exists. | nothing |
+| `doctor` | none | The server's settings and where each came from; checks of the project, the Unity version, the UCU install (`BattleTech.exe`, `Managed`, ModTek 5), `MapKitLoader` and its version against the kit's, MissionControl, the .NET SDK, Python and the bridge; the text and exit code of the kit's `setup/doctor.ps1`. | nothing |
 | `list_maps` | none | Each map scene under `Assets/MapKitMaps`: id, scene path, its mission layouts, whether Build Mod has built it, and whether and where it is installed in UCU. | nothing |
 | `list_built_mods` | none | Each folder in `MapKitOutput`: a map, a map package or the loader; its maps, `mapkit-map.json` (name, biome, layers with contract types), the kit line (`MapKitUnity`), file count and time. | nothing |
 | `list_installed_mods` | none | Each folder in `<UCU>\Mods`: name, enabled, kit maps in it, `mcData` contents; plus ModTek, `MapKitLoader` (installed version, and the kit's) and MissionControl. | nothing |
 | `list_mission_layouts` | `map` | Each layout of the map: id, name, counts of spawns, patrols, zones and modules, a read error if any, and how many backups it has. | nothing |
 | `read_mission_layout` | `map`, `id` | The layout as the kit reads it, its file, and its backups. | nothing |
 | `validate_mission_layout` | `map`, and `id` or `layout` (the layout's JSON) | `problems`: the kit's own checks (`MissionLayouts.Problems`), word for word. `notChecked`: the checks that need the open scene, which are the lance spawner GUIDs and the one-encounter-layer rule; run `map_check` with the Editor for those. `moduleProblems`: with a UCU install, what MissionControl would refuse in the layout's modules (an unknown module or parameter, a missing value, a reference to an item the layout lacks). | nothing |
-| `write_mission_layout` | `map`, `layout` (JSON) | The file written, and the backup made. It saves as the Mission Layouts window's **Save** does: the map name is set from the scene, the old file is copied to `missionLayouts/backups~` when it changes, and ten backups are kept. It refuses an id other than letters, numbers, `-` and `_`, and a layout the kit could not read back. | `<map folder>/missionLayouts/` |
+| `write_mission_layout` | `map`, `layout` (JSON) | The file written, and the backup made. It saves as the Mission Layouts window's **Save** does: the map name is set from the scene, the old file is copied to `missionLayouts/backups~` when it changes, and ten backups are kept. It refuses an id other than letters, numbers, `-` and `_`, and a layout the kit could not read back. Unity can be open: it imports the changed file. If the Mission Layouts window is showing that layout, press **New** there and pick the layout again before you edit it, or the window's next **Save** puts its older copy back. | `<map folder>/missionLayouts/` |
 | `send_mission_layout` | `map`, `id` | The file written. It copies the saved layout into the installed map's mod, as **Send to game** does: `Mods\<map>\mcData\missionLayouts\`, or a package's `mcData\missionLayouts\<map>\`. Restart the game to use it. | `<UCU>\Mods` |
 | `list_scenario_modules` | none | Every scenario module MissionControl would load from your install, in its order: key, file, mod, description, each parameter with its default (and whether a contract must set it), and duplicates or files it could not read. | nothing |
 | `list_facility_maps` | `map` (optional) | The facility maps (UCP-Maps) installed mods list as `UcpFacilityMap`, each checked, and node ids used twice on one map. | nothing |
 | `validate_facility_map` | `path` or `json` | The facility map's summary and every problem against [UCP-Maps' format](https://github.com/BATTLETECH-Unofficial-Community-Update/UCP-Maps/blob/main/docs/facilities.md): unknown or missing fields, duplicate ids, links to no node, and the rules for jamming, fire, overheating, sabotage, lights and IFF windows. | nothing |
 | `list_contract_overrides` | `map` | The contract files of the map's built mod and installed mod: id, contract type, the map tag it requires, and its MissionControl block. | nothing |
 | `validate_contract_override` | `path` or `json`, `map` (optional) | The contract's id and type, the map it is bound to, and the problems MissionControl would find in its `MissionControl` block: a layout the map lacks, an unknown module or parameter, a missing value, two modules with one `Id`, a reference to an item the layout lacks. | nothing |
-| `start_game` | `map`, `contract` (optional), `skip_first_run_notices` (default true) | Starts `<UCU>\BattleTech.exe -ucuMap <map> [-ucuContract <contract>]`, as Test Map in UCU does, and returns its process id. It refuses when the map is not installed, `MapKitLoader` is missing or older than the kit's, or the game is already running. | starts the game |
+| `start_game` | `map`, `contract` (optional), `skip_first_run_notices` (default true) | Starts `<UCU>\BattleTech.exe -ucuMap <map> [-ucuContract <contract>]`, as Test Map in UCU does, and returns its process id. It refuses when the map is not installed, `MapKitLoader` is missing or older than the kit's, or the game is already running. It does not pick a mood or lances; `test_map` does, from the *Build* tab's choices. | starts the game |
 | `read_loader_log` | `map` (optional), `max_lines` (default 200) | `MapKitLoader.log`: the lines about that map and the loader's own lines (patch, scan, launch), the last `max_lines` of them, and a summary: map registered, layers registered, skipped and why, launch stopped and why. | nothing |
-| `read_missioncontrol_log` | `map` (optional), `max_lines` (default 200), `scenario_lines` (default true) | MissionControl's `output.log`: lines naming the map, its contracts or its mod, plus every scenario-module and layout-loading line when `scenario_lines` is on, with their stack traces; and how many of them are errors. | nothing |
+| `read_missioncontrol_log` | `map` (optional), `max_lines` (default 200), `scenario_lines` (default true) | MissionControl's `output.log`: lines naming the map, its contracts or its mod, plus every scenario-module and layout-loading line when `scenario_lines` is on, with their stack traces; and how many of them look like errors. That count matches words in the line (`ERROR`, `Exception`, `Could not`), so it is approximate. | nothing |
 
 ### With the Editor (bridge)
 
@@ -120,12 +120,12 @@ These need the bridge on. Without it, each returns an error that says so, and `e
 | `describe_map` | none | The open map: scene, terrain size, encounter layers (active, contract type), each layer's lances (GUID, team, position, facing, unit spawn points), regions (position, radius), objectives (title, required), contract objectives and play area (centre, size, edges); the terrain-type cell counts. |
 | `map_check` | none | Map Check's entries, numbered: severity, check, message, detail, target and, where one exists, what its Fix does. |
 | `map_check_fix` | `index`, `check` | Runs Map Check, then the Fix of entry `index` if it still is the `check` the assistant saw; returns the new entries. One Undo step. |
-| `list_objects` | `kind` (`All`, `Rocks`, `Structures`, `Water`, `Decals`, `Lights`), `filter` (optional), `max` (default 50) | The Objects palette's entries: prefab path, name, kind. |
+| `list_objects` | `kind` (`All`, `Rocks`, `Structures`, `Water`, `Decals`, `Lights`, `Groups`), `filter` (optional), `max` (default 50) | The Objects palette's entries: prefab path, name, kind. `Groups` are the groups you saved in the palette. |
 | `move_lance` | `lance` (GUID or name), `x`, `z`, `facing` (optional, degrees) | Moves the lance and its spawn points as a typed position does in Encounter mode, snapped to the hex grid and the ground; returns where it ended up. One Undo step. |
 | `set_play_area` | `west`, `east`, `south`, `north` (each optional, world metres), `layer` (optional) | Moves those edges of the layer's play area as the Encounter-mode handles do: the centre lands on HBS's 4 m step, so an edge can end up to 4 m from the number given; returns the new edges. One Undo step. |
-| `place_object` | `prefab` (path from `list_objects`), `x`, `z`, `yaw` (default 0), `scale` (default 1) | Places the prefab on the surface below x, z, as the Objects palette does, with new encounter GUIDs; returns its name, path and position. One Undo step. |
+| `place_object` | `prefab` (path from `list_objects`), `x`, `z`, `yaw` (default 0), `scale` (default 1) | Places the prefab on the surface below x, z, as the Objects palette does, with new encounter GUIDs; returns its name, path and position. A group places all its objects and returns the first. One Undo step. |
 | `build_mod` | `save_scene_first` (default false) | Build Mod's result: the map, the output folder, each step, the files, or the step it stopped at and why. |
-| `test_map` | `save_scene_first` (default false) | Test Map in UCU's result: each of its seven steps, or the one it stopped at and why. It uses the UCU install set in the Map Kit window. |
+| `test_map` | `save_scene_first` (default false) | Test Map in UCU's result: each of its seven steps, or the one it stopped at and why. It uses the UCU install set in the Map Kit window's *Build* tab, and the layer, mood and lances chosen there under **What the test starts**. |
 
 ### Planned bridge tools
 
@@ -143,6 +143,20 @@ Designed, not built yet:
 | `rebuild_foliage` | `seed` (optional) | `Foliage.Read` and `Foliage.Rebuild`. |
 | `new_map_from_template` | `id`, `biome`, `size`, `mood` | `TemplateGenerator.Generate`. |
 | `extract_retail_map` | `map` | `RetailExtraction.Start`; long, so it returns at once and `extraction_status` reads `RetailExtraction.Current`. |
+
+## What has been tried
+
+- The server's 34 tests pass (`dotnet test Mcp~/MapKitMcp.Tests`). They run the tools against made-up projects, installs
+  and logs, with no Unity and no game.
+- The bridge compiled in a Unity 7000.0.0b2 kit project and ran in a batch-mode Editor, on a test scene with flat
+  terrain and the template's encounter layers. The server drove it through the MCP C# SDK's own client: `editor_status`,
+  `describe_map`, `move_lance` (one Undo put back the position and the facing), `set_play_area`, `map_check`,
+  `build_mod` (it stopped at Map Check, as it should on that scene) and `list_objects` on an empty palette. A stale
+  `map_check_fix` entry, an unknown lance and an unknown prefab were each refused with a message. Quitting the Editor
+  deleted `bridge.json`.
+- Not tried yet: the server in Claude Desktop, Claude Code or any other chat client; `test_map`; `map_check_fix` on a
+  real Fix; `place_object` with a real prefab or a group; `list_objects` on a filled palette; and `start_game` and the
+  two log readers against a real UCU install.
 
 ## Security
 
