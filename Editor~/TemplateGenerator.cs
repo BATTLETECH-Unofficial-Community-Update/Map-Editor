@@ -1,6 +1,7 @@
 // UCU Map Kit: "New Map from Template". Builds a new contract-map scene from code: terrain, SplatMapInfo design masks,
 // mood, the scene-level HBS objects, a SimpleBattle and an ArenaSkirmish encounter layer. No retail scene is copied (decision D6); the
-// field values come from the K1 inventory of a retail map. HBS code is called, never copied.
+// field values come from the K1 inventory of a retail map. HBS code is called, never copied. The ground is flat, Unity noise, one
+// of the seeded shapes (TerrainPresets.cs) or the author's heightmap file (HeightmapImport.cs).
 using System;
 using System.IO;
 using System.Linq;
@@ -14,7 +15,7 @@ using UnityEngine;
 
 namespace UCU.MapKit
 {
-    public enum TemplateHeights { Flat, Noise }
+    public enum TemplateHeights { Flat, Noise, Hills, Valley, Ridges, Basin, Heightmap }
 
     [Serializable]
     public class TemplateSettings
@@ -25,6 +26,12 @@ namespace UCU.MapKit
         public int terrainSize = 2048;
         public TemplateHeights heights = TemplateHeights.Flat;
         public float noiseAmplitude = 30f;
+        /// <summary>Hills, Valley, Ridges and Basin: the same seed gives the same ground.</summary>
+        public int seed = 1;
+        /// <summary>Heightmap: the file, how many metres its black-to-white spans, where its black sits, and its orientation.</summary>
+        public string heightmapFile = "";
+        public float heightmapSpan = HeightmapImport.DefaultSpan, heightmapBottom = HeightmapImport.DefaultBottom;
+        public bool heightmapTopIsNorth = true, heightmapBigEndian;
         public MoodSettings mood;
         public string folder = "Assets/MapKitMaps";
     }
@@ -76,6 +83,8 @@ namespace UCU.MapKit
                 throw new InvalidOperationException($"A scene named [{s.mapName}] already exists in this project.");
             if (s.terrainSize < 256 || (s.terrainSize & (s.terrainSize - 1)) != 0)
                 throw new ArgumentException($"Terrain size [{s.terrainSize}] must be a power of two of at least 256 m.");
+            if (s.heights == TemplateHeights.Heightmap)   // read before anything is made, so a bad file leaves nothing behind
+                HeightmapImport.Check(HeightmapFile.Read(s.heightmapFile, s.heightmapBigEndian), HeightRange, s.heightmapBottom, s.heightmapSpan);
 
             var biome = FindBiome(s.biome);
             var layers = FindTerrainLayers(s.biome);
@@ -157,6 +166,21 @@ namespace UCU.MapKit
             }
         }
 
+        /// <summary>The new terrain's heights, 0..1 of rangeMetres.</summary>
+        static float[,] Heights(TemplateSettings s, float rangeMetres)
+        {
+            if (s.heights == TemplateHeights.Heightmap)
+                return HeightmapImport.Heights(HeightmapFile.Read(s.heightmapFile, s.heightmapBigEndian), HeightmapResolution, rangeMetres, s.heightmapBottom, s.heightmapSpan, s.heightmapTopIsNorth);
+            var shape = s.heights >= TemplateHeights.Hills && s.heights <= TemplateHeights.Basin
+                ? TerrainPresets.Heights((TerrainPreset)(s.heights - TemplateHeights.Hills), s.seed, HeightmapResolution, s.terrainSize) : null;
+            var heights = new float[HeightmapResolution, HeightmapResolution];
+            for (int z = 0; z < HeightmapResolution; z++)
+                for (int x = 0; x < HeightmapResolution; x++)
+                    heights[z, x] = (GroundHeight + (shape != null ? shape[z, x]
+                        : s.heights == TemplateHeights.Noise ? s.noiseAmplitude * Mathf.PerlinNoise(x * 0.01f, z * 0.01f) : 0f)) / rangeMetres;
+            return heights;
+        }
+
         static Terrain BuildTerrain(TemplateSettings s, string dir, Biome biome, TerrainLayer[] layers, Shader shader)
         {
             var data = new TerrainData { heightmapResolution = HeightmapResolution };
@@ -167,13 +191,7 @@ namespace UCU.MapKit
             // Only a TerrainData that is already an asset saves its alpha-map textures, so create the asset first.
             AssetDatabase.CreateAsset(data, $"{dir}/{s.mapName}_terrain.asset");
             data.terrainLayers = layers;
-            var heights = new float[HeightmapResolution, HeightmapResolution];
-            var baseHeight = GroundHeight / data.size.y;
-            for (int z = 0; z < HeightmapResolution; z++)
-                for (int x = 0; x < HeightmapResolution; x++)
-                    heights[z, x] = baseHeight + (s.heights == TemplateHeights.Noise
-                        ? s.noiseAmplitude / data.size.y * Mathf.PerlinNoise(x * 0.01f, z * 0.01f) : 0f);
-            data.SetHeights(0, 0, heights);
+            data.SetHeights(0, 0, Heights(s, data.size.y));
             var alpha = new float[AlphamapResolution, AlphamapResolution, layers.Length];
             for (int z = 0; z < AlphamapResolution; z++)
                 for (int x = 0; x < AlphamapResolution; x++)
@@ -288,7 +306,7 @@ namespace UCU.MapKit
     {
         TemplateSettings settings = new TemplateSettings();
 
-        void OnEnable() => minSize = new Vector2(420f, 190f);
+        void OnEnable() => minSize = new Vector2(460f, 230f);
 
         void OnGUI()
         {
@@ -297,9 +315,35 @@ namespace UCU.MapKit
             settings.displayName = EditorGUILayout.TextField("Display name", settings.displayName);
             settings.biome = (Biome.BIOMESKIN)EditorGUILayout.EnumPopup("Biome", settings.biome);
             settings.terrainSize = EditorGUILayout.IntField("Terrain size (m)", settings.terrainSize);
-            settings.heights = (TemplateHeights)EditorGUILayout.EnumPopup("Heights", settings.heights);
+            settings.heights = (TemplateHeights)EditorGUILayout.EnumPopup(new GUIContent("Heights", "Flat ground, Unity noise, one of the seeded shapes (Hills, Valley, Ridges, Basin), or your own heightmap file."), settings.heights);
             if (settings.heights == TemplateHeights.Noise)
                 settings.noiseAmplitude = EditorGUILayout.FloatField("Noise amplitude (m)", settings.noiseAmplitude);
+            else if (settings.heights >= TemplateHeights.Hills && settings.heights <= TemplateHeights.Basin)
+            {
+                EditorGUILayout.LabelField(" ", TerrainPresets.Descriptions[settings.heights - TemplateHeights.Hills], EditorStyles.wordWrappedMiniLabel);
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    settings.seed = EditorGUILayout.IntField(new GUIContent("Seed", "The same seed gives the same ground; another seed, another variation of the shape."), settings.seed);
+                    if (GUILayout.Button("Another", GUILayout.Width(70))) { settings.seed = UnityEngine.Random.Range(1, 100000); GUI.FocusControl(null); }
+                }
+            }
+            else if (settings.heights == TemplateHeights.Heightmap)
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    settings.heightmapFile = EditorGUILayout.TextField(new GUIContent("Heightmap file", "A 16-bit greyscale PNG, or a 16-bit RAW (.raw, .r16) with no header. It covers the whole terrain."), settings.heightmapFile);
+                    if (GUILayout.Button("Browse…", GUILayout.Width(70)))
+                    {
+                        var picked = EditorUtility.OpenFilePanelWithFilters("Heightmap", "", new[] { "Heightmaps", "png,raw,r16" });
+                        if (!string.IsNullOrEmpty(picked)) { settings.heightmapFile = picked; GUI.FocusControl(null); }
+                    }
+                }
+                settings.heightmapSpan = EditorGUILayout.FloatField(new GUIContent("Black to white (m)", "How many metres the file's full range spans."), settings.heightmapSpan);
+                settings.heightmapBottom = EditorGUILayout.FloatField(new GUIContent("Black at (m)", $"The height of the file's black above the terrain's floor; the flat template ground is at {HeightmapImport.DefaultBottom} m."), settings.heightmapBottom);
+                settings.heightmapTopIsNorth = EditorGUILayout.Toggle("Top of the image is north", settings.heightmapTopIsNorth);
+                if (Path.GetExtension(settings.heightmapFile ?? "").ToLowerInvariant() != ".png")
+                    settings.heightmapBigEndian = EditorGUILayout.Toggle("Big-endian RAW (Mac)", settings.heightmapBigEndian);
+            }
             settings.mood = (MoodSettings)EditorGUILayout.ObjectField("Mood (empty: DefaultMood)", settings.mood, typeof(MoodSettings), false);
             if (GUILayout.Button("Create"))
             {

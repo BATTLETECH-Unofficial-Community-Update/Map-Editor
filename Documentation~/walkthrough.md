@@ -242,7 +242,7 @@ the preview than close ground, and whether the game does the same is still being
    | **Display name** | The name players see in the map list. Leave it empty and the kit makes one from the map name (`mapKit_myFirstMap` becomes "Map Kit My First Map"). |
    | **Biome** | The kind of land: it picks the ground textures. **Tundra Frozen** (`tundraFrozen`) is the one tested so far. It needs the art of a map with that biome in your project (step 1.7). |
    | **Terrain size (m)** | The width of the ground in metres. Leave it at `2048`, the size the kit is tested with. It must be a power of two of at least 256 (256, 512, 1024, 2048…). |
-   | **Heights** | `Flat` for level ground, or `Noise` for random hills. With `Noise`, a **Noise amplitude (m)** field appears: how high the hills go. |
+   | **Heights** | `Flat` for level ground, or `Noise` for random hills. With `Noise`, a **Noise amplitude (m)** field appears: how high the hills go. `Hills`, `Valley`, `Ridges` and `Basin` are ready-made shapes, gentlest in the middle where the lances meet; the line under the field says what each is. **Seed** picks a variation of the shape, and **Another** picks a new one. `Heightmap` takes a file of your own (see [Step A3](#step-a3-shape-the-ground)). |
    | **Mood (empty: DefaultMood)** | Leave it empty to use the game's default time of day and weather. |
 
 3. Press **Create**. The window closes, and the new map opens in Unity. The kit saves it as
@@ -304,6 +304,11 @@ The template's ground is a Unity *terrain*: a grid of heights. You raise, lower 
 Unity's **Terrain Tools** package (`com.unity.terrain-tools` 5.3.3) to your project, and it supplies the brushes used here.
 
 *Unity basics:* a *brush* paints in the Scene view while you hold the left mouse button and drag over the ground.
+
+If you made the ground in another program (World Machine, Gaea, a GIS tool), bring it in first with **UCU Map Kit → Import
+Heightmap…**: pick a 16-bit greyscale PNG or a 16-bit RAW file, type **Black to white (m)** (the height range that program
+used), leave **Black at (m)** at 190 unless you want the ground higher or lower, and press **Import onto
+terrain_instance_x0_y0**. Ctrl+Z undoes it. Do it before you move lances and place objects: they keep their heights.
 
 1. In the Hierarchy, click `terrain_instance_x0_y0`. The Inspector shows its **Terrain** component, with a row of
    five buttons under its name.
@@ -408,6 +413,10 @@ extraction builds for every retail map it brings in (step 1.7), in `Assets/MapKi
 2. Type in the search box to find an object, or press a kind button: **All**, **Rocks**, **Structures**, **Water**, **Decals** or
    **Lights**. Drag a tile into the Scene view, or select it and click in the Scene view. **Random rotation** and **Random
    scale** vary what you place.
+
+3. To reuse a cluster of objects (a rock outcrop, a walled yard), select them in the Scene view, type a name in **Group
+   name** at the bottom of the palette, and press **Save selection as group**. The **Groups** kind lists it; place it like
+   any tile.
 
 **You should see:** the object standing in the scene, and `Page 1 of N (M objects)` under the tiles. If the palette says `No objects in
 Assets/MapKitLibrary/Prefabs`, no retail map has been extracted into this project yet (step 1.7).

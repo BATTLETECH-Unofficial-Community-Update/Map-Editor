@@ -9,6 +9,8 @@
 //   with new encounter GUIDs (each placed building is its own Building in the game), and optional random rotation and scale.
 // Kinds: the library records each object's renderers but not its container (ObjectLibrary.cs writes no container), so the palette
 // reads them from a split map once (Read kinds from this map) and keeps them in Records/kinds.tsv.
+// - Groups (ObjectGroups.cs): Save selection as group keeps the selected objects under a name; the Groups kind lists them, and
+//   a placed group puts each of its objects into its own container, in one Undo step.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -22,7 +24,7 @@ using UnityEngine.UIElements;
 
 namespace UCU.MapKit
 {
-    public enum ObjectKind { All, Rocks, Structures, Water, Decals, Lights }
+    public enum ObjectKind { All, Rocks, Structures, Water, Decals, Lights, Groups }
 
     public class PaletteEntry
     {
@@ -78,7 +80,7 @@ namespace UCU.MapKit
         public static ObjectKind KindOf(string container) => Containers.FirstOrDefault(c => c.container == container).kind;
 
         public static string ContainerFor(PaletteEntry e) =>
-            e.kind != ObjectKind.All ? Containers.First(c => c.kind == e.kind).container : e.container;
+            e.kind == ObjectKind.Groups ? null : e.kind != ObjectKind.All ? Containers.First(c => c.kind == e.kind).container : e.container;
 
         public static Dictionary<string, string> ReadKinds()
         {
@@ -92,12 +94,13 @@ namespace UCU.MapKit
         public static List<PaletteEntry> LoadEntries()
         {
             var kinds = ReadKinds();
-            if (!AssetDatabase.IsValidFolder(PrefabRoot)) return new List<PaletteEntry>();
+            var groups = ObjectGroups.Entries();
+            if (!AssetDatabase.IsValidFolder(PrefabRoot)) return groups;
             return AssetDatabase.FindAssets("t:Prefab", new[] { PrefabRoot }).Select(AssetDatabase.GUIDToAssetPath).Select(p =>
             {
                 kinds.TryGetValue(p, out var c);
                 return new PaletteEntry { path = p, name = Path.GetFileNameWithoutExtension(p), container = c, kind = c == null ? ObjectKind.All : KindOf(c) };
-            }).OrderBy(e => e.name, StringComparer.OrdinalIgnoreCase).ToList();
+            }).OrderBy(e => e.name, StringComparer.OrdinalIgnoreCase).Concat(groups).ToList();
         }
 
         /// <summary>The entries a kind and a search show, in list order.</summary>
@@ -194,6 +197,13 @@ namespace UCU.MapKit
                 PrefabUtility.RecordPrefabInstancePropertyModifications(l);
             }
             Undo.RegisterCreatedObjectUndo(go, "Place " + e.name);
+            if (e.kind == ObjectKind.Groups)
+            {
+                // the group's objects go into their own containers, and the group itself leaves no trace in the map
+                var first = go.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.parent != null && t.parent.parent == go.transform);
+                ObjectGroups.Unpack(go, c => Container(scene, c));
+                go = first != null ? first.gameObject : null;
+            }
             Undo.CollapseUndoOperations(group);
             Undo.IncrementCurrentGroup();
             return go;
@@ -303,6 +313,13 @@ namespace UCU.MapKit
             pager.Add(pageLabel);
             pager.Add(new Button(() => SetPage(page + 1)) { text = "Next ▶", name = "next" });
             root.Add(pager);
+            var groupRow = new VisualElement { style = { flexDirection = FlexDirection.Row, alignItems = Align.Center } };
+            var groupName = new TextField("Group name") { name = "group-name", tooltip = "The name the Groups kind lists the saved selection under.", style = { flexGrow = 1 } };
+            groupName.labelElement.style.minWidth = 80;
+            groupRow.Add(groupName);
+            groupRow.Add(new Button(() => SaveGroup(groupName.value)) { text = "Save selection as group", name = "save-group",
+                tooltip = $"Saves the selected objects, as they stand, as a group in {ObjectGroups.Root}. The Groups kind places it again; each object goes back into its own container." });
+            root.Add(groupRow);
             var read = new Button(() => { Debug.Log("UCU Map Kit: " + ReadKindsFrom(SceneManager.GetActiveScene())); Reload(); })
                 { text = "Read kinds from this map", name = "read-kinds", tooltip = "Record which GAME/Parent_* container each library object stands in on the open map (a map Build Object Library has split)." };
             root.Add(read);
@@ -313,6 +330,21 @@ namespace UCU.MapKit
         }
 
         void OnDestroy() { if (Armed != null) Arm(null); }
+
+        void SaveGroup(string name)
+        {
+            try
+            {
+                var path = ObjectGroups.Save(name, Selection.gameObjects);
+                Debug.Log($"UCU Map Kit: saved {Selection.gameObjects.Length} selected object(s) as the group {path}.");
+                Reload();
+                SetKind(ObjectKind.Groups);
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is IOException)
+            {
+                EditorUtility.DisplayDialog("Save selection as group", ex.Message, "OK");
+            }
+        }
 
         public void Refresh()
         {
@@ -330,9 +362,10 @@ namespace UCU.MapKit
             foreach (var e in PageEntries()) grid.Add(Tile(e));
             var shown = Shown().Count;
             pageLabel.text = $"Page {page + 1} of {PageCount} ({shown} objects)";
-            int unread = all.Count(e => e.container == null), other = all.Count(e => e.container != null && e.kind == ObjectKind.All);
+            int unread = all.Count(e => e.container == null && e.kind != ObjectKind.Groups), other = all.Count(e => e.container != null && e.kind == ObjectKind.All);
             status.text = all.Count == 0
                 ? $"No objects in {PrefabRoot}. Open an extracted retail map and run UCU Map Kit/Setup/Build Object Library… first."
+                : kind == ObjectKind.Groups && shown == 0 ? "No groups yet: select placed objects in the map, type a group name below, and press Save selection as group."
                 : (Armed != null ? $"Placing {Path.GetFileNameWithoutExtension(Armed)}: click in the Scene view; Esc or the tile again stops. " : "Drag a tile into the Scene view, or select it and click in the Scene view. ")
                   + (unread > 0 ? $"{unread} objects have no kind yet: open the map they came from and press Read kinds. " : "")
                   + (other > 0 ? $"{other} come from other containers (stamps, ground plates, skirts, trees) and are listed under All only." : "");
@@ -344,7 +377,8 @@ namespace UCU.MapKit
             bool on = Armed == e.path;
             var tile = new Button(() => Arm(on ? null : e.path))
             {
-                name = "tile", tooltip = $"{e.name}\n{(e.kind == ObjectKind.All ? "no kind" : e.kind.ToString())}, from {e.container ?? "an unread map"}; placed under {GameRoot}/{ContainerFor(e) ?? ""}",
+                name = "tile", tooltip = e.kind == ObjectKind.Groups ? $"{e.name}\nA group: each of its objects goes into its own container under {GameRoot}."
+                    : $"{e.name}\n{(e.kind == ObjectKind.All ? "no kind" : e.kind.ToString())}, from {e.container ?? "an unread map"}; placed under {GameRoot}/{ContainerFor(e) ?? ""}",
                 style = { width = 96, height = 116, flexDirection = FlexDirection.Column, alignItems = Align.Center, paddingLeft = 2, paddingRight = 2 }
             };
             if (on) { tile.style.borderBottomWidth = 3; tile.style.borderBottomColor = new Color(0.24f, 0.49f, 0.9f); }

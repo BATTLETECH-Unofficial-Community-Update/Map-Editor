@@ -26,6 +26,11 @@ developed.
 
 ### Added
 
+- **Import Heightmap…**: a 16-bit greyscale PNG or 16-bit RAW onto the open map's terrain, with the metres it spans and
+  where its black sits, in one Undo step. **New Map from Template** can start from a heightmap too, or from one of four
+  seeded shapes (Hills, Valley, Ridges, Basin) that the kit computes on your machine.
+- **Object groups**: *Save selection as group* in the Objects palette keeps placed objects under a name in your
+  project's `Assets/MapKitLibrary/Groups`; the **Groups** kind places them again, each object back in its own container.
 - **What Test Map starts**, in the *Build* tab: the Skirmish layer (`-ucuContract`), the mood and both lances, per map.
   **`MapKitLoader` 0.6.0** reads `-ucuMood`, `-ucuPlayerLance` and `-ucuEnemyLance` and picks them in the lobby's own
   lists. When the game exits, **After the game** shows what `MapKitLoader.log` and MissionControl's log said about the
