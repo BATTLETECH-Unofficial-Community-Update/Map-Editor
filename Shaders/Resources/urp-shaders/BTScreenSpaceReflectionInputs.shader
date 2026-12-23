@@ -30,6 +30,8 @@ Shader "Hidden/BT-SSR-Inputs-URP"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferCommon.hlsl"
+            #define BT_URP_CLASS_BITS_ONLY
+            #include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
             TEXTURE2D_X(_BT_SSR_GBuffer0);
             TEXTURE2D_X(_BT_SSR_GBuffer1);
@@ -71,7 +73,9 @@ Shader "Hidden/BT-SSR-Inputs-URP"
                 half4 g1 = LOAD_TEXTURE2D_X(_BT_SSR_GBuffer1, coord);
                 half4 g2 = LOAD_TEXTURE2D_X(_BT_SSR_GBuffer2, coord);
                 uint flags = UnpackGBufferMaterialFlags(g0.a);
-                float metal = (flags & kMaterialFlagSpecularSetup) != 0 ? 0.0 : saturate((g1.r - 0.04) / 0.96);
+                // UCU #100: hair's G1.rgb is its strand data (bt-characterstandard.shader), not a reflectivity.
+                float metal = (flags & kMaterialFlagSpecularSetup) != 0 || (flags & BT_GBUFFER_CLASS_HIGH) == BT_GBUFFER_CLASS_HAIR
+                    ? 0.0 : saturate((g1.r - 0.04) / 0.96);
                 bool empty = rawDepth == UNITY_RAW_FAR_CLIP_VALUE;
 
                 Views v;

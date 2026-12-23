@@ -82,13 +82,16 @@ BTTerrainVaryings TessDomain(BTTessFactors factors, OutputPatch<BTTessControlPoi
     float2 controlUV = patch[0].uv0 * bary.x + patch[1].uv0 * bary.y + patch[2].uv0 * bary.z;
 
     // Domain shaders have no derivatives: every texture fetch is an explicit LOD 0 fetch.
+    // The centre mesh's vertex colour G is HBS's edge mask: 1 on the outer border, falling to 0 four rows in. The
+    // ring chunks beyond it are not tessellated and sit at the plain height, so the displacement fades to zero there.
+    float4 color = patch[0].color * bary.x + patch[1].color * bary.y + patch[2].color * bary.z;
     float height = BTTerrainDisplacedHeight(heightUV, controlUV, albedoUV);
-    positionWS += normalize(BTTerrainWorldNormal(heightUV, flip, float3(0, 1, 0))) * (height - 0.5) * BT_TESS_DISPLACEMENT;
+    positionWS += normalize(BTTerrainWorldNormal(heightUV, flip, float3(0, 1, 0))) * (height - 0.5) * BT_TESS_DISPLACEMENT * (1.0 - saturate(color.g));
 
     output.positionCS = TransformWorldToHClip(positionWS);
     output.positionWS = positionWS;
     output.normalWS = BTTerrainWorldNormal(heightUV, flip, float3(0, 1, 0));
-    output.color = patch[0].color * bary.x + patch[1].color * bary.y + patch[2].color * bary.z;
+    output.color = color;
     output.controlUV = heightUV;
     output.albedoUV = albedoUV;
     output.uv0 = controlUV;

@@ -1,6 +1,6 @@
 // Lightweight depth/normal edge-stopping bilateral denoiser for BTRayTracingFeature:
 //   Pass 0: 3x3 shadow penumbra filter (R8_UNorm -> _ScreenSpaceShadowmapTexture)
-//   Pass 1: 3x3 roughness-weighted glossy reflection filter (RGBAHalf -> _BT_RtReflTex)
+//   Pass 1: 5x5 roughness-weighted glossy reflection filter (RGBAHalf -> _BT_RtReflTex)
 Shader "Hidden/BT-RtDenoise"
 {
     SubShader
@@ -102,15 +102,15 @@ Shader "Hidden/BT-RtDenoise"
                 float centerLinZ = LinearEyeDepth(centerDepth, _ZBufferParams);
                 float3 centerN = normalize(g2c.xyz + 1e-6);
 
-                static const float kKernel[3] = { 0.25, 0.5, 0.25 };
+                static const float kKernel[5] = { 0.0625, 0.25, 0.375, 0.25, 0.0625 };
                 float4 sum = 0.0;
                 float wSum = 0.0;
 
                 [unroll]
-                for (int dy = -1; dy <= 1; dy++)
+                for (int dy = -2; dy <= 2; dy++)
                 {
                     [unroll]
-                    for (int dx = -1; dx <= 1; dx++)
+                    for (int dx = -2; dx <= 2; dx++)
                     {
                         int2 p = clamp(c + int2(dx, dy), int2(0, 0), maxC);
                         float d = LOAD_TEXTURE2D(_RtDepthTex, p).r;
@@ -120,8 +120,12 @@ Shader "Hidden/BT-RtDenoise"
                         float3 n = normalize(g2.xyz + 1e-6);
                         float nW = pow(saturate(dot(centerN, n)), 12.0);
                         float sW = exp(-abs(g2.w - smoothness) * 10.0);
-                        float w = kKernel[dx + 1] * kKernel[dy + 1] * exp(-zDiff * zDiff) * nW * sW;
-                        sum += LOAD_TEXTURE2D(_BlitTexture, p) * w;
+                        float w = kKernel[dx + 2] * kKernel[dy + 2] * exp(-zDiff * zDiff) * nW * sW;
+                        float4 s = LOAD_TEXTURE2D(_BlitTexture, p);
+                        // One ray per pixel: a lone hit on a bright emitter (an Argo light strip is ~34) would average to a white
+                        // speck. Weighting by 1 / (1 + brightness) fades lone hits and leaves evenly lit reflections unchanged.
+                        w /= 1.0 + max(s.r, max(s.g, s.b));
+                        sum += s * w;
                         wSum += w;
                     }
                 }

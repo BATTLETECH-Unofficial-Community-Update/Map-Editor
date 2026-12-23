@@ -21380,7 +21380,11 @@ void hs_c2f3ba52c99c1856_impl(
   // DXBC max r0.x, vpc0.x, vpc1.x
   r0.x = max(o0, o1);
   // DXBC max o3.x, r0.x, vpc2.x
+#if defined(SHADER_API_METAL)
+  o3 = max(r0.x, o2 + 1e-30);
+#else
   o3 = max(r0.x, o2);
+#endif
   // DXBC ret
 }
 

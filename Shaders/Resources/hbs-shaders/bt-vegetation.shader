@@ -57,7 +57,7 @@ Shader "BT_Vegetation"
 	}
 	SubShader
 	{
-		Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "UniversalMaterialType"="Lit" "Queue"="Geometry" }
+		Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "UniversalMaterialType"="Lit" "Queue"="Geometry" "DisableBatching"="True" }
 		LOD 300
 
 		HLSLINCLUDE
@@ -97,7 +97,7 @@ Shader "BT_Vegetation"
 
 			HLSLPROGRAM
 			#pragma target 4.5
-			#pragma vertex BTVertex
+			#pragma vertex BTVegetationVertex
 			#pragma fragment fragGBuffer
 			#pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
 			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
@@ -129,10 +129,13 @@ Shader "BT_Vegetation"
 			#endif
 			#pragma dynamic_branch _ _LOD1
 			#pragma dynamic_branch _ _NO_IMPOSTER
+			#pragma dynamic_branch _ _TREE_WIND
+			#pragma dynamic_branch _ _TREE_LOWQUAL
 			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpVegetation.hlsl"
 
-			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
+			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST; float4 _MainTex_TexelSize;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); float4 _BumpMap_ST;
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
@@ -184,7 +187,10 @@ Shader "BT_Vegetation"
 				float noise = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
 				clip(_StippleAlpha - noise);
 				#endif
-				BTAlphaClip(alpha, _Cutoff);
+				BTAlphaClipFoliage(alpha, _Cutoff, uv, _MainTex_TexelSize);
+
+				half foliageMask = BTFoliageMask(i.color.r, transmission);
+				albedo = BTApplyTreeInstanceTint(albedo, BTTreeOriginWS(i), foliageMask);
 
 				s.albedo = albedo;
 				s.alpha = alpha;
@@ -203,11 +209,13 @@ Shader "BT_Vegetation"
 				SurfaceData s;
 				half transmission;
 				SampleSurface(input, s, transmission);
-				half3 normalWS = input.normalWS;
+				half3 normalWS = SafeNormalize(input.normalWS);
 				#if defined(_NORMALMAP)
 				normalWS = BTTransformNormal(s.normalTS, input.normalWS, input.tangentWS);
 				#endif
-				s.emission += BTFoliageTransmission(input.positionWS, normalWS, s.albedo, transmission);
+				half foliageMask = BTFoliageMask(input.color.r, transmission);
+				normalWS = BTSoftenCanopyNormal(normalWS, input.positionWS, BTTreeOriginWS(input), foliageMask, 0.38h);
+				s.emission += BTFoliageTransmissionEnhanced(input.positionWS, normalWS, s.albedo, transmission);
 				return BTGBufferFragment(input, s, normalWS);
 			}
 			ENDHLSL
@@ -224,7 +232,7 @@ Shader "BT_Vegetation"
 
 			HLSLPROGRAM
 			#pragma target 4.5
-			#pragma vertex BTVertex
+			#pragma vertex BTVegetationVertex
 			#pragma fragment fragForward
 			#pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
 			#pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
@@ -246,10 +254,13 @@ Shader "BT_Vegetation"
 			#pragma multi_compile _ _EMISSION
 			#pragma dynamic_branch _ _LOD1
 			#pragma dynamic_branch _ _NO_IMPOSTER
+			#pragma dynamic_branch _ _TREE_WIND
+			#pragma dynamic_branch _ _TREE_LOWQUAL
 			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpVegetation.hlsl"
 
-			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
+			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST; float4 _MainTex_TexelSize;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); float4 _BumpMap_ST;
 			TEXTURE2D(_MetallicGlossMap); SAMPLER(sampler_MetallicGlossMap);
 			TEXTURE2D(_OcclusionMap); SAMPLER(sampler_OcclusionMap);
@@ -301,7 +312,10 @@ Shader "BT_Vegetation"
 				float noise = frac(52.9829189 * frac(dot(i.positionCS.xy, float2(0.06711056, 0.00583715))));
 				clip(_StippleAlpha - noise);
 				#endif
-				BTAlphaClip(alpha, _Cutoff);
+				BTAlphaClipFoliage(alpha, _Cutoff, uv, _MainTex_TexelSize);
+
+				half foliageMask = BTFoliageMask(i.color.r, transmission);
+				albedo = BTApplyTreeInstanceTint(albedo, BTTreeOriginWS(i), foliageMask);
 
 				s.albedo = albedo;
 				s.alpha = alpha;
@@ -320,11 +334,13 @@ Shader "BT_Vegetation"
 				SurfaceData s;
 				half transmission;
 				SampleSurface(input, s, transmission);
-				half3 normalWS = input.normalWS;
+				half3 normalWS = SafeNormalize(input.normalWS);
 				#if defined(_NORMALMAP)
 				normalWS = BTTransformNormal(s.normalTS, input.normalWS, input.tangentWS);
 				#endif
-				s.emission += BTFoliageTransmission(input.positionWS, normalWS, s.albedo, transmission);
+				half foliageMask = BTFoliageMask(input.color.r, transmission);
+				normalWS = BTSoftenCanopyNormal(normalWS, input.positionWS, BTTreeOriginWS(input), foliageMask, 0.38h);
+				s.emission += BTFoliageTransmissionEnhanced(input.positionWS, normalWS, s.albedo, transmission);
 				return BTForwardFragment(input, s, normalWS);
 			}
 			ENDHLSL
@@ -345,26 +361,32 @@ Shader "BT_Vegetation"
 			#pragma fragment fragShadow
 			#pragma multi_compile_instancing
 			#pragma instancing_options procedural:BTSetupTreeInstance
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 			#pragma multi_compile _ _ALPHATEST_ON
 			#pragma dynamic_branch _ _LOD1
 			#pragma dynamic_branch _ _NO_IMPOSTER
+			#pragma dynamic_branch _ _TREE_WIND
+			#pragma dynamic_branch _ _TREE_LOWQUAL
 			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpVegetation.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 
-			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
+			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST; float4 _MainTex_TexelSize;
 			float4 _Color;
 			half _Cutoff;
 			float3 _LightDirection;
 			float3 _LightPosition;
 
-			struct ShadowVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+			struct ShadowVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
 			ShadowVaryings vertShadow(BTAttributes input)
 			{
 				ShadowVaryings o;
 				UNITY_SETUP_INSTANCE_ID(input);
-				BTSinkShrub(input);
+				UNITY_TRANSFER_INSTANCE_ID(input, o);
+				BTVegetationPrepareVertex(input);
 				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 				#if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
@@ -384,8 +406,11 @@ Shader "BT_Vegetation"
 
 			half4 fragShadow(ShadowVaryings input) : SV_Target
 			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
+				BTClipFoliageShadowFade(input.positionCS);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
-				BTAlphaClip(tex.a * _Color.a, _Cutoff);
+				BTAlphaClipFoliage(tex.a * _Color.a, _Cutoff, input.uv, _MainTex_TexelSize);
 				return 0;
 			}
 			ENDHLSL
@@ -401,23 +426,27 @@ Shader "BT_Vegetation"
 
 			HLSLPROGRAM
 			#pragma target 4.5
-			#pragma vertex BTVertex
+			#pragma vertex BTVegetationVertex
 			#pragma fragment fragDepth
 			#pragma multi_compile_instancing
 			#pragma instancing_options procedural:BTSetupTreeInstance
 			#pragma multi_compile _ _ALPHATEST_ON
 			#pragma dynamic_branch _ _LOD1
 			#pragma dynamic_branch _ _NO_IMPOSTER
+			#pragma dynamic_branch _ _TREE_WIND
+			#pragma dynamic_branch _ _TREE_LOWQUAL
 			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
-			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpVegetation.hlsl"
+			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST; float4 _MainTex_TexelSize;
 			float4 _Color;
 			half _Cutoff;
 			half4 fragDepth(BTVaryings input) : SV_Target
 			{
 				UNITY_SETUP_INSTANCE_ID(input);
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
-				BTAlphaClip(tex.a * _Color.a, _Cutoff);
+				float2 uv = TRANSFORM_TEX(input.uv0, _MainTex);
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
+				BTAlphaClipFoliage(tex.a * _Color.a, _Cutoff, uv, _MainTex_TexelSize);
 				return 0;
 			}
 			ENDHLSL
@@ -432,7 +461,7 @@ Shader "BT_Vegetation"
 
 			HLSLPROGRAM
 			#pragma target 4.5
-			#pragma vertex BTVertex
+			#pragma vertex BTVegetationVertex
 			#pragma fragment fragNormals
 			#pragma multi_compile_instancing
 			#pragma instancing_options procedural:BTSetupTreeInstance
@@ -440,22 +469,27 @@ Shader "BT_Vegetation"
 			#pragma multi_compile _ _NORMALMAP
 			#pragma dynamic_branch _ _LOD1
 			#pragma dynamic_branch _ _NO_IMPOSTER
+			#pragma dynamic_branch _ _TREE_WIND
+			#pragma dynamic_branch _ _TREE_LOWQUAL
 			#define BT_SHRUB_SINK
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
-			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpVegetation.hlsl"
+			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST; float4 _MainTex_TexelSize;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); float4 _BumpMap_ST;
 			float4 _Color;
 			half _Cutoff, _BumpScale;
 			half4 fragNormals(BTVaryings input) : SV_Target
 			{
 				UNITY_SETUP_INSTANCE_ID(input);
-				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
-				BTAlphaClip(tex.a * _Color.a, _Cutoff);
-				half3 n = normalize(input.normalWS);
+				float2 uv = TRANSFORM_TEX(input.uv0, _MainTex);
+				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
+				BTAlphaClipFoliage(tex.a * _Color.a, _Cutoff, uv, _MainTex_TexelSize);
+				half3 n = SafeNormalize(input.normalWS);
 				#if defined(_NORMALMAP)
 				half4 nm = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, TRANSFORM_TEX(input.uv0, _BumpMap));
 				n = BTTransformNormal(BTUnpackNormal(nm, _BumpScale), input.normalWS, input.tangentWS);
 				#endif
+				n = BTSoftenCanopyNormal(n, input.positionWS, BTTreeOriginWS(input), input.color.r, 0.25h);
 				return half4(n, 0);
 			}
 			ENDHLSL

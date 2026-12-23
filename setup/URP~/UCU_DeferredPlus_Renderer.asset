@@ -270,6 +270,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UCU.URP.BTFinalCompositeFeature
   m_Active: 1
   m_Shader: {fileID: 4800000, guid: b0b107e0b7239eb43a6618625b701a17, type: 3}
+  m_FilmGrainTexture: {fileID: 2800000, guid: 654c582f7f8a5a14dbd7d119cbde215d, type: 3}
   m_ApplyExposure: 1
 --- !u!114 &5797284748642577497
 MonoBehaviour:

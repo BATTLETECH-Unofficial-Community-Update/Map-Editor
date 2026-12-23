@@ -123,6 +123,7 @@ Shader "Hidden/BT-DeferredLights"
             };
             StructuredBuffer<BTPortraitLightGpu> _BT_PortraitLights;
             int _BT_PortraitLightCount;
+            int _BT_HairLightCount;   // UCU #100: the same records for any camera, indexed like _BT_UrpLights
             // Retail textures, published from the portrait camera's BTCustomRenderer (BTCustomRenderer.cs:1262-1269; BTUrpCameraBridge.ApplyBtCameraGlobals).
             TEXTURE2D(_BT_PreIntegratedSSS); SAMPLER(sampler_BT_PreIntegratedSSS);
             TEXTURE2D(_BT_SkinTransmission); SAMPLER(sampler_BT_SkinTransmission);
@@ -1672,6 +1673,39 @@ Shader "Hidden/BT-DeferredLights"
                 return clamp(sum, 0.0, 65000.0);
             }
 
+            // UCU #100: a world hair pixel through the same retail programs, whose hair branch is DrawLights' own. The URP slots
+            // (bt-characterstandard.shader fragGBuffer): G1.r = shift, G1.gb = the tangent, G1.a = occlusion, G2.a = smoothness.
+            // Shadows are the port's (URP's atlas, by the light's _BT_UrpLights record). Authored Unity spots do not light hair.
+            float3 BTWorldHairLights(float2 uv, float3 posWS, float rawDepth, half4 g0, half4 g1, half4 g2)
+            {
+                float4 BT_G0 = float4(g0.rgb, g1.a);
+                float4 BT_G1 = float4(g1.g, g1.b, g2.a, g1.r);
+                float4 BT_G2 = float4(g2.xyz * 0.5 + 0.5, 1.0 / 3.0);
+                // The one difference on hair: the portrait spot weights occlusion 2.75 occ + 0.25, DrawLights' world programs
+                // 0.75 occ + 0.25 for every light (ps_8c02cf530ae4e32a, ps_3d473d880ff170ab).
+                float4 spotG0 = float4(BT_G0.rgb, BT_G0.a * (0.75 / 2.75));
+                float3 N = normalize(UnpackGBufferNormal(g2.rgb));
+                float4 v1 = float4(uv, 0.0, 1.0);
+                float3 v2 = mul(unity_WorldToCamera, float4(posWS, 1.0)).xyz;
+                float3 sum = 0.0;
+                int count = min(_BT_HairLightCount, 256);
+                [loop]
+                for (int i = 0; i < count; i++)
+                {
+                    BTPortraitLightGpu L = _BT_PortraitLights[i];
+                    float4 o0 = 0.0;
+                    if (L.otherParams.y == 1.0)
+                        BTPortraitSpotLegacy(v1, v2, spotG0, BT_G1, BT_G2, rawDepth, L.color, L.otherParams, L.shapeParams, L.position, L.lightMatrix, o0);
+                    else
+                        BTPortraitPointLegacy(v1, v2, BT_G0, BT_G1, BT_G2, rawDepth, L.color, L.otherParams, L.shapeParams, L.position, L.lightMatrix, o0);
+                    int shadowIndex = (int)floor(_BT_UrpLights[i].dirShadow.w + 0.5);
+                    if (shadowIndex >= 0 && any(o0.xyz > 0.0))
+                        o0.xyz *= SampleAdditionalLightRealtimeShadow(shadowIndex, posWS, SafeNormalize(L.position.xyz - posWS), N);
+                    sum += o0.xyz;
+                }
+                return clamp(sum, 0.0, 65000.0);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -1696,13 +1730,21 @@ Shader "Hidden/BT-DeferredLights"
                     float3 pPos = ComputeWorldSpacePosition(pUV, rawDepth, UNITY_MATRIX_I_VP);
                     return half4(BTPortraitLights(pUV, pPos, rawDepth, g0, LOAD_TEXTURE2D_X(_BT_GBuffer1, coord), LOAD_TEXTURE2D_X(_BT_GBuffer2, coord)), 0.0);
                 }
-                if ((materialFlags & BT_GBUFFER_CLASS_IRRADIANCE) == BT_GBUFFER_CLASS_RING)
+                if ((materialFlags & BT_GBUFFER_CLASS_HIGH) == BT_GBUFFER_CLASS_RING)   // exact: hair and skin carry the RING bit too
                 {
                     float2 ringUV = GetNormalizedScreenSpaceUV(input.positionCS);
                     float3 ringPos = ComputeWorldSpacePosition(ringUV, rawDepth, UNITY_MATRIX_I_VP);
                     float3 ringRay = normalize(ringPos - _WorldSpaceCameraPos.xyz);
                     float4 ring = BTRingId13(ringRay, g0, LOAD_TEXTURE2D_X(_BT_GBuffer1, coord), LOAD_TEXTURE2D_X(_BT_GBuffer2, coord));
                     return half4(ring.rgb, 0.0);
+                }
+                // UCU #100: hair takes retail's strand lighting (occlusion on the whole term, the narrow diffuse), not the port's
+                // standard model, which lit crew hair several times too bright.
+                if ((materialFlags & BT_GBUFFER_CLASS_HIGH) == BT_GBUFFER_CLASS_HAIR)
+                {
+                    float2 hUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                    float3 hPos = ComputeWorldSpacePosition(hUV, rawDepth, UNITY_MATRIX_I_VP);
+                    return half4(BTWorldHairLights(hUV, hPos, rawDepth, g0, LOAD_TEXTURE2D_X(_BT_GBuffer1, coord), LOAD_TEXTURE2D_X(_BT_GBuffer2, coord)), 0.0);
                 }
                 if (_BT_UrpLightCount <= 0)
                     return half4(0, 0, 0, 0);

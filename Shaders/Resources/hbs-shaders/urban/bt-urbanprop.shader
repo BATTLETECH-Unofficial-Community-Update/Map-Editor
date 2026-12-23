@@ -48,6 +48,7 @@ Shader "Urban/Urban Prop"
 			#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
 			#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _METALLICGLOSSMAP
@@ -58,6 +59,7 @@ Shader "Urban/Urban Prop"
 			#pragma multi_compile_fragment _ _BT_IRRADIANCE
 			#define BT_RETAIL_IRRADIANCE_WRITER
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
@@ -111,6 +113,7 @@ Shader "Urban/Urban Prop"
 			GBufferFragOutput fragGBuffer(BTVaryings input)
 			{
 				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				SurfaceData s;
 				SampleSurface(input, s);
 				half3 normalWS = input.normalWS;
@@ -227,16 +230,19 @@ Shader "Urban/Urban Prop"
 			#pragma vertex vertShadow
 			#pragma fragment fragShadow
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			float4 _Color;
 			half _Cutoff;
-			struct ShadowVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+			struct ShadowVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
 			ShadowVaryings vertShadow(BTAttributes input)
 			{
 				ShadowVaryings o;
 				UNITY_SETUP_INSTANCE_ID(input);
+				UNITY_TRANSFER_INSTANCE_ID(input, o);
 				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 				o.positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, GetMainLight().direction));
@@ -250,6 +256,8 @@ Shader "Urban/Urban Prop"
 			}
 			half4 fragShadow(ShadowVaryings input) : SV_Target
 			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
 				BTAlphaClip(tex.a * _Color.a, _Cutoff);
 				return 0;
@@ -270,13 +278,17 @@ Shader "Urban/Urban Prop"
 			#pragma vertex BTVertex
 			#pragma fragment fragDepth
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			float4 _Color;
 			half _Cutoff;
 			half4 fragDepth(BTVaryings input) : SV_Target
 			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
 				BTAlphaClip(tex.a * _Color.a, _Cutoff);
 				return 0;
@@ -296,15 +308,19 @@ Shader "Urban/Urban Prop"
 			#pragma vertex BTVertex
 			#pragma fragment fragNormals
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#pragma multi_compile _ _NORMALMAP
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
 			float4 _Color;
 			half _Cutoff, _BumpScale;
 			half4 fragNormals(BTVaryings input) : SV_Target
 			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
 				BTAlphaClip(tex.a * _Color.a, _Cutoff);
 				half3 n = normalize(input.normalWS);

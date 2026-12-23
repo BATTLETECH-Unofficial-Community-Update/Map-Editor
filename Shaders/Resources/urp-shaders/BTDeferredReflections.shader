@@ -101,7 +101,10 @@ Shader "Hidden/BT-DeferredReflections-URP"
                 // URP metallic workflow: G1.r = reflectivity = 0.04 + 0.96 * metallic (GBufferOutput.hlsl PackGBuffersBRDFData), G1.a =
                 // occlusion, G2.a = smoothness. A specular-setup material carries specular colour there; it is read as metallic 0.
                 float metallic = (flags & kMaterialFlagSpecularSetup) != 0 ? 0.0 : saturate((g1.r - 0.04) / 0.96);
-                float materialId = (flags & BT_GBUFFER_CLASS_IRRADIANCE) == BT_GBUFFER_CLASS_RING ? 0.333333343 : ((flags & BT_GBUFFER_CLASS_CHARACTER) != 0 ? 1.0 : 0.0);
+                // Retail's G2.w: 1/3 (rings and hair) takes no environment reflection, 2/3 (skin) its own dielectric lobe.
+                uint surface = flags & BT_GBUFFER_CLASS_HIGH;
+                float materialId = surface == BT_GBUFFER_CLASS_RING || surface == BT_GBUFFER_CLASS_HAIR ? 0.333333343
+                    : surface == BT_GBUFFER_CLASS_SKIN ? 0.666666687 : (flags & BT_GBUFFER_CLASS_CHARACTER) != 0 ? 1.0 : 0.0;
                 float3 N = normalize(UnpackGBufferNormal(g2.rgb));
                 float lin01 = Linear01Depth(rawDepth, _ZBufferParams);
                 return BTRetailDeferredReflection(P, lin01, N, _WorldSpaceCameraPos.xyz, g0.rgb, g1.a, metallic, g2.a, materialId, G3,
@@ -151,6 +154,7 @@ Shader "Hidden/BT-DeferredReflections-URP"
                             half4 g2 = LOAD_TEXTURE2D_X(_BT_GBuffer2, coord);
                             float3 G3 = LOAD_TEXTURE2D_X(_BT_ReflLightingTex, coord).rgb;
                             uint flags = UnpackGBufferMaterialFlags(g0.a);
+                            if ((flags & BT_GBUFFER_CLASS_HIGH) == BT_GBUFFER_CLASS_HAIR) return refl;   // UCU #100: no environment reflection on hair
                             float metallic = (flags & kMaterialFlagSpecularSetup) != 0 ? 0.0 : saturate((g1.r - 0.04) / 0.96);
                             float smoothness = g2.a;
                             float occ = g1.a;
@@ -554,7 +558,8 @@ Shader "Hidden/BT-DeferredReflections-URP"
                 // u7-irradiance-1: the irradiance class 0xC0 (BTUrpCommon.hlsl) also leaves urpLayout false; its writers are retail id 0 (Urban Building,
                 // Urban Prop) or 2/3 (BT_Vegetation, read here only as >= 0.9) with G1.g 0, so materialId1 = 0 is their retail value.
                 bool urpLayout = (flags & (BT_GBUFFER_CLASS_RING | BT_GBUFFER_CLASS_PORTRAIT)) == 0u && !specularSetup;
-                float materialId1 = (urpLayout && g1.g > 0.0) ? 1.0 : 0.0;
+                // BT-IceSurface (retail id 0) also writes G1.g, without a class bit; retail reads G1.y here on id 1 only.
+                float materialId1 = (urpLayout && g1.g > 0.0 && (flags & BT_GBUFFER_CLASS_CHARACTER) != 0) ? 1.0 : 0.0;
                 float4 BT_G0 = float4(g0.rgb, g1.a);                                           // albedo, occlusion
                 float4 BT_G1 = float4(metallic, SRGBToLinear(g1.g), g2.a, 0.0);                // metallic, G1.y, smoothness
                 float4 BT_G2 = float4(UnpackGBufferNormal(g2.rgb) * 0.5 + 0.5, materialId1);   // retail's unorm normal, the id-1 gate

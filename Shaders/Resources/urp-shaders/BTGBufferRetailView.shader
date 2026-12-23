@@ -87,9 +87,11 @@ Shader "Hidden/BT-GBufferRetailView"
                 // u7-classbit-1, mech pixels: retail Mech Standard G1.y = the heat mask, which the shim stores sRGB-encoded in G1.g (BTUrpCommon.hlsl
                 // contract; decoded as BTDeferredReflections pass 3 does). Retail G1.w = vertex colour g, which the shim stores linear in G1.b on mech
                 // pixels (u7-classbit-2, Sam D-20261203-13 A); the firing arc reads it as arc * (1 - G1.w) where G2.w == 1.
+                // A pixel without a class: BT-IceSurface stores retail's G1.y there (linear), every other writer leaves URP's 0.
+                half plainG1y = (flags & kMaterialFlagSpecularSetup) != 0 ? 0.0h : g1.g;
                 FragOut o;
                 o.g1 = half4(metallic,
-                             mech ? half(SRGBToLinear(g1.g)) : (classActive ? 0.5h : 0.0h),
+                             mech ? half(SRGBToLinear(g1.g)) : (classActive ? 0.5h : plainG1y),
                              g2.a,
                              mech ? g1.b : (classActive ? 1.0h : 0.0h));
                 o.g2 = half4(normal01, character ? 1.0h : 0.0h);

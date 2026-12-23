@@ -15,96 +15,52 @@ Shader "Unlit/BT-IceSurface"
 		Tags { "Queue"="AlphaTest+4" "RenderPipeline"="UniversalPipeline" }
 		Pass
 		{
-			Name "UniversalForward"
-			// Material queue 2460 is opaque: Deferred+ skips UniversalForward there, so the ice never drew (u7-iceplane-forward-opaque; the bt-water mapping).
-			Tags { "LightMode"="UniversalForwardOnly" }
+			// Retail draws the ice LightMode=Deferred, textured by world position. UCU's forward version sampled the plane's mesh UVs, which stretched
+			// one texel neighbourhood over a whole lake, and took no decals.
+			Name "UniversalGBuffer"
+			Tags { "LightMode"="UniversalGBuffer" }
 			ZWrite On
 			Cull Back
 
 			HLSLPROGRAM
 			#pragma target 4.5
-			#pragma vertex vert
+			#pragma vertex BTVertex
 			#pragma fragment frag
+			#pragma multi_compile_fragment _ _SCREEN_SPACE_IRRADIANCE
+			#pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
+			#pragma multi_compile_fragment _ _RENDER_PASS_ENABLED
+			#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+			#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
+			#pragma multi_compile_instancing
+			#define BT_RETAIL_G3_NO_OCCLUSION
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
 
-			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpSpace.hlsl"
-
-			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
 			TEXTURE2D(_NormalTex); SAMPLER(sampler_NormalTex);
 			TEXTURE2D(_MaskTex); SAMPLER(sampler_MaskTex);
 			TEXTURE2D(_SnowTex); SAMPLER(sampler_SnowTex);
 			TEXTURE2D(_SnowNormalTex); SAMPLER(sampler_SnowNormalTex);
 			TEXTURE2D(_SmoothnessTex); SAMPLER(sampler_SmoothnessTex);
+			float4 _Color;
 
-			CBUFFER_START(UnityPerMaterial)
-				float4 _MainTex_ST;
-				float4 _SnowTex_ST;
-				float4 _MaskTex_ST;
-				float4 _NormalTex_ST;
-				float4 _SnowNormalTex_ST;
-				float4 _SmoothnessTex_ST;
-				float4 _Color;
-			CBUFFER_END
-
-			struct Attributes
+			// Retail ps_9f5fdce3f958658d. Its o1.y = 1 - mask scales BT-Ice9, the glow drawn over this surface; BTGBufferRetailView hands it on from G1.g.
+			GBufferFragOutput frag(BTVaryings input)
 			{
-				float4 positionOS : POSITION;
-				float3 normalOS   : NORMAL;
-				float4 tangentOS  : TANGENT;
-				float2 uv         : TEXCOORD0;
-			};
-
-			struct Varyings
-			{
-				float4 positionCS : SV_POSITION;
-				float2 uv         : TEXCOORD0;
-				float3 positionWS : TEXCOORD1;
-				float3 normalWS   : TEXCOORD2;
-				float3 tangentWS  : TEXCOORD3;
-				float3 bitangentWS: TEXCOORD4;
-			};
-
-			Varyings vert(Attributes input)
-			{
-				Varyings output = (Varyings)0;
-				VertexPositionInputs pos = GetVertexPositionInputs(input.positionOS.xyz);
-				VertexNormalInputs nrm = GetVertexNormalInputs(input.normalOS, input.tangentOS);
-				output.positionCS = pos.positionCS;
-				output.positionWS = pos.positionWS;
-				output.uv = input.uv;
-				output.normalWS = nrm.normalWS;
-				output.tangentWS = nrm.tangentWS;
-				output.bitangentWS = nrm.bitangentWS;
-				return output;
-			}
-
-			half4 frag(Varyings input) : SV_Target
-			{
-				float2 uv = input.uv;
-				half4 snowAlbedo = SAMPLE_TEXTURE2D(_SnowTex, sampler_SnowTex, uv);
-				half4 baseAlbedo = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv);
+				UNITY_SETUP_INSTANCE_ID(input);
+				float2 uv = input.positionWS.xz * 0.01;
+				half4 snow = SAMPLE_TEXTURE2D(_SnowTex, sampler_SnowTex, uv);
 				half mask = SAMPLE_TEXTURE2D(_MaskTex, sampler_MaskTex, uv * 0.5).r;
-				half smoothness = SAMPLE_TEXTURE2D(_SmoothnessTex, sampler_SmoothnessTex, uv).r;
 
-				half3 albedo = lerp(_Color.rgb, snowAlbedo.rgb, mask) * baseAlbedo.rgb;
-
-				half3 snowNormal = UnpackNormalScale(SAMPLE_TEXTURE2D(_SnowNormalTex, sampler_SnowNormalTex, uv), 1.0);
-				half3 iceNormal = UnpackNormalScale(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, uv), 1.0);
-				half3 normalTS = normalize(lerp(iceNormal, snowNormal, mask));
-				float3x3 tangentToWorld = float3x3(input.tangentWS, input.bitangentWS, input.normalWS);
-				half3 normalWS = normalize(TransformTangentToWorld(normalTS, tangentToWorld));
-
-				half3 sunDir = BTSpaceSunDirection();
-				half3 sunColor = BTSpaceSunColor();
-				half diffuse = saturate(dot(normalWS, sunDir));
-				half3 ambient = SampleSH(normalWS);
-
-				half3 viewDir = normalize(GetWorldSpaceViewDir(input.positionWS));
-				half3 halfDir = normalize(sunDir + viewDir);
-				half specPower = exp2(smoothness * 10.0 + 1.0);
-				half specular = pow(saturate(dot(normalWS, halfDir)), specPower) * smoothness;
-
-				half3 color = albedo * (ambient + sunColor * diffuse) + sunColor * specular * 0.5;
-				return half4(color, 1.0);
+				SurfaceData s = (SurfaceData)0;
+				s.albedo = lerp(_Color.rgb, snow.rgb, mask);
+				s.alpha = 1;
+				s.smoothness = lerp(SAMPLE_TEXTURE2D(_SmoothnessTex, sampler_SmoothnessTex, uv).r, snow.a, mask);
+				s.occlusion = 1;
+				half3 ice = BTUnpackNormal(SAMPLE_TEXTURE2D(_NormalTex, sampler_NormalTex, uv), 1);
+				half3 snowN = BTUnpackNormal(SAMPLE_TEXTURE2D(_SnowNormalTex, sampler_SnowNormalTex, uv), 1);
+				s.normalTS = normalize(lerp(ice, snowN, mask));
+				GBufferFragOutput o = BTGBufferFragment(input, s, BTTransformNormal(s.normalTS, input.normalWS, input.tangentWS));
+				o.gBuffer1.g = 1 - mask;
+				return o;
 			}
 			ENDHLSL
 		}

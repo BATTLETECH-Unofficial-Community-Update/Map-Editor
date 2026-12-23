@@ -114,6 +114,7 @@ Shader "Battletech Decal"
 				float4 positionCS : SV_POSITION;
 				float3 decalUpWS  : TEXCOORD0;
 				nointerpolation uint decalInstance : TEXCOORD1;
+				float3 decalRightWS : TEXCOORD2;
 				UNITY_VERTEX_INPUT_INSTANCE_ID
 				UNITY_VERTEX_OUTPUT_STEREO
 			};
@@ -127,6 +128,7 @@ Shader "Battletech Decal"
 
 				o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
 				o.decalUpWS = SafeNormalize(TransformObjectToWorldDir(float3(0.0, 1.0, 0.0)));
+				o.decalRightWS = SafeNormalize(TransformObjectToWorldDir(float3(1.0, 0.0, 0.0)));
 			#if UNITY_ANY_INSTANCING_ENABLED
 				o.decalInstance = unity_InstanceID;
 			#else
@@ -208,10 +210,11 @@ Shader "Battletech Decal"
 				half3 finalNormal = surfNormalWS;
 			#if defined(_NORMALMAP)
 				half4 bump = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uv);
-				half2 b = (bump.xy * 2.0h - 1.0h) * _BumpScale;
-				half3 up = SafeNormalize(input.decalUpWS);
-				half3 binormal = cross(up, surfNormalWS);
-				half3 n = up * b.x + binormal * b.y + surfNormalWS * sqrt(saturate(1.0h - dot(b, b)));
+				// Retail: x is r * a (DXT5nm keeps x in alpha, r = 1) and the tangent is the decal's x axis. Reading r alone gives x = 1 everywhere, which
+				// replaced the surface normal with the tangent and lit steep rock as flat ground.
+				half2 b = (half2(bump.r * bump.a, bump.g) * 2.0h - 1.0h) * _BumpScale;
+				half3 tangent = SafeNormalize(input.decalRightWS);
+				half3 n = tangent * b.x + cross(surfNormalWS, tangent) * b.y + surfNormalWS * sqrt(saturate(1.0h - dot(b, b)));
 				finalNormal = SafeNormalize(n);
 			#endif
 				finalNormal = SafeNormalize(lerp(surfNormalWS, finalNormal, coverage));

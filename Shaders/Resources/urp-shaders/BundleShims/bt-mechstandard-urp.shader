@@ -374,6 +374,22 @@ Shader "BattleTech Mech Standard"
 
 		Pass
 		{
+			Name "MotionVectors"
+			Tags { "LightMode"="MotionVectors" }
+			ColorMask RG
+			Cull Back
+
+			HLSLPROGRAM
+			#pragma target 3.5
+			#pragma vertex BTShimMotionVertex
+			#pragma fragment BTShimMotionFragment
+			#pragma multi_compile_instancing
+			#pragma multi_compile_fragment _ _ALPHATEST_ON _DISSOLVE_FADE
+			ENDHLSL
+		}
+
+		Pass
+		{
 			Name "Meta"
 			Tags { "LightMode"="Meta" }
 			Cull Off

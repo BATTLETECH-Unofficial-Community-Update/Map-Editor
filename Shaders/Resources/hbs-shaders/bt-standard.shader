@@ -81,13 +81,19 @@ Shader "BattleTech Standard"
 			#pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
 			#include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#pragma multi_compile _ _VERTEX_BLEND
+			#pragma multi_compile_fragment _ _TERRAIN_BLEND
+			#pragma multi_compile_fragment _ _OVERLAY_MOSS
+			#pragma multi_compile_fragment _ _OVERLAY_UPMOSS
+			#pragma multi_compile_fragment _ _OVERLAY_DOWNMOSS
 			#pragma multi_compile _ _STIPPLE_FADE
 			#pragma multi_compile _ _NORMALMAP
 			#pragma multi_compile _ _METALLICGLOSSMAP
 			#pragma multi_compile _ _EMISSION
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); float4 _BumpMap_ST;
@@ -99,6 +105,8 @@ Shader "BattleTech Standard"
 			TEXTURE2D(_BlendMetallicGlossMap); SAMPLER(sampler_BlendMetallicGlossMap);
 			TEXTURE2D(_BlendNormalMap); SAMPLER(sampler_BlendNormalMap);
 			TEXTURE2D(_BlendOcclusionMap); SAMPLER(sampler_BlendOcclusionMap);
+			TEXTURE2D(_BT_TerrainHeight); SAMPLER(sampler_BT_TerrainHeight);
+			TEXTURE2D(_BT_TerrainAlbedo); SAMPLER(sampler_BT_TerrainAlbedo);
 			float4 _Color;
 			float4 _EmissionColor;
 			float4 _PaintColor1, _PaintColor2, _PaintColor3;
@@ -152,6 +160,16 @@ Shader "BattleTech Standard"
 				smoothness = lerp(smoothness, paintSmooth, paintMask);
 				metallic = lerp(metallic, paintMetal, paintMask);
 
+				#if defined(_TERRAIN_BLEND)
+				// Retail ps_427262fe8bd4d674: the last 1.5 m above the ground take the terrain's albedo and smoothness (its alpha), and no metal.
+				float2 terrainUV = (i.positionWS.xz + 1024.0) / 2048.0;
+				half4 ground = SAMPLE_TEXTURE2D_LOD(_BT_TerrainAlbedo, sampler_BT_TerrainAlbedo, terrainUV, 0);
+				half above = saturate((i.positionWS.y - SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, terrainUV, 0).x) / 1.5);
+				albedo = lerp(ground.rgb, albedo, above);
+				smoothness = lerp(ground.a, smoothness, above);
+				metallic *= above;
+				#endif
+
 				#if defined(_NORMALMAP)
 				half4 n = SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, uvB);
 				normalTS = BTUnpackNormal(n, _BumpScale);
@@ -181,14 +199,54 @@ Shader "BattleTech Standard"
 				#endif
 			}
 
+			#if defined(_OVERLAY_MOSS) && (defined(_OVERLAY_UPMOSS) || defined(_OVERLAY_DOWNMOSS))
+			TEXTURE2D(_BT_MossAlbedo);
+			TEXTURE2D(_BT_MossNormal);
+			TEXTURE3D(_BT_NoiseTex3D);
+			// The pass is at D3D's 16-sampler limit, so these three share the rock's own samplers.
+			float _BT_MossAmount;
+
+			// Retail ps_daa78e9201be17b0, on moss biomes: moss on up-facing surfaces (colour, normal, smoothness), then colour only towards the ground.
+			void BTRockMoss(BTVaryings i, inout SurfaceData s, inout half3 normalWS)
+			{
+				float4 n3 = _BT_NoiseTex3D.SampleBias(sampler_MainTex, i.positionWS * 0.0266666673, 3);
+				float noise = n3.x + n3.y * 0.5 + n3.z * 0.25 + n3.w * 0.125;
+				float2 mossUV = 10.0 * TRANSFORM_TEX(i.uv0, _MainTex);
+				half4 moss = SAMPLE_TEXTURE2D(_BT_MossAlbedo, sampler_MainTex, mossUV);
+
+				#if defined(_OVERLAY_UPMOSS)
+				half4 mossPacked = SAMPLE_TEXTURE2D(_BT_MossNormal, sampler_MainTex, mossUV);
+				half3 mossWS = BTTransformNormal(BTUnpackNormal(mossPacked, 1.0), i.normalWS, i.tangentWS);
+				half reach = smoothstep(0.0, 1.0, saturate(1.33333337 * (noise * 0.533333361 + 0.25))) * saturate(normalWS.y);
+				half top = smoothstep(0.0, 1.0, saturate(-5.0 * (moss.a - (_BT_MossAmount * reach * 0.01 + 0.1))));
+				s.albedo = lerp(s.albedo, moss.rgb, top);
+				s.smoothness = lerp(s.smoothness, 0.25, top);
+				normalWS = lerp(normalWS, mossWS, top);
+				#endif
+
+				#if defined(_OVERLAY_DOWNMOSS)
+				float2 terrainUV = (i.positionWS.xz + 1024.0) / 2048.0;
+				float height = i.positionWS.y - SAMPLE_TEXTURE2D_LOD(_BT_TerrainHeight, sampler_BT_TerrainHeight, terrainUV, 0).x;
+				half grain = noise * 0.533333361;
+				half low = 1.0 - smoothstep(0.0, 1.0, saturate((10.0 + height) / (grain * _BT_MossAmount + 10.0)));
+				half bottom = smoothstep(0.0, 1.0, saturate(-2.0 * (moss.a - (low * (1.0 - saturate(normalWS.y)) * grain + 0.25))));
+				s.albedo = lerp(s.albedo, moss.rgb, bottom);
+				#endif
+			}
+			#endif
+
 			GBufferFragOutput fragGBuffer(BTVaryings input)
 			{
 				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				SurfaceData s;
 				SampleSurface(input, s);
 				half3 normalWS = input.normalWS;
 				#if defined(_NORMALMAP)
 				normalWS = BTTransformNormal(s.normalTS, input.normalWS, input.tangentWS);
+				#endif
+				#if defined(_OVERLAY_MOSS) && (defined(_OVERLAY_UPMOSS) || defined(_OVERLAY_DOWNMOSS))
+				BTRockMoss(input, s, normalWS);
 				#endif
 				return BTGBufferFragmentClass(input, s, normalWS, BT_GBUFFER_CLASS_STANDARD);
 			}
@@ -44238,19 +44296,22 @@ fout frag(v2f i)
 			#pragma vertex vertShadow
 			#pragma fragment fragShadow
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			float4 _Color;
 			half _Cutoff;
 
-			struct ShadowVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+			struct ShadowVaryings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
 
 			ShadowVaryings vertShadow(BTAttributes input)
 			{
 				ShadowVaryings o;
 				UNITY_SETUP_INSTANCE_ID(input);
+				UNITY_TRANSFER_INSTANCE_ID(input, o);
 				float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
 				float3 normalWS = TransformObjectToWorldNormal(input.normalOS);
 				float3 lightDir = GetMainLight().direction;
@@ -44266,6 +44327,8 @@ fout frag(v2f i)
 
 			half4 fragShadow(ShadowVaryings input) : SV_Target
 			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv);
 				BTAlphaClip(tex.a * _Color.a, _Cutoff);
 				return 0;
@@ -44286,13 +44349,17 @@ fout frag(v2f i)
 			#pragma vertex BTVertex
 			#pragma fragment fragDepth
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			float4 _Color;
 			half _Cutoff;
 			half4 fragDepth(BTVaryings input) : SV_Target
 			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
 				BTAlphaClip(tex.a * _Color.a, _Cutoff);
 				return 0;
@@ -44312,15 +44379,19 @@ fout frag(v2f i)
 			#pragma vertex BTVertex
 			#pragma fragment fragNormals
 			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
 			#pragma multi_compile _ _ALPHATEST_ON
 			#pragma multi_compile _ _NORMALMAP
 			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
 			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
 			TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap); float4 _BumpMap_ST;
 			float4 _Color;
 			half _Cutoff, _BumpScale;
 			half4 fragNormals(BTVaryings input) : SV_Target
 			{
+				UNITY_SETUP_INSTANCE_ID(input);
+				LODFadeCrossFade(input.positionCS);
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, TRANSFORM_TEX(input.uv0, _MainTex));
 				BTAlphaClip(tex.a * _Color.a, _Cutoff);
 				half3 n = normalize(input.normalWS);
@@ -44330,6 +44401,36 @@ fout frag(v2f i)
 				#endif
 				return half4(n, 0);
 			}
+			ENDHLSL
+		}
+
+		// Per-object motion, for moving meshes such as the dropships. Vertex, cull and clips are DepthOnly's, so it covers the same pixels.
+		Pass
+		{
+			Name "MotionVectors"
+			Tags { "LightMode"="MotionVectors" }
+			ColorMask RG
+			Cull Back
+
+			HLSLPROGRAM
+			#pragma target 3.5
+			#pragma vertex BTShimMotionVertex
+			#pragma fragment BTShimMotionFragment
+			#pragma multi_compile_instancing
+			#pragma multi_compile _ LOD_FADE_CROSSFADE
+			#pragma multi_compile _ _ALPHATEST_ON
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BTUrpCommon.hlsl"
+			#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/LODCrossFade.hlsl"
+			TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex); float4 _MainTex_ST;
+			float4 _Color;
+			half _Cutoff;
+			void BTStandardMotionClip(float4 positionCS, float2 uv)
+			{
+				LODFadeCrossFade(positionCS);
+				BTAlphaClip(SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, uv).a * _Color.a, _Cutoff);
+			}
+			#define BT_SHIM_ALPHA_CLIP(positionCS, uv) BTStandardMotionClip(positionCS, uv)
+			#include "Packages/com.ucu.mapkit/Shaders/URP/BundleShims/BTUrpShimPasses.hlsl"
 			ENDHLSL
 		}
 

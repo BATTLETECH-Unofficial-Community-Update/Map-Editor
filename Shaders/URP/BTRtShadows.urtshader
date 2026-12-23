@@ -84,8 +84,6 @@ void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
     ray.tMin = 0.01f;
     ray.tMax = _RtShadowParams.z;
 
-    UnifiedRT::Hit payload = UnifiedRT::Hit::Invalid();
     UnifiedRT::RayTracingAccelStruct accelStruct = UNIFIED_RT_GET_ACCEL_STRUCT(_RayTracingAccelerationStructure);
-    UnifiedRT::TraceRay(dispatchInfo, accelStruct, 0xFFFFFFFFu, ray, UnifiedRT::kRayFlagAcceptFirstHitAndEndSearch, payload);
-    _RtShadowOut[coord] = payload.IsValid() ? 0.0f : 1.0f;
+    _RtShadowOut[coord] = BTRtSunBlocked(dispatchInfo, accelStruct, ray) ? 0.0f : 1.0f;
 }

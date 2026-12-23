@@ -9,6 +9,10 @@
 #define BT_GBUFFER_CLASS_PORTRAIT   0x80u
 #define BT_GBUFFER_CLASS_IRRADIANCE 0xC0u
 #define BT_GBUFFER_CLASS_HIGH       0xF0u
+// UCU #100: retail's hair (G2.a 1/3) and skin (2/3, the eyes included) material ids on world pixels. Both keep the CHARACTER bit; both
+// carry the RING bit, so a ring reader compares the whole high nibble.
+#define BT_GBUFFER_CLASS_HAIR       (BT_GBUFFER_CLASS_CHARACTER | BT_GBUFFER_CLASS_RING)
+#define BT_GBUFFER_CLASS_SKIN       (BT_GBUFFER_CLASS_STANDARD | BT_GBUFFER_CLASS_CHARACTER | BT_GBUFFER_CLASS_RING)
 #endif
 
 #if !defined(BT_URP_CLASS_BITS_ONLY) && !defined(BT_URP_COMMON_INCLUDED)
@@ -61,6 +65,21 @@ void BTSinkShrub(inout BTAttributes input)
 #endif
 }
 
+// Retail's BT_Vegetation and BT_Vegetation_Combine shadow pixel programs for _LOD1 clip against the 4x4 LOD dither mask by _LodFade, for trees
+// and shrubs alike. QuadTreeData stops casting a whole cell's shadows at two thirds of the tree distance, where _LodFade reaches 1, so the shadows
+// have dissolved before they go. Without it a cell's tree shadows switch on and off in one frame while the camera pans.
+void BTClipFoliageShadowFade(float4 positionCS)
+{
+#if defined(BT_SHRUB_SINK)
+    static const float bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    if (_LOD1)
+    {
+        uint2 p = uint2(positionCS.xy) & 3u;
+        clip(16.0 * (1.0 - _LodFade) - bayer[p.y * 4u + p.x] - 0.5);
+    }
+#endif
+}
+
 BTVaryings BTVertex(BTAttributes input)
 {
     BTVaryings output = (BTVaryings)0;
@@ -85,7 +104,9 @@ BTVaryings BTVertex(BTAttributes input)
 
 half3 BTUnpackNormal(half4 packed, half scale)
 {
-    return UnpackNormalScale(packed, scale);
+    // Retail scales xy first and rebuilds z from the result; URP's UnpackNormalScale does it the other way round, which flattens every map whose scale is not 1.
+    half2 b = (half2(packed.r * packed.a, packed.g) * 2.0h - 1.0h) * scale;
+    return half3(b, sqrt(saturate(1.0h - dot(b, b))));
 }
 
 half3 BTTransformNormal(half3 normalTS, float3 normalWS, float4 tangentWS)

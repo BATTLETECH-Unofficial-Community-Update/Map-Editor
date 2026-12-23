@@ -58,12 +58,13 @@ Shader "Hidden/BT-DecalBake"
 			{
 				float3 localNormal = mul((float3x3)_WorldToDecal, input.normalWS);
 				float plane = localNormal.y * rsqrt(max(dot(localNormal, localNormal), 1e-8));
+				// Discard like retail: every decal redraws the whole mech, so writing 0 here erases the logos already baked.
 				if (plane < 0.5)
-					return half4(0.0, 0.0, 0.0, 0.0);
+					discard;
 
 				float3 localPos = mul(_WorldToDecal, float4(input.positionWS, 1.0)).xyz + 0.5;
 				if (any(localPos < 0.0) || any(localPos > 1.0))
-					return half4(0.0, 0.0, 0.0, 0.0);
+					discard;
 
 				half4 tex = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, localPos.xz);
 				clip(tex.a - 0.1);

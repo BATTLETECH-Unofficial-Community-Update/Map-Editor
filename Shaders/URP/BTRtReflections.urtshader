@@ -88,7 +88,8 @@ void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
 
     UnifiedRT::Hit hit = UnifiedRT::Hit::Invalid();
     UnifiedRT::RayTracingAccelStruct accelStruct = UNIFIED_RT_GET_ACCEL_STRUCT(_RayTracingAccelerationStructure);
-    UnifiedRT::TraceRay(dispatchInfo, accelStruct, 0xFFFFFFFFu, ray, 0u, hit);
+    // Not the ground: its mesh has no texture, so the cubemap reflection stays.
+    UnifiedRT::TraceRay(dispatchInfo, accelStruct, 0xFFFFFFFFu & ~BT_RT_GROUND_MASK, ray, 0u, hit);
     if (!hit.IsValid())
     {
         // Alpha 0 -> BTDeferredReflections keeps retail environment cubemap / reflection probes on miss.
@@ -122,9 +123,7 @@ void RayGenExecute(UnifiedRT::DispatchInfo dispatchInfo)
         sRay.direction = _RtSunDir.xyz;
         sRay.tMin = 0.01f;
         sRay.tMax = _RtReflParams.x;
-        UnifiedRT::Hit sHit = UnifiedRT::Hit::Invalid();
-        UnifiedRT::TraceRay(dispatchInfo, accelStruct, 0xFFFFFFFFu, sRay, UnifiedRT::kRayFlagAcceptFirstHitAndEndSearch, sHit);
-        sunVis = sHit.IsValid() ? 0.0f : 1.0f;
+        sunVis = BTRtSunBlocked(dispatchInfo, accelStruct, sRay) ? 0.0f : 1.0f;
     }
 
     float3 radiance = albedo * (INV_PI * _RtSunColor.rgb * ndotl * sunVis + _RtAmbientColor.rgb) + emission;

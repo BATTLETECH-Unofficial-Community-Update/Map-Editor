@@ -54,6 +54,22 @@ bool BTRtPassesAlphaTest(UnifiedRT::HitContext hitContext)
     return true;
 }
 
+// The ground's mask bit (BTRayTracingFeature.GroundMask); every other instance has all bits.
+#define BT_RT_GROUND_MASK 0x2u
+
+// True where something stands between the ray's origin and the sun. The ground is traced on its own and from above only: terrain is drawn metres
+// below its mesh in places, and a ray that starts there must leave through the underside. A hill in the way is still entered from above.
+bool BTRtSunBlocked(UnifiedRT::DispatchInfo dispatchInfo, UnifiedRT::RayTracingAccelStruct accelStruct, UnifiedRT::Ray ray)
+{
+    UnifiedRT::Hit hit = UnifiedRT::Hit::Invalid();
+    UnifiedRT::TraceRay(dispatchInfo, accelStruct, 0xFFFFFFFFu & ~BT_RT_GROUND_MASK, ray, UnifiedRT::kRayFlagAcceptFirstHitAndEndSearch, hit);
+    if (hit.IsValid())
+        return true;
+    hit = UnifiedRT::Hit::Invalid();
+    UnifiedRT::TraceRay(dispatchInfo, accelStruct, BT_RT_GROUND_MASK, ray, UnifiedRT::kRayFlagAcceptFirstHitAndEndSearch | UnifiedRT::kRayFlagCullBackFacingTriangles, hit);
+    return hit.IsValid();
+}
+
 float BtIgn(float2 p)
 {
     return frac(52.9829189f * frac(dot(p, float2(0.06711056f, 0.00583715f))));

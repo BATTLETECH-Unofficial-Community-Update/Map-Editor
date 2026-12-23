@@ -3,20 +3,22 @@
 // Retail's Hidden/BT-ToneMapping (Assets/Resources/hbs-shaders/imageeffects/bt-tonemapping.shader)
 // resolves the frame in this order: exposure (2^(_EV-13) in the EV-13 retail domain), then the world
 // UI / selection layer (_BT_ElementUI) alpha-over, then the HUD layer (_BT_MainUI) alpha-over, then
-// screen fade. The first pass reads an HDR copy, followed by the two UI layers and fade:
+// screen fade. Passes 0 and 1 each read a copy of the frame:
 //   pass 0  bloom combine, vignette, exposure, white balance and filmic tone mapping
-//   pass 1  one UI layer        (Blend SrcAlpha OneMinusSrcAlpha)
+//   pass 1  both UI layers over a copy of the frame, lerped in sRGB as retail does
 //   pass 2  screen fade         (Blend SrcAlpha OneMinusSrcAlpha)
 //   pass 3  internal 32^3 color-grading LUT bake (exact port of bt-tonemapping.shader pass 5)
 //   pass 4  retail HDR bloom prefilter (bt-tonemapping.shader pass 0 ANTI_FLICKER)
 //   pass 5  retail HDR bloom downsample (bt-tonemapping.shader pass 1/2)
 //   pass 6  retail HDR bloom upsample + additive combine (bt-tonemapping.shader pass 3)
+//   pass 7  the player's gamma setting on the finished frame (end of bt-tonemapping.shader pass 4)
 Shader "Hidden/BT-FinalComposite"
 {
     Properties
     {
         _MainTex ("Source", 2D) = "white" {}
-        _LayerTex ("UI Layer", 2D) = "black" {}
+        _ElementLayerTex ("World UI Layer", 2D) = "black" {}
+        _MainLayerTex ("HUD Layer", 2D) = "black" {}
     }
     SubShader
     {
@@ -39,8 +41,10 @@ Shader "Hidden/BT-FinalComposite"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ACES.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/Common.hlsl"
 
             float _EV;
+            float _BT_ScreenFade;
             float3 _WhiteBalance;
             float4 _InternalLutParams;
             float _BT_UseInternalLut;
@@ -50,6 +54,8 @@ Shader "Hidden/BT-FinalComposite"
             float _BT_BloomSampleScale;
             float4 _BT_BloomTex_TexelSize;
             float _BT_PortraitAlphaFromDepth;
+            float4 _BT_FilmGrainTiling;
+            TEXTURE2D(_BT_FilmGrainTexture);
             TEXTURE2D(_InternalLutTex); SAMPLER(sampler_InternalLutTex);
             TEXTURE2D(_BT_BloomTex);    SAMPLER(sampler_BT_BloomTex);
             TEXTURE2D_X(_BT_PortraitDepthTex);
@@ -116,6 +122,8 @@ Shader "Hidden/BT-FinalComposite"
                     float vfactor = saturate(pow(saturate(1.0 - dot(vd, vd)), _BT_VignetteSettings.y));
                     frame.rgb = lerp(_BT_VignetteColor.rgb, frame.rgb, vfactor);
                 }
+                // Retail bt-tonemapping.shader: the fade scales linear HDR after the vignette and before exposure.
+                frame.rgb *= _BT_ScreenFade;
                 float3 color = RetailTone(frame.rgb);
                 if (_BT_UseInternalLut > 0.5)
                 {
@@ -128,6 +136,12 @@ Shader "Hidden/BT-FinalComposite"
                     float3 b = _InternalLutTex.SampleLevel(sampler_InternalLutTex, uv + float2(_InternalLutParams.y, 0), 0).rgb;
                     color = lerp(a, b, frac(slice));
                 }
+                // URP scales the original 0.2 intensity by four. Apply it after grading, before either UI layer.
+                UNITY_BRANCH
+                if (_BT_FilmGrainTiling.x > 0.0)
+                    color = ApplyGrain(color, input.texcoord, TEXTURE2D_ARGS(_BT_FilmGrainTexture, sampler_LinearRepeat),
+                        0.8, 0.8, _BT_FilmGrainTiling.xy, _BT_FilmGrainTiling.zw, 1.0);
+
                 #if defined(_PORTRAITCAM)
                 // u7-portrait-light-port-1: retail renders portraits into Linear ARGB32 RTs and reads them back as sRGB bytes
                 // (PortraitManager.cs:808-813, 869), so its _PORTRAITCAM tone-map program ends in a linear -> sRGB encode where the world
@@ -163,42 +177,53 @@ Shader "Hidden/BT-FinalComposite"
 
         Pass
         {
-            Name "UILayer"
+            Name "UILayers"
             ZWrite Off
             ZTest Always
             Cull Off
-            Blend SrcAlpha OneMinusSrcAlpha
+            Blend One Zero
 
             HLSLPROGRAM
             #pragma target 4.5
             #pragma vertex Vert
-            #pragma fragment FragLayer
+            #pragma fragment FragLayers
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-            #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/ACES.hlsl"
 
-            TEXTURE2D(_LayerTex); SAMPLER(sampler_LayerTex);
+            TEXTURE2D(_ElementLayerTex); SAMPLER(sampler_ElementLayerTex);
+            TEXTURE2D(_MainLayerTex);    SAMPLER(sampler_MainLayerTex);
+            TEXTURE2D(_BT_UIBloomTex);
+            TEXTURE2D(_GrungeTex);       SAMPLER(sampler_GrungeTex);
+            TEXTURE2D(_ScanlineTex);     SAMPLER(sampler_ScanlineTex);
             float4 _UITint;
             float _BT_ScreenFade;
+            float _BT_UIBloomIntensity;
+            float4 _BT_UIOverlay;   // grunge strength, scanline strength, scanline speed, screen width / height
 
-            struct Attributes { uint vertexID : SV_VertexID; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
-
-            Varyings Vert(Attributes input)
+            // Issue 86: retail lerps the UI over the scene on sRGB-encoded values, then decodes (bt-tonemapping.shader
+            // frag_9fcfd6638e7c10d9). A linear alpha blend lets far more of the scene through dark translucent panels.
+            // Retail converts with approximations that also crush dark pixels without UI (13/255 becomes 8). These are the exact
+            // conversions, so the scene outside the UI does not change; dark panels come out up to 5/255 lighter than retail.
+            float4 FragLayers(Varyings input) : SV_Target
             {
-                Varyings output;
-                output.positionCS = GetFullScreenTriangleVertexPosition(input.vertexID);
-                output.uv = GetFullScreenTriangleTexCoord(input.vertexID);
-                return output;
-            }
-
-            half4 FragLayer(Varyings input) : SV_Target
-            {
-                half4 layer = SAMPLE_TEXTURE2D(_LayerTex, sampler_LayerTex, input.uv);
-                half3 tint = max(_UITint.rgb, 1e-5);
-                layer.rgb *= tint;
-                layer *= saturate(_BT_ScreenFade <= 0.0 ? 1.0 : _BT_ScreenFade);
-                return layer;
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                float4 frame = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, input.texcoord);
+                float4 element = SAMPLE_TEXTURE2D(_ElementLayerTex, sampler_ElementLayerTex, input.texcoord);
+                float4 main = SAMPLE_TEXTURE2D(_MainLayerTex, sampler_MainLayerTex, input.texcoord);
+                // Retail GRUNGE and SCANLINE (bt-tonemapping.shader frag_cb3ab5a0744cec26): both darken the HUD's colour, not its alpha.
+                float scanline = SAMPLE_TEXTURE2D(_ScanlineTex, sampler_ScanlineTex, input.texcoord * 20.0 + 0.5 * _Time.y * _BT_UIOverlay.z).r;
+                float grunge = SAMPLE_TEXTURE2D(_GrungeTex, sampler_GrungeTex, float2(input.texcoord.x * _BT_UIOverlay.w, input.texcoord.y) * 10.0).r;
+                main.rgb *= lerp(1.0, scanline, _BT_UIOverlay.y) * lerp(1.0, grunge, _BT_UIOverlay.x);
+                float3 color = LinearToSRGB(frame.rgb);
+                color = lerp(color, LinearToSRGB(element.rgb * _BT_ScreenFade), saturate(element.a));
+                color = lerp(color, LinearToSRGB(main.rgb * _UITint.rgb * _BT_ScreenFade), saturate(main.a));
+                // Retail adds the blur in linear space after the HUD blend, before player gamma.
+                color = SRGBToLinear(color);
+                UNITY_BRANCH
+                if (_BT_UIBloomIntensity > 0.0)
+                    color += SAMPLE_TEXTURE2D(_BT_UIBloomTex, sampler_LinearClamp, input.texcoord).rgb * _BT_UIBloomIntensity;
+                return float4(color, frame.a);
             }
             ENDHLSL
         }
@@ -468,6 +493,97 @@ Shader "Hidden/BT-FinalComposite"
                          + SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + d.zw).rgb;
                 float3 baseCol = SAMPLE_TEXTURE2D(_BT_BloomBaseTex, sampler_BT_BloomBaseTex, uv).rgb;
                 return half4(s * 0.25 + baseCol, 0.0);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "Gamma"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            Blend One Zero
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment FragGamma
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+
+            float _BT_GammaExponent;   // 1 / (1 + _BT_Gamma)
+
+            float4 FragGamma(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                float4 frame = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, input.texcoord);
+                return float4(saturate(pow(max(frame.rgb, 0.0), _BT_GammaExponent)), frame.a);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "UIBloomPrefilter"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            Blend One Zero
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment FragUiBloomPrefilter
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+
+            TEXTURE2D(_MainLayerTex);
+            float _BT_UIBloomThreshold;
+
+            float4 FragUiBloomPrefilter(Varyings input) : SV_Target
+            {
+                float4 hud = SAMPLE_TEXTURE2D(_MainLayerTex, sampler_LinearClamp, input.texcoord);
+                float3 color = hud.rgb * saturate(hud.a);
+                float brightness = max(color.r, max(color.g, color.b));
+                float denominator = brightness + 1e-5;
+                // Hidden/BT-Blur's bright-pass filter for the SimGame HUD.
+                float knee = clamp(denominator, 0.0, 2e-5);
+                float contribution = max(brightness - _BT_UIBloomThreshold, knee * knee * 25000.0);
+                return float4(color * (contribution / denominator), 0.0);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "UIBloomBlur"
+            ZWrite Off
+            ZTest Always
+            Cull Off
+            Blend One Zero
+
+            HLSLPROGRAM
+            #pragma target 4.5
+            #pragma vertex Vert
+            #pragma fragment FragUiBloomBlur
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
+
+            float2 _BT_UIBloomStep;
+
+            float4 FragUiBloomBlur(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                float2 uv = input.texcoord;
+                float2 step = _BT_UIBloomStep;
+                float3 color = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv).rgb * 0.324;
+                color += (SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv - step).rgb
+                        + SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + step).rgb) * 0.232;
+                color += (SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv - 2.0 * step).rgb
+                        + SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + 2.0 * step).rgb) * 0.0855;
+                color += (SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv - 3.0 * step).rgb
+                        + SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv + 3.0 * step).rgb) * 0.0205;
+                return float4(color, 0.0);
             }
             ENDHLSL
         }
