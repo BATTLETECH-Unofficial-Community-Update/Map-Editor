@@ -26,6 +26,15 @@ developed.
 
 ### Added
 
+- **A doctor, one-command setup and an update path.** `setup/doctor.ps1` checks the computer against the Prerequisites
+  (Unity 7000.0.0b2, the UCU install and which release it is, ModTek 5, the retail install, the .NET SDK and .NET 8
+  runtime, `ilspycmd`, Python and the pip packages for extraction, `git`, `ffmpeg`, disk space and long paths) and prints
+  one line per check with the exact fix; it changes nothing. Setup now runs the same checks before it writes anything, so
+  a missing Python or `ilspycmd` stops it at the start instead of at step 1 or 4. `setup/new-project.ps1` creates the
+  Unity project and runs setup in one command. `setup/update-project.ps1` moves a project to a newer kit folder, and with
+  `-Ucu` brings its game code and `MapKitLoader` up to a UCU update while keeping every script's GUID, so scenes keep
+  their components. Setup records the UCU build the game code came from in `ProjectSettings/MapKitGameCode.json`, and
+  the doctor says when the install has moved on.
 - **The renderer's effect shaders.** The kit now carries the shaders that UCU's renderer names for ambient occlusion,
   deferred and screen-space reflections, the urban irradiance volume and ray tracing. The first three were named but
   missing before, so those effects could not run in the Game-View Preview.

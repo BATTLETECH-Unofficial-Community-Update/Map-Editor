@@ -39,8 +39,16 @@ Do these steps once. After that you can make as many maps as you like in the sam
 
 ### Step 1.1: Check what you need
 
-Go through the [prerequisites table](../README.md#prerequisites) and make sure each row is true on your computer. The ones
-people miss:
+Go through the [prerequisites table](../README.md#prerequisites) and make sure each row is true on your computer. The kit's
+doctor checks them for you. In PowerShell, run (all on one line):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\doctor.ps1" -Ucu "<UCU>" -Retail "<retail>" -Project "<project>"
+```
+
+`<project>` is the folder your project will be in (step 1.3), for example `C:\mk\mapKit_myMap`; it need not exist yet. The
+doctor only reads: it installs nothing. Each line starts with `[ OK ]`, `[WARN]`, `[FAIL]` or `[SKIP]`, and a line that is not
+OK ends with `FIX:` and what to do. The ones people miss:
 
 - Unity Hub: install it, sign in and activate a licence first (Unity's own instructions: [Managing licenses](https://docs.unity.com/en-us/hub/manage-license)).
 - Unity Editor **7000.0.0b2**, installed from Unity Hub. Any other version is refused.
@@ -57,9 +65,10 @@ below do: a path with a space in it, such as one under `Program Files (x86)`, fa
 
 The kit's tests ran on machines where Unity was already signed in and licensed.
 
-**You should see:** each row of the table is true. If one is not, fix it now. Setup checks your UCU and retail folders, ModTek,
-`dotnet`, Unity and the project before it writes anything. It does not check Python, which its first step needs, or `ilspycmd`,
-which its fifth step needs.
+**You should see:** the doctor's last line is `DOCTOR OK`. If a line says `[FAIL]`, do what its `FIX:` says and run the doctor
+again. A `[FAIL]` under *Setup (required)* stops setup; one under *To extract retail maps* stops step 1.7 only. A `[WARN]` is
+something that works but carries a risk, such as a long project path. Setup runs the same required checks before it writes
+anything.
 
 ### Step 1.2: Turn on mod support in UCU
 
@@ -72,6 +81,15 @@ Your map reaches the game as a mod, and ModTek is the program that loads mods. U
 **You should see:** the file `<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll` exists.
 
 ### Step 1.3: Create the Unity project
+
+*Short cut:* steps 1.3 and 1.5 can be one command. After step 1.4, run (all on one line, with Unity closed)
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\new-project.ps1" -Project "<some folder>\mapKit_myMap" -Ucu "<UCU>" -Retail "<retail>"
+```
+
+It runs the doctor's required checks, creates the project, waits for Unity to finish and runs setup. You should see what
+step 1.5 says you should see. Then go on at step 1.6. Or do it by hand:
 
 1. Choose a folder name for your mod, for example `mapKit_myMap`. The project's folder is named after your mod, and
    setup gives the project the same name (Unity Hub lists it under that name).
@@ -602,8 +620,11 @@ Start with the Console in Unity: a red line says what is wrong, and most of what
 
 ### If setup stops
 
-Setup checks a list of things before it writes anything: your UCU and retail folders, ModTek, `dotnet`, the project, the kit
-folder and Unity. Later steps can still stop it: Python at step 1 and `ilspycmd` at step 5. Its last line names the problem.
+Setup checks a list of things before it writes anything: first the doctor's required checks (Unity, UCU and ModTek, the retail
+folder, the .NET SDK and the .NET 8 runtime, `ilspycmd`, Python, disk space), printed one per line as the doctor prints them,
+then the project and the kit folder. A failed check ends with `… required check(s) failed: <names>. Fix them (each FIX above)
+and run again; nothing was written.`: do what each `[FAIL]` line's `FIX:` says. A later step can still stop setup; its last
+line names the problem.
 
 | Setup says | What to do |
 |---|---|

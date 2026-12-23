@@ -20,13 +20,15 @@ param([Parameter(Mandatory)][string]$Ucu, [Parameter(Mandatory)][string]$Retail,
       [string]$Unity = (Join-Path $env:ProgramFiles 'Unity\Hub\Editor\7000.0.0b2\Editor\Unity.exe'), [string]$Work = '',
       [string]$Name = '', [string]$Company = '')
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'mapkit-common.ps1')
 $kit = Split-Path $PSScriptRoot -Parent
 $Project = (Resolve-Path $Project).Path.TrimEnd('\')
 if (-not $Work) { $Work = Join-Path (Split-Path $Project -Parent) 'mapkit-work' }
 $logs = Join-Path $Work 'logs'
-New-Item -ItemType Directory -Force $logs | Out-Null
 
-# Checks first: nothing is written until all of them pass.
+# Checks first: nothing is written until all of them pass. The doctor's required checks (doctor.ps1, the same code):
+# Unity, UCU and ModTek 5, retail, the .NET SDK and .NET 8 runtime, ilspycmd, Python 3, disk space and path length.
+Assert-MapKitSetupChecks -Ucu $Ucu -Retail $Retail -Unity $Unity -Project $Project
 if (-not (Test-Path "$Ucu\Managed\Assembly-CSharp.dll")) { throw "Not a UCU install: $Ucu\Managed\Assembly-CSharp.dll is missing (a Unity 7 CoreCLR player keeps its managed assemblies in Managed, beside BattleTech.exe)." }
 if (-not (Test-Path "$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll")) { throw "$Ucu has no Mods\ModTek ($Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll is missing; MapKitLoader is built against it). Turn on Mod support in UCU's launcher: it installs the ModTek 5 that UCU 3.x needs into $Ucu\Mods\ModTek. ModTek 4.x does not run on UCU 3.x." }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "The .NET SDK (dotnet) is not on PATH: setup builds MapKitLoader with it." }
@@ -40,6 +42,7 @@ if (-not (Test-Path $Unity)) { throw "Unity 7000.0.0b2 is not at $Unity (pass -U
 $rx = [regex]::Escape($Project) + '(["\s\\]|$)'
 function Test-ProjectOpen { @(Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/', '\') -match $rx }).Count -gt 0 }
 if (Test-ProjectOpen) { throw "Unity has $Project open. Close it and run setup again." }
+New-Item -ItemType Directory -Force $logs | Out-Null
 $py = if (Get-Command py -ErrorAction SilentlyContinue) { @('py', '-3') } else { @('python') }
 function Invoke-Py { & $py[0] @($py | Select-Object -Skip 1) @args; if ($LASTEXITCODE) { throw "$($args[0]) failed (exit $LASTEXITCODE)." } }
 
@@ -64,6 +67,7 @@ Copy-Item (Join-Path $PSScriptRoot 'ProjectSettings~\TagManager.asset') "$Projec
 & (Join-Path $PSScriptRoot 'decompile.ps1') -Ucu $Ucu -Project $Project -Work $Work
 Invoke-Py (Join-Path $PSScriptRoot 'fix-artefacts.py') "$Project\Assets\HBS-Decompiled"
 Invoke-Py (Join-Path $PSScriptRoot 'block-ns.py') "$Project\Assets"
+Write-MapKitGameCode -Project $Project -Ucu $Ucu -Kit $kit   # which UCU build the game code came from (doctor.ps1, update-project.ps1)
 "== 5/9 URP assets and renderer-feature script GUIDs"
 Invoke-Py (Join-Path $PSScriptRoot 'urp-assets.py') $Project $kit
 "== 6/9 project settings"
@@ -86,15 +90,7 @@ if ($LASTEXITCODE -ge 8) { throw "Copying the kit failed (robocopy $LASTEXITCODE
 # predefined Assembly-CSharp) cannot have one: its C# ships in Editor~ and is copied where Unity compiles it.
 Invoke-Py (Join-Path $PSScriptRoot 'install_editor_code.py') $Project "$Project\Packages\com.ucu.mapkit"
 "== 8/9 MapKitLoader (the loader mod every kit map needs; built from Loader~ against this UCU install)"
-$lw = "$Project\MapKitOutput\_loader"
-if (Test-Path $lw) { Remove-Item -Recurse -Force $lw }
-New-Item -ItemType Directory -Force "$lw\src" | Out-Null
-Copy-Item (Join-Path $kit 'Loader~\*') "$lw\src" -Include *.cs, *.csproj, mod.json
-$log = Join-Path $logs 'setup-8-loader.log'
-& { $ErrorActionPreference = 'Continue'   # a native stderr line under Stop would end setup before the exit code is read
-    dotnet build "$lw\src\MapKitLoader.csproj" -c Release -nologo "-p:ManagedDir=$Ucu\Managed" "-p:HarmonyDll=$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll" -o "$lw\MapKitLoader" *> $log }
-if ($LASTEXITCODE -or -not (Test-Path "$lw\MapKitLoader\MapKitLoader.dll")) { throw "Building MapKitLoader failed (dotnet exit $LASTEXITCODE); see $log." }
-"MapKitLoader: $lw\MapKitLoader (MapKitLoader.dll sha256 $((Get-FileHash "$lw\MapKitLoader\MapKitLoader.dll").Hash))"
+Invoke-MapKitLoaderBuild -Kit $kit -Ucu $Ucu -Project $Project -Log (Join-Path $logs 'setup-8-loader.log')
 "== 9/9 first compile"
 $log = Join-Path $logs 'setup-9-compile.log'
 $out = Invoke-Unity $log ''

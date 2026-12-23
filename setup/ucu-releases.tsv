@@ -1,0 +1,10 @@
+# UCU releases the kit knows, by the SHA-512 of their Managed/Assembly-CSharp.dll (the "built" row of each release's public
+# ucu-manifest-u7.tsv, which every UCU install also carries). doctor.ps1 names an install's release from it, and setup and
+# update-project.ps1 record it in <project>/ProjectSettings/MapKitGameCode.json. Add a row for each new UCU release; an
+# install that matches no row is reported as an unknown build, not refused. The kit's target release is mapkit-common.ps1's
+# $MapKitUcuRelease.
+release	assembly_csharp_sha512
+3.1.9-2B	9d96f93dea575a0dfc39ffa13680b26fde46b753e16c47f34209bf7b0566030d4210b45f2a336a64df4789eae91997c7841f5abb1031659fbc10ba397c4c9a51
+3.1.10-2B	b391ffe6dd92d7e4c521bcc175de4107fa86428ebb697c4e7815677d744a743fd2060e04449199fbf9bda6b5ff2adcdc49414e58d69260bb7db4f40582c5c511
+3.1.11-2B	196cfd0de1c5b24ee0e965eb33fc9a2abed8fc6e83051136ad82e101599c4e0fab55e73697c4bf6eb9639a71be198fbb4a2fc905df5e8baf9d9c9063c8d99c85
+3.1.12-2B	2e0611a4e9821c5a807bdb4dfabb473779740cc3e7582a0e1539620b8986b7f9073f241d6752d22ff9fbbcd9ba19ecba85d4c4aaf3a5726ad96f74875b8e8b75

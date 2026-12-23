@@ -97,6 +97,18 @@ of the windows and buttons. Nobody has followed these documents by hand from sta
 
 ## Prerequisites
 
+The kit's **doctor** checks every row of this table on your computer and prints one line per check, with the exact fix for
+anything missing. It only reads: it installs nothing, changes nothing and makes no network call. Run it in PowerShell:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\doctor.ps1" -Ucu "<UCU install>" -Retail "<retail BATTLETECH install>" -Project "<your project folder, made or to be made>"
+```
+
+It ends with `DOCTOR OK`, or with what failed: exit 1 when setup cannot run, exit 2 when setup can run but something
+else is missing (the Python packages or Mapkit Asset Manager that extracting retail maps needs, or, for a project
+already set up, a UCU update the project has not caught up with). `-Ucu`, `-Retail` and `-AssetManager` default to what
+the kit's Editor windows remembered on this computer. Setup runs the same required checks before it writes anything.
+
 | You need | Notes |
 |---|---|
 | **Windows** | Only Windows has been tried. |
@@ -105,7 +117,7 @@ of the windows and buttons. Nobody has followed these documents by hand from sta
 | **Your retail BATTLETECH install** (Steam or GOG) | The kit copies art from it into your project, on your machine. Tested with GOG and with a Steam install on a second drive. |
 | **.NET SDK 10 or later, .NET 8 runtime and `ilspycmd` 9.0.0.7889** | Install a .NET SDK (10 or later) and the .NET 8 runtime: `ilspycmd` runs only on .NET 8, Mapkit Asset Manager is built for `net10.0`, and a newer runtime alone does not replace .NET 8. `dotnet tool install -g ilspycmd --version 9.0.0.7889`. Setup uses `ilspycmd` to turn UCU's game code into source the Editor compiles, and refuses another version. Setup and Test Map in UCU also use the SDK to build `MapKitLoader` (`assetripper-patches/README.md`). Tested with SDK 11.0.100. |
 | **git** | Only to build Mapkit Asset Manager: the build fetches AssetRipper's source with it (`assetripper-patches/README.md`). Tested with git 2.54.0. |
-| **Python 3** | Tested with 3.12 and 3.13. Setup does not check for it, and its first step needs it. Setup's own steps need only Python; extracting retail maps also needs `pip install UnityPy==1.25.0 numpy imagecodecs OpenEXR Pillow`. |
+| **Python 3** | Tested with 3.12 and 3.13. Setup's own steps need only Python; extracting retail maps also needs `pip install UnityPy==1.25.0 numpy imagecodecs OpenEXR Pillow` (the doctor checks each one). |
 | **ffmpeg** with libvpx and libvorbis | Only for urban maps, whose billboard screens carry video. A full build (`winget install Gyan.FFmpeg`, or gyan.dev) with `ffmpeg` and `ffprobe` on PATH before you start the Editor. The kit converts retail's H.264 clips to VP8 `.webm`, as UCU does, because H.264 plays as colour bars under Proton. Without ffmpeg the conversion refuses and changes nothing. |
 | **Mapkit Asset Manager** | Only to extract retail maps. It is AssetRipper 1.3.14 with the kit's patches (`assetripper-patches/`), built once by you. See [Extract a retail map](#extract-a-retail-map). |
 | **Disk space** | About 23 GB for a project holding one map's art. Extracting a map needs up to 2.75 times its input files at its peak (Taiga River 19.6 GB, Terrace Plaza 23.6 GB), and each map adds about 1 to 3 GB to the project. Not measured for a project that holds only template maps. |
@@ -113,6 +125,18 @@ of the windows and buttons. Nobody has followed these documents by hand from sta
 You do not need the UCU source code, its `tools/` folder, or any UCU developer setup.
 
 ## Setup
+
+**In one command.** Once the doctor is happy, `setup/new-project.ps1` makes the project and sets it up: it runs the
+doctor's required checks, creates an empty Unity 7000.0.0b2 project in batch mode, waits for it, then runs setup on it
+(steps 2 and 4 below). Unity must already be installed, signed in and licensed (step 1), and Unity closed:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\new-project.ps1" -Project "<new project folder>" -Ucu "<UCU install>" -Retail "<retail BATTLETECH install>"
+```
+
+The project folder must not exist yet, or be empty. Keep its path short, such as `C:\mk\mapKit_myMap` (the doctor warns
+about a long one). It takes `-Unity`, `-Work`, `-Name` and `-Company` as setup does, and ends with `SETUP OK`. Then go on at
+step 5. The steps below do the same by hand.
 
 1. Install Unity Hub, sign in and activate a licence first (Unity's own instructions: [Managing licenses](https://docs.unity.com/en-us/hub/manage-license)), then
    install Unity Editor 7000.0.0b2 from the Hub.
@@ -200,12 +224,43 @@ call it in the Editor.
 
 ### Updating the kit in a project
 
-Setup runs once per project. To move a project to a newer kit folder, close Unity, delete
-`<your project>\Packages\com.ucu.mapkit`, and copy the new kit folder there in its place (leave out any `__pycache__`,
-`obj` or `.git` folder, as setup does). Then, still with Unity closed, run
-`py -3 "<your project>\Packages\com.ucu.mapkit\setup\install_editor_code.py" "<your project>"`: it replaces the kit's Editor
-code in `Assets/MapKit/Editor` with the new kit's. Open the project; the Console should show no red lines. Your maps,
-extracted maps and `MapKitOutput` are not touched.
+Setup runs once per project. To move a project to a newer kit folder, put the new kit folder somewhere outside the
+project, close Unity, and run `update-project.ps1` from the **new** kit folder:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "<new kit folder>\setup\update-project.ps1" -Project "<your project>"
+```
+
+It does what the old manual update did (replace `Packages\com.ucu.mapkit` with the new kit, leaving out `__pycache__`,
+`obj` and `.git`, and run `install_editor_code.py`) and the parts of setup that come with the kit: the Unity packages the
+kit pins, UCU's layer and tag table, `Assets/csc.rsp`, and the URP assets with their script GUIDs. Then it compiles the
+project in batch mode and ends with `UPDATE OK` or names the compile errors. Add `-NoCompile` to leave the compile to the
+next Editor open. Your maps, extracted maps, moods and the map folders in `MapKitOutput` are not touched. It does not run
+setup's project-settings step again, which would reset the project's name.
+
+### After UCU updates
+
+Two things in a kit project are built from your UCU install, and they go stale when UCU updates:
+
+- **The game code** in `Assets/HBS-Decompiled` and `Assets/Plugins` (setup step 4), with the game database and the game's
+  third-party DLLs. Until it is refreshed, Map Check, the exporter and Build Mod run the old game's code, so a change
+  that a UCU update makes to the map or encounter code shows in the game but not in the Editor.
+- **`MapKitLoader`** in `MapKitOutput/_loader` (setup step 8).
+
+Setup records which UCU build the game code came from in `ProjectSettings/MapKitGameCode.json`, and the doctor compares
+it with the install (`doctor.ps1 -Project "<your project>" -Ucu "<UCU install>"`, group *This project*). When UCU has
+updated, close Unity and run:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\update-project.ps1" -Project "<your project>" -Ucu "<UCU install>"
+```
+
+With `-Ucu` it also decompiles the game code again and brings it in **keeping every script's GUID**, so the components
+in your scenes stay attached (`setup/refresh_game_code.py`: a script the new game code no longer has is deleted with its
+`.meta`; one that moved to another folder keeps its GUID), copies the game database and DLLs again, builds `MapKitLoader`
+again, and rewrites `MapKitGameCode.json`. **Test Map in UCU** then puts the new loader in the install. A project set up
+before the kit recorded the game code shows a warning in the doctor instead of a failure: run the command once after a
+UCU update to be sure. Nothing is written to the UCU install.
 
 ## Your first map
 
