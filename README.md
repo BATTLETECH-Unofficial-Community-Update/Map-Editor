@@ -474,8 +474,13 @@ mod folder (which Test Map installs) beside a package that holds the same map.
 **Test Map in UCU** does it all: set your UCU install folder in the Map Kit window's *Build* tab, then press it. It builds
 the mod, copies it and `MapKitLoader` into that install's `Mods` folder (a `MapKitLoader` of an older version is built again), and starts UCU
 with `-ucuMap <your map id>`: the game skips its intro, opens Skirmish, picks your map and starts the mission by itself, BEGIN MISSION
-included, with no clicks. The lances are the lobby's own (a random lance each side) and the
-mood is the one the lobby picks. A game started this way skips the
+included, with no clicks. Under **What the test starts** you can choose the Skirmish layer, the mood and each side's
+lance for this map; left empty, they are the lobby's own (the first Skirmish layer, the mood the lobby picks, a lance
+each side). `MapKitLoader` picks them in the lobby's own lists. A mood or lance the lobby does not offer, for example
+a stock lance above the lobby's budget, is logged and the lobby's own is kept. Play stores the lances as the lobby's
+last used ones, as every Skirmish Play does. When the game exits, **After the game** shows what `MapKitLoader.log` and
+MissionControl's `output.log` said about the map: whether the game registered it and the mission began, and each error
+and warning. Buttons open both logs. **Read the logs** reads them again at any time. A game started this way skips the
 first-launch notices (the Paradox welcome and the GDPR notice) for that session: `MapKitLoader` sees the
 `UCU_MAPKIT_TESTMAP` variable Test map sets and leaves them out. Nothing is written to your settings, your analytics
 setting is never changed, and the kit sends nothing anywhere. When you start UCU yourself, the notices show as they
@@ -499,7 +504,8 @@ By hand:
 3. Start UCU, open **Skirmish**, pick the map. Or start it with the map's id as an argument and let `MapKitLoader` do
    those clicks: `BattleTech.exe -ucuMap <map id>` (`-ucuMap=<map id>` works too). Add `-ucuContract "<layer id, name or
    guid>"` to pick one of the map's Skirmish layers; with no match, or without it, the first Skirmish layer is used, as in
-   the lobby. `MapKitLoader` skips the intro, presses Skirmish and Single Player, selects the map in the lobby's own list,
+   the lobby. `-ucuMood <mood name>`, `-ucuPlayerLance <lance id>` and `-ucuEnemyLance <lance id>` pick the mood and the
+   lances the same way (`MapKitLoader` 0.6.0 and later). `MapKitLoader` skips the intro, presses Skirmish and Single Player, selects the map in the lobby's own list,
    waits until both lances are filled, presses Play, and presses BEGIN MISSION when it is enabled. Without `-ucuMap`
    nothing of this is active. If the id is not in Skirmish's map list, or a step does not happen in time, one line goes to
    `MapKitLoader.log` and the game stays where it is (the main menu, or the lobby).
@@ -565,7 +571,8 @@ played with.
 - Lowest supported UCU version: 3.1.12-2B, the release the kit's render settings and shaders come from. `MapKitLoader` 0.3.0
   was last loaded in a running game on 3.0.0-3A. 0.4.0 has been built against UCU 3.1.12-2B and finds the maps in a package,
   but has not been loaded in a game yet. 0.5.0 has been built against UCU 3.1.10-2B and its new log lines tried outside the
-  game; it has not been loaded in a game.
+  game; it has not been loaded in a game. 0.6.0 (mood and lance arguments) has been built against 3.1.10-2B, and every
+  member it uses resolves there; it has not run in a game.
 - Cloning a map you made with the kit (rather than one of the game's) is not documented or tried.
 - **New Mood…** can start only from a mood already in the project: extract a map of a biome to get that biome's retail moods.
   Copying one was tried on a tundra map only.

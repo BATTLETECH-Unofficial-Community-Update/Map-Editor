@@ -3,7 +3,8 @@
 // - Check: runs MapCheck on the open map and lists each entry with a severity icon and word, a plain sentence, the object,
 //   a Select button and, where the kit can repair it, a Fix button (one Undo step, then the check runs again); HBS's own
 //   message is the tooltip. The summary says when the scene has unsaved changes (a Fix makes some), which Build Mod refuses.
-// - Build: the UCU install folder (per machine), Test map in UCU (TestMap.cs), Map package (MapPackage.cs) and the release zip
+// - Build: the UCU install folder (per machine), Test map in UCU (TestMap.cs) with what it starts and what the game's logs said
+//   after it (TestMapOptions.cs), Map package (MapPackage.cs) and the release zip
 //   (ReleaseZip.cs: a built map or package with MapKitLoader, for players). The kit bakes no lighting: the game lights
 //   a map at runtime from its mood (map-kit-u7 D1), and a retail map keeps its own lighting data.
 // The window holds no map state: it reads and writes the open scene. Buttons take keyboard focus (Tab) and activate with
@@ -79,8 +80,9 @@ namespace UCU.MapKit
             Rebuild();
         }
 
-        void OnEnable() => EditorApplication.update += RepaintWhileBusy;
-        void OnDisable() => EditorApplication.update -= RepaintWhileBusy;
+        void OnEnable() { EditorApplication.update += RepaintWhileBusy; TestMap.ReportRead += RepaintReport; }
+        void OnDisable() { EditorApplication.update -= RepaintWhileBusy; TestMap.ReportRead -= RepaintReport; }
+        void RepaintReport(TestMapReport _) => Repaint();
 
         // Test map runs in the background; the Build tab shows its state as it changes.
         void RepaintWhileBusy()
@@ -161,13 +163,15 @@ namespace UCU.MapKit
             using (new EditorGUI.DisabledScope(r != null && r.running))
                 if (GUILayout.Button("Test map in UCU"))
                     TryRun(() => TestMap.Run());
+            DrawTestOptions();
             if (r != null)
             {
                 foreach (var s in r.steps) EditorGUILayout.LabelField("Done: " + s, EditorStyles.wordWrappedMiniLabel);
                 if (r.running) EditorGUILayout.LabelField("… running", EditorStyles.miniLabel);
                 if (r.failedStep != null) EditorGUILayout.HelpBox($"Stopped at step {r.failedStep}: {r.error}", MessageType.Error);
-                else if (r.Succeeded) EditorGUILayout.HelpBox($"{r.map} is installed in {Path.Combine(r.install, "Mods", r.map)} and UCU was started with -ucuMap {r.map}: the map starts by itself (Skirmish, the map, Play, BEGIN MISSION). By hand: BattleTech.exe -ucuMap {r.map}.", MessageType.Info);
+                else if (r.Succeeded) EditorGUILayout.HelpBox($"{r.map} is installed in {Path.Combine(r.install, "Mods", r.map)} and UCU was started with {r.arguments}: the map starts by itself (Skirmish, the map, Play, BEGIN MISSION). By hand: BattleTech.exe {r.arguments}.", MessageType.Info);
             }
+            DrawTestReport();
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("Map package", EditorStyles.boldLabel);
@@ -198,6 +202,88 @@ namespace UCU.MapKit
             if (releaseStatus.Length > 0) EditorGUILayout.HelpBox(releaseStatus, MessageType.None);
             EditorGUILayout.EndScrollView();
         }
+
+        // ---- Test options and the logs after a test (TestMapOptions.cs) ----
+
+        [SerializeField] bool showTestOptions;
+
+        void DrawTestOptions()
+        {
+            var scene = SceneManager.GetActiveScene();
+            if (string.IsNullOrEmpty(scene.path)) return;
+            var map = scene.name;
+            showTestOptions = EditorGUILayout.Foldout(showTestOptions, new GUIContent("What the test starts", "The Skirmish layer, mood and lances MapKitLoader picks in the lobby. Kept on this computer, per map. Empty: the lobby's own choice."), true);
+            if (!showTestOptions) return;
+            using (new EditorGUI.IndentLevelScope())
+            {
+                var layers = TestMapOptions.SkirmishLayers();
+                var layerLabels = new[] { "The first, as the game does" }.Concat(layers.Select(l => l.name)).ToArray();
+                int li = System.Array.FindIndex(layers, l => l.encounterObjectGuid == TestMapOptions.Layer(map)) + 1;
+                int lp = EditorGUILayout.Popup(new GUIContent("Skirmish layer", "-ucuContract: the encounter layer the lobby plays. Skirmish plays a skirmish (ArenaSkirmish) layer only; Add Contract Layer can add another."), li, layerLabels);
+                if (lp != li) TestMapOptions.SetLayer(map, lp == 0 ? "" : layers[lp - 1].encounterObjectGuid);
+                if (layers.Length == 0) EditorGUILayout.LabelField(" ", "The map has no skirmish layer: Skirmish cannot play it.", EditorStyles.miniLabel);
+
+                Choice("Mood", "-ucuMood: one of the moods the lobby offers for the map's biome, or one of the map's own moods (New Mood). Needs MapKitLoader 0.6.0.", TestMapOptions.Mood(map),
+                    TestMapOptions.Moods(scene.path), "The lobby's pick", v => TestMapOptions.SetMood(map, v));
+                var lances = TestMapOptions.Lances(TestMap.InstallFolder);
+                Choice("Player lance", "-ucuPlayerLance: a lance id. The lobby offers the stock lances its budget allows and your own saved lances; one it does not offer is logged and the lobby's kept. Needs MapKitLoader 0.6.0.",
+                    TestMapOptions.PlayerLance(map), lances, "The lobby's", v => TestMapOptions.SetPlayerLance(map, v));
+                Choice("Enemy lance", "-ucuEnemyLance: as Player lance, for the opposing force.", TestMapOptions.EnemyLance(map), lances, "The lobby's", v => TestMapOptions.SetEnemyLance(map, v));
+                EditorGUILayout.LabelField(" ", "Command line: BattleTech.exe " + TestMapOptions.Arguments(map), EditorStyles.wordWrappedMiniLabel);
+            }
+        }
+
+        // A list of known values beside a text box for any other.
+        static void Choice(string label, string tip, string value, string[] known, string none, System.Action<string> set)
+        {
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var options = new[] { none }.Concat(known).ToArray();
+                int current = value.Length == 0 ? 0 : System.Array.IndexOf(known, value) + 1;
+                int pick = EditorGUILayout.Popup(new GUIContent(label, tip), current, options);
+                if (pick != current && pick >= 0) { set(pick == 0 ? "" : known[pick - 1]); return; }
+                var typed = EditorGUILayout.DelayedTextField(value, GUILayout.MinWidth(90f));
+                if (typed != value) set(typed);
+            }
+        }
+
+        void DrawTestReport()
+        {
+            var scene = SceneManager.GetActiveScene();
+            var report = TestMap.LastReport;
+            EditorGUILayout.Space();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField(new GUIContent("After the game", "What MapKitLoader.log and MissionControl's output.log said about the map in the last game. Read when the game Test Map started exits."), EditorStyles.boldLabel);
+                using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(TestMap.InstallFolder) || string.IsNullOrEmpty(scene.path)))
+                    if (GUILayout.Button(new GUIContent("Read the logs", "Reads both logs of the install now, for the open map."), GUILayout.Width(110)))
+                        TestMap.ReadReport(TestMap.InstallFolder, scene.name);
+            }
+            if (TestMap.GameRunning) EditorGUILayout.LabelField("The game is running; its logs are read when it exits.", EditorStyles.wordWrappedMiniLabel);
+            if (report == null) return;
+            EditorGUILayout.HelpBox($"{report.verdict} {report.errors} error(s), {report.warnings} warning(s). Read {report.read:HH:mm}.",
+                report.errors > 0 || !report.loaded ? MessageType.Error : report.warnings > 0 ? MessageType.Warning : MessageType.Info);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                using (new EditorGUI.DisabledScope(!File.Exists(report.loaderLog ?? "")))
+                    if (GUILayout.Button(new GUIContent("Open MapKitLoader.log", report.loaderLog))) EditorUtility.OpenWithDefaultApp(report.loaderLog);
+                using (new EditorGUI.DisabledScope(!File.Exists(report.missionControlLog ?? "")))
+                    if (GUILayout.Button(new GUIContent("Open MissionControl log", report.missionControlLog ?? "No MissionControl mod in the install."))) EditorUtility.OpenWithDefaultApp(report.missionControlLog);
+            }
+            reportScroll = EditorGUILayout.BeginScrollView(reportScroll, GUILayout.MaxHeight(220f));
+            if (report.loaderLines.Count > 0) EditorGUILayout.LabelField(BuildMod.LoaderMod, EditorStyles.miniBoldLabel);
+            foreach (var line in report.loaderLines) EditorGUILayout.SelectableLabel(line, EditorStyles.miniLabel, GUILayout.Height(EditorGUIUtility.singleLineHeight));
+            if (report.missionControlLog == null) EditorGUILayout.LabelField("No MissionControl mod in the install.", EditorStyles.miniLabel);
+            else if (report.missionControlLines.Count > 0)
+            {
+                EditorGUILayout.LabelField("MissionControl", EditorStyles.miniBoldLabel);
+                foreach (var line in report.missionControlLines) EditorGUILayout.SelectableLabel(line, EditorStyles.miniLabel, GUILayout.Height(EditorGUIUtility.singleLineHeight));
+            }
+            else EditorGUILayout.LabelField("MissionControl: nothing about this map, no errors, no warnings.", EditorStyles.miniLabel);
+            EditorGUILayout.EndScrollView();
+        }
+
+        Vector2 reportScroll;
 
         void TryRun(System.Action a)
         {

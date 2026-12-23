@@ -590,11 +590,14 @@ If a step fails, the Console's red line `UCU Map Kit: Build Mod stopped at step 
    `UCU Map Kit: Test map step 1/7 …` to `7/7`.
 3. UCU starts and plays the way in by itself: it skips the intro, opens Skirmish, picks your map, starts the mission, and
    presses BEGIN MISSION. You click nothing. The lances are the lobby's own, a random lance for each side, and the mood is
-   the one the lobby picks.
+   the one the lobby picks. To choose them, or another Skirmish layer, open **What the test starts** under the button
+   before you press it.
 4. In the game, check the first turn: your lance stands on its spawn points, an objective reads **Destroy Enemy Lance**, and
-   you can move and attack. Then leave through the pause menu.
+   you can move and attack. Then leave through the pause menu and quit the game.
+5. Back in the **Build** tab, **After the game** says whether the game registered your map and began the mission, and
+   lists each error and warning from `MapKitLoader.log` and MissionControl's log. Buttons open both logs.
 
-**You should see:** your map's first turn. If UCU opens at the main menu or the lobby instead, read
+**You should see:** your map's first turn, then `… was registered and the mission began.` under **After the game**. If UCU opens at the main menu or the lobby instead, read
 [If the map does not start](#if-the-map-does-not-start).
 
 ### Step 2.5: Install the mod by hand (instead of Test map)

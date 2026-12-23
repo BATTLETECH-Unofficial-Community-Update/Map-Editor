@@ -35,6 +35,8 @@ static class Program
         ("BattleTech.UI.SkirmishSettings_Beta", "playerLancePreview", "field"),
         ("BattleTech.UI.SkirmishSettings_Beta", "opponentLancePreview", "field"),
         ("BattleTech.Data.MapAndEncounters", "_encounters", "field"),
+        ("BattleTech.UI.LancePreviewPanel", "allLanceDefs", "field"),
+        ("BattleTech.UI.LancePreviewPanel", "lanceDropdown", "field"),
         ("BattleTech.UI.Briefing", "startButton", "field"),
         ("BattleTech.UI.Briefing", "GenerateCloseEvent", "method"),
     };

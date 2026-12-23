@@ -1,7 +1,9 @@
 // UCU Map Kit: "Test map in UCU". One chain, each step named; the first failure stops it and says which step and why:
 // install folder → Map Check → Export → Build Mod → copy the mod into <UCU>/Mods/<map> (delete, then copy) → install the
-// shared MapKitLoader if it is missing → start UCU. The kit bakes no lighting (map-kit-u7 D1): the game lights the map at
-// runtime from its mood. The UCU install folder is per machine (EditorPrefs), never in the project.
+// shared MapKitLoader if it is missing → start UCU with -ucuMap and the Build tab's test options (TestMapOptions.cs). Once that
+// game exits, the Build tab shows what MapKitLoader's and MissionControl's logs said about the map (TestMapReport). The kit
+// bakes no lighting (map-kit-u7 D1): the game lights the map at runtime from its mood. The UCU install folder is per machine
+// (EditorPrefs), never in the project.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -22,6 +24,8 @@ namespace UCU.MapKit
         public string failedStep;
         public string error;
         public bool running;
+        /// <summary>The game's command line, from -ucuMap on.</summary>
+        public string arguments;
         public bool Succeeded => !running && failedStep == null && steps.Count == TestMap.StepCount;
     }
 
@@ -49,11 +53,68 @@ namespace UCU.MapKit
             var info = new ProcessStartInfo(exe, args) { WorkingDirectory = dir, UseShellExecute = false };
             info.EnvironmentVariables[TestMapVariable] = "1";
             var p = Process.Start(info);
-            return $"started {exe} (pid {p.Id}) in {dir} with {TestMapVariable}=1";
+            Watch(p.Id, dir, Current?.map);
+            return $"started {exe} {args} (pid {p.Id}) in {dir} with {TestMapVariable}=1";
         };
 
         public static TestMapRun Current { get; private set; }
         public static event Action<TestMapRun> Ended;
+
+        // ---- After the game exits ----
+
+        const string WatchPid = "UCU.MapKit.TestMap.Pid", WatchInstall = "UCU.MapKit.TestMap.Install", WatchMap = "UCU.MapKit.TestMap.Map";
+
+        /// <summary>What the logs said after the last test, or after Read the logs.</summary>
+        public static TestMapReport LastReport { get; private set; }
+        public static event Action<TestMapReport> ReportRead;
+        /// <summary>True while a game Test Map started is still running.</summary>
+        public static bool GameRunning => SessionState.GetInt(WatchPid, 0) != 0;
+
+        /// <summary>Reads the install's logs for the map now (the Build tab's Read the logs).</summary>
+        public static TestMapReport ReadReport(string install, string map)
+        {
+            LastReport = TestMapReport.Read(install, map);
+            ReportRead?.Invoke(LastReport);
+            return LastReport;
+        }
+
+        // The pid is kept in SessionState, so a script reload while the game runs still reads the logs when it exits.
+        static void Watch(int pid, string install, string map)
+        {
+            if (string.IsNullOrEmpty(map)) return;
+            SessionState.SetInt(WatchPid, pid);
+            SessionState.SetString(WatchInstall, install);
+            SessionState.SetString(WatchMap, map);
+            EditorApplication.update -= Poll;
+            EditorApplication.update += Poll;
+        }
+
+        [InitializeOnLoadMethod]
+        static void Resume()
+        {
+            if (SessionState.GetInt(WatchPid, 0) != 0) EditorApplication.update += Poll;
+        }
+
+        static double nextPoll;
+
+        static void Poll()
+        {
+            if (EditorApplication.timeSinceStartup < nextPoll) return;
+            nextPoll = EditorApplication.timeSinceStartup + 2.0;
+            int pid = SessionState.GetInt(WatchPid, 0);
+            bool exited = true;
+            try { using (var p = Process.GetProcessById(pid)) exited = p.HasExited; }
+            catch (ArgumentException) { } // no such process: it has exited
+            catch (InvalidOperationException) { }
+            catch (System.ComponentModel.Win32Exception) { exited = false; } // there, but not ours to ask: ask again later
+            if (!exited) return;
+            EditorApplication.update -= Poll;
+            var install = SessionState.GetString(WatchInstall, "");
+            var map = SessionState.GetString(WatchMap, "");
+            SessionState.EraseInt(WatchPid);
+            var report = ReadReport(install, map);
+            Debug.Log($"UCU Map Kit: Test map: the game has exited. {report.verdict} {report.errors} error(s), {report.warnings} warning(s) in the logs; the Build tab lists them.");
+        }
 
         [MenuItem("UCU Map Kit/Test Map in UCU")]
         static void Menu()
@@ -97,9 +158,10 @@ namespace UCU.MapKit
             })) return r;
             if (!Step(r, "5/7 Install the map", () => CopyFolder(built.outputDir, Path.Combine(r.install, "Mods", built.map)))) return r;
             if (!Step(r, "6/7 MapKitLoader", () => InstallLoader(r.install))) return r;
-            if (!Step(r, "7/7 Start UCU", () => Starter(Path.Combine(r.install, Exe), "-ucuMap " + built.map, r.install))) return r;
+            r.arguments = TestMapOptions.Arguments(built.map);
+            if (!Step(r, "7/7 Start UCU", () => Starter(Path.Combine(r.install, Exe), r.arguments, r.install))) return r;
             r.running = false;
-            Debug.Log($"UCU Map Kit: Test map: {r.map} is installed in {r.install}\\Mods and UCU was started with -ucuMap {built.map}: the map starts by itself (MapKitLoader presses Skirmish, selects the map, then Play and BEGIN MISSION). The same argument works by hand: BattleTech.exe -ucuMap {built.map}.");
+            Debug.Log($"UCU Map Kit: Test map: {r.map} is installed in {r.install}\\Mods and UCU was started with {r.arguments}: the map starts by itself (MapKitLoader presses Skirmish, selects the map, then Play and BEGIN MISSION). The same arguments work by hand: BattleTech.exe {r.arguments}.");
             Ended?.Invoke(r);
             return r;
         }

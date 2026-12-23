@@ -1,10 +1,14 @@
 // UCU Map Kit loader: start a kit map by itself (in the loader, not a UCU patch).
-//   BattleTech.exe -ucuMap <map id> [-ucuContract <layer id, name or guid>]     (also -ucuMap=<id>)
+//   BattleTech.exe -ucuMap <map id> [-ucuContract <layer id, name or guid>] [-ucuMood <mood name>]
+//                  [-ucuPlayerLance <lancedef id>] [-ucuEnemyLance <lancedef id>]          (also -ucuMap=<id>)
 // Without -ucuMap nothing here is installed and a launch is unchanged. With it the loader skips the intro, presses the
 // shipped Skirmish single-player button, selects the map in the lobby's own map list, waits for the lobby curtain to be down and
 // both lances valid, presses the shipped Play, and presses the mission-load screen's BEGIN MISSION once it is enabled.
-// Lances and mood stay the lobby's own (a random lance each side, the mood the lobby picks). Every wait is bounded; a bad map id,
-// a wait that runs out or a throw logs one line to MapKitLoader.log and leaves the game where it is.
+// The mood and the lances are the lobby's own (the mood it picks, a lance each side) unless -ucuMood or a lance argument names
+// one: the loader then picks it in the lobby's own lists, as a click would (MapModule.SelectedMood, the lance dropdown), and one
+// that is not offered is logged and left. Play stores the lances as the lobby's last used, as every Skirmish Play does; the
+// loader itself writes no setting. Every wait is bounded; a bad map id, a wait that runs out or a throw logs one line to
+// MapKitLoader.log and leaves the game where it is.
 // Mono.Options (UnityGameInstance.HandleCommandLineArgs) leaves these arguments alone: -ucuMap has no registered first
 // character, so OptionSet.ParseBundledValue returns false and Unprocessed files it and its value as extras.
 using System;
@@ -13,6 +17,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BattleTech;
 using BattleTech.Data;
+using BattleTech.Rendering.Mood;
 using BattleTech.UI;
 using HarmonyLib;
 using HBS;
@@ -23,14 +28,19 @@ namespace MapKitLoader
     static class Launch
     {
         internal const float MenuSeconds = 180f, LobbySeconds = 120f, BriefingSeconds = 900f;
-        internal static string Map, Contract;
+        internal static string Map, Contract, Mood, PlayerLance, EnemyLance;
         static bool started;
 
         internal static void Install(Harmony harmony)
         {
-            ReadArgs(Environment.GetCommandLineArgs(), out Map, out Contract);
+            var args = Environment.GetCommandLineArgs();
+            ReadArgs(args, out Map, out Contract);
             if (Map == null) return;
-            Entry.Log("LAUNCH -ucuMap " + Map + (Contract != null ? " -ucuContract " + Contract : "") +
+            Mood = Value(args, "-ucuMood");
+            PlayerLance = Value(args, "-ucuPlayerLance");
+            EnemyLance = Value(args, "-ucuEnemyLance");
+            Entry.Log("LAUNCH -ucuMap " + Map + (Contract != null ? " -ucuContract " + Contract : "") + (Mood != null ? " -ucuMood " + Mood : "") +
+                (PlayerLance != null ? " -ucuPlayerLance " + PlayerLance : "") + (EnemyLance != null ? " -ucuEnemyLance " + EnemyLance : "") +
                 ": the loader skips the intro and starts Skirmish on this map by itself");
             harmony.Patch(AccessTools.Method(typeof(IntroCinematicLauncher), "Init"), prefix: new HarmonyMethod(typeof(Launch), nameof(SkipIntro)));
             harmony.Patch(AccessTools.Method(typeof(MainMenu), "OnAddedToHierarchy"), postfix: new HarmonyMethod(typeof(Launch), nameof(MenuAdded)));
@@ -179,6 +189,14 @@ namespace MapKitLoader
             if (!PickLayer(got)) yield break;
             yield return Until("the lobby curtain down and both lances valid after the selection", Launch.LobbySeconds, () => LobbyReady(out lobby, out maps));
             if (failed) yield break;
+            if (Launch.Mood != null) PickMood(maps);
+            if (Launch.PlayerLance != null || Launch.EnemyLance != null)
+            {
+                PickLance(lobby, "playerLancePreview", Launch.PlayerLance, "-ucuPlayerLance");
+                PickLance(lobby, "opponentLancePreview", Launch.EnemyLance, "-ucuEnemyLance");
+                yield return Until("both lances valid after the lance choice", Launch.LobbySeconds, () => LobbyReady(out lobby, out maps));
+                if (failed) yield break;
+            }
             Entry.Log("LAUNCH selected map=" + got.Map.MapName + " mood=" + (maps.SelectedMood == null ? "?" : maps.SelectedMood.Name) + "; pressing Play");
             lobby.ReceiveButtonPress("Play");
 
@@ -192,6 +210,34 @@ namespace MapKitLoader
             if (failed) yield break;
             (AccessTools.Method(typeof(Briefing), "GenerateCloseEvent") ?? throw new MissingMethodException("Briefing.GenerateCloseEvent")).Invoke(briefing, null);
             Entry.Log("LAUNCH pressed BEGIN MISSION (Briefing.GenerateCloseEvent)");
+        }
+
+        // The lobby offers the moods of the map's biome (MapModule.UpdateMoodList); SelectedMood picks one of them by name and
+        // leaves the selection alone for any other name.
+        static void PickMood(MapModule maps)
+        {
+            maps.SelectedMood = new BattleMood { Name = Launch.Mood };
+            var now = maps.SelectedMood == null ? null : maps.SelectedMood.Name;
+            if (now == Launch.Mood) Entry.Log("LAUNCH mood=" + now + " (-ucuMood)");
+            else Entry.Log("LAUNCH -ucuMood " + Launch.Mood + " is not one of the moods the lobby offers for this map's biome; keeping " + (now ?? "?"));
+        }
+
+        // Picks the lance in the panel's own list (custom lances, then the stock lances of the lobby's budget), as choosing it
+        // in the dropdown does: HBSDropdown.SetSelectedItem, then the panel's OnLanceSelected, which fills the slots.
+        static void PickLance(SkirmishSettings_Beta lobby, string panelField, string id, string arg)
+        {
+            if (id == null) return;
+            var panel = (LancePreviewPanel)Field(lobby, panelField);
+            var defs = (List<LanceDef>)Field(panel, "allLanceDefs");
+            int i = defs.FindIndex(d => d != null && d.Description != null && string.Equals(d.Description.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (i < 0)
+            {
+                Entry.Log("LAUNCH " + arg + " " + id + " is not in the lobby's list (" + defs.Count + " lances at its budget); keeping the lobby's");
+                return;
+            }
+            ((HBSDropdown)Field(panel, "lanceDropdown")).SetSelectedItem(i);
+            panel.OnLanceSelected();
+            Entry.Log("LAUNCH " + arg + " lance=" + defs[i].Description.Id);
         }
 
         // LaunchMap takes the first skirmish layer of the selected map (SkirmishSettings_Beta.LaunchMap). -ucuContract moves the

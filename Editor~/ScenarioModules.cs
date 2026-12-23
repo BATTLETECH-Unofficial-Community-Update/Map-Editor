@@ -114,6 +114,13 @@ namespace UCU.MapKit
             return found.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         }
 
+        /// <summary>The mod folders in Mods whose mod.json names MissionControl, whatever the folder is called.</summary>
+        public static List<string> MissionControlFolders(string mods)
+        {
+            try { return Directory.GetDirectories(mods).Where(IsMissionControl).OrderBy(d => d, StringComparer.Ordinal).ToList(); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return new List<string>(); }
+        }
+
         static bool IsMissionControl(string mod)
         {
             var json = Path.Combine(mod, "mod.json");

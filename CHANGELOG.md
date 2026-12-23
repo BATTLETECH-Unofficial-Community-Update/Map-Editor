@@ -26,6 +26,10 @@ developed.
 
 ### Added
 
+- **What Test Map starts**, in the *Build* tab: the Skirmish layer (`-ucuContract`), the mood and both lances, per map.
+  **`MapKitLoader` 0.6.0** reads `-ucuMood`, `-ucuPlayerLance` and `-ucuEnemyLance` and picks them in the lobby's own
+  lists. When the game exits, **After the game** shows what `MapKitLoader.log` and MissionControl's log said about the
+  map, with buttons that open each log.
 - **Scenario modules are a form** in Mission Layouts: **Add module** lists the modules of the UCU install set in the
   *Build* tab, each parameter is a typed field with the module's own notes, required ones are marked, and spawns,
   patrols and zones are picked from the layout. **Edit as JSON** keeps the text. The file format is unchanged. With a
