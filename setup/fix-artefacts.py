@@ -96,3 +96,16 @@ if init_types:
         if fixed != text:
             open(path, 'w', encoding='utf-8', newline='').write(fixed)
 print(f"init-only types={len(init_types)} initializers restored={initializers}")
+# 9. Explicit interface implementation on a compiler-generated iterator returning a named tuple: ilspycmd omits tuple element
+# names in the interface qualifier (`IEnumerator<(A, B)>.Current` / `IEnumerable<(A, B)>.GetEnumerator()`) while keeping them
+# on the class base list and return type (CS0540 / CS8141, seen in UCU 3.2.5-3B BattleTech/UcuPadFocus.cs).
+pad_focus = os.path.join('BattleTech', 'UcuPadFocus.cs')
+if os.path.isfile(os.path.join(root, pad_focus)):
+    edit(pad_focus,
+         r'(?<=IEnumerator<)\(GameObject, Vector2\)(?=>\.Current)',
+         '(GameObject control, Vector2 middle)',
+         'restored tuple names on IEnumerator.Current (CS0540/CS8141)')
+    edit(pad_focus,
+         r'(?<=IEnumerable<)\(GameObject, Vector2\)(?=>\.GetEnumerator\(\))',
+         '(GameObject control, Vector2 middle)',
+         'restored tuple names on IEnumerable.GetEnumerator (CS0540/CS8141)')

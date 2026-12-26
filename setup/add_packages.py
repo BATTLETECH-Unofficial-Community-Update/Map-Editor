@@ -13,6 +13,9 @@ PACKAGES = {
     # The game's code needs these two. uGUI 7.0.0 is the editor-bundled package of Unity 7000.0.0b2 (and the version
     # UCU's Unity 7 game project uses); it carries TextMesh Pro, which the decompiled game code uses.
     "com.unity.ugui": "7.0.0",
+    # Input System 7.0.0: built-in package of Editor 7000.0.0b2, used by UCU's gamepad/controller code (UcuPadDevice,
+    # UcuPadHint, UcuPointer).
+    "com.unity.inputsystem": "7.0.0",
     "com.unity.mathematics": "1.4.0",
     # Newtonsoft JSON for the game code (BattleTech.ModSupport, JsonProperty on the defs). Addressables does not bring it: the
     # earlier kit projects got it only as a dependency of the agents' Hera connector, at this resolved version (map-kit P1b).
@@ -41,6 +44,8 @@ PACKAGES = {
     # unity7-srp lists (director, particlesystem, physics2d, physicscore2d, screencapture, terrain, terrainphysics, tetgen,
     # unitywebrequestwww, vectorgraphics, video, wind) is already in a new project's manifest.
     "com.unity.modules.nvidia": "1.0.0",
+    # AMD: BTUrpQualityBridge uses UnityEngine.AMD.FSR3Options / FSR4Options (added in UCU 3.2.5-3B).
+    "com.unity.modules.amd": "1.0.0",
 }
 
 
