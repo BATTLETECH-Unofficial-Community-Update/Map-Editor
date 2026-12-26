@@ -1,30 +1,23 @@
-# AssetRipper patches for the map kit
+# AssetRipper patches (Mapkit Asset Manager)
 
-The map kit extracts retail maps with a fork of AssetRipper, Mapkit Asset Manager
-(<https://github.com/BATTLETECH-Unofficial-Community-Update/Mapkit-Asset-Manager>). This folder is the same changes as a patch set against upstream, so the kit can build the tool without the fork's
-repository: `build.ps1` fetches upstream at the pin, applies the patches in order and publishes the CLI.
+The Map Kit uses a patched build of AssetRipper 1.3.14 (`189ccb660ddaf6e1abdd1422113ea60fde8470b4`) to extract retail maps with deterministic GUIDs so multiple maps can be imported into the same Unity project without breaking shared asset references.
 
-- Pin: upstream `https://github.com/AssetRipper/AssetRipper` commit `189ccb660ddaf6e1abdd1422113ea60fde8470b4`
-  (AssetRipper 1.3.14), the version of the `AssetRipper-CLI_v2` build UCU's exports used.
-- The patches are `git format-patch` output of the fork's first five commits, one change each:
-  - `0001-cli-front-end.patch`: the `AssetRipper.CLI` command line (`<input> <output>`); upstream has no CLI project at this
-    commit. Every setting is its default.
-  - `0002-class-name-script-lookup.patch`: a MonoScript whose script ID does not resolve is looked up by class name in its
-    assembly (nested types included): a type matching `ClassName_R`, `ClassName`, or `ClassName_R` ignoring case, the first
-    in enumeration order.
-  - `0003-script-content-level1.patch`: `ScriptContentLevel` defaults to `Level1` (methods stubbed). Upstream's `Level2`
-    overflows the stack in ICSharpCode.Decompiler (`AddCheckedBlocks.GetResult`) on BattleTech's Assembly-CSharp.
-  - `0004-shader-export-yaml.patch`: `ShaderExportMode` defaults to `Yaml` (ShaderAssets with the compiled programs).
-  - `0005-deterministic-guids.patch`: GUID = MD5 of `file/<file name>/<path ID>` for an asset read from a game file;
-    `processed/<collection>/<class ID>/<directory>/<name>` for an asset AssetRipper generates; `scene/<level file>` for a
-    scene; a generated prefab takes its root GameObject's identity. Writes `AuxiliaryFiles/guid_map.tsv` (path, GUID,
-    kind, key) through the CLI. Code GUIDs (scripts, assemblies) were already deterministic and are unchanged.
-- Why the GUIDs: stock AssetRipper gives every exported asset a random GUID (`UnityGuid.NewGuid()` in
-  `AssetExportCollection`), so two exports of different maps disagree on the assets they share, and a map extracted later
-  cannot be added to a project that holds an earlier one.
-- Build: `powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\assetripper-patches\build.ps1" -Src "<source folder>" -Out "<tool folder>"` (git and
-  a .NET SDK that targets net10.0; built with SDK 11.0.100, no package pins needed). Run it like the stock tool:
-  `setup/launch-ar.ps1 -In "<staged game>" -Out "<export>" -Log "<log>" -Ar "<tool folder>\AssetRipper.CLI.dll"`.
+## Build once
 
-AssetRipper is GPL-3.0. The kit runs the built tool as a separate program and never links it; the patches are offered
-under AssetRipper's own licence.
+Requires `git`, the .NET 10 SDK, and internet access for the initial source fetch and NuGet restore:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\assetripper-patches\build.ps1" -Src "<work folder>" -Out "<tool folder>"
+```
+
+Point **Extract Retail Maps…** at `<tool folder>\AssetRipper.CLI.dll`.
+
+## Included patches
+
+1. `0001-cli-front-end.patch`: adds the `AssetRipper.CLI <input> <output>` command-line entry point.
+2. `0002-class-name-script-lookup.patch`: falls back to class-name lookup when a MonoScript ID does not resolve.
+3. `0003-script-content-level1.patch`: defaults `ScriptContentLevel` to `Level1` (stubbed methods) to avoid a decompiler stack overflow on BattleTech's `Assembly-CSharp`.
+4. `0004-shader-export-yaml.patch`: exports shaders as YAML `ShaderAsset`s.
+5. `0005-deterministic-guids.patch`: assigns deterministic MD5 GUIDs from file/path IDs and writes `AuxiliaryFiles/guid_map.tsv`.
+
+AssetRipper is licensed under **GPL-3.0**. The kit runs it as a separate external executable and never links against it; these patches are offered under GPL-3.0.

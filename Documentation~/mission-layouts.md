@@ -1,118 +1,100 @@
-# Mission layouts, foliage and building cover
+# Mission layouts, foliage, and building cover
 
-These tools help one map serve many missions: layouts say where things happen, map features tell the AI about the map, foliage dresses the ground, and the cover check makes sure buildings count on every contract.
+These tools let one map support multiple missions: **Mission Layouts** define spawns, patrols, and trigger zones; **Map Features** inform UCP-CombatAI about hazards and tactical points; **Foliage** scatters ground plants; and **Map Check** verifies that buildings block sight and fire.
 
 ## Mission layouts
 
-A mission layout is a preset for one map. It says where lance spawners stand, which routes patrols walk and where trigger zones are. A map can have several, for example a short and a long route, and changing one needs no new bundle.
+A mission layout is a preset for one map defining lance spawner positions, patrol routes, and trigger zones. One map can have several layouts, and editing a layout does not require rebuilding the map bundle.
 
-A contract picks a layout by its id and adds scenario modules that use it. [MissionControl](https://github.com/CWolfs/MissionControl) runs them in the game, in UCU's version of it. Without MissionControl the map still loads, and its layouts do nothing.
+Contracts reference a layout by ID and attach scenario modules that use it. UCU's version of [MissionControl](https://github.com/CWolfs/MissionControl) runs them in game. Without MissionControl, the map still loads normally and ignores the layouts.
 
-1. Open your map scene and choose **UCU Map Kit → Mission Layouts…**, then **New**.
-2. Set the **Id**. It is the file name, and what contracts refer to.
-3. **Add** what the mission needs. Each item gets a handle in the Scene view; points snap to hexes.
-   - A **lance spawn** moves one of the map's lance spawners to a new place and facing. Use spawners of one encounter layer in a layout, because a contract only has its own.
-   - A **patrol** is a route of at least two points: round and round (*Circuit*), back and forth (*PingPong*) or once (*OneWay*).
-   - A **zone** is an area modules can watch, such as a gate or a pickup point. Tick **Visible** to show it to the player.
-4. Add **Scenario modules** if every mission with this layout should have them. **Add module** lists the modules of the UCU install set in the Map Kit window's *Build* tab. Each module shows its parameters as fields, with the module's own notes as tips. A parameter marked `*` is required. A parameter that names a spawn, patrol or zone has a list of this layout's items, and a text box beside it for anything else, such as a lance spawner's GUID. A field left at the module's default is not written. **Edit as JSON** shows the same list as text, in MissionControl's format.
-5. **Save**. The file goes to `missionLayouts/<id>.json` beside the scene. To make another preset from this one, change the id and save again.
+1. Open your map scene, choose **UCU Map Kit → Mission Layouts…**, and click **New**.
+2. Enter an **Id** (filename and contract reference).
+3. Add what the mission needs (each item has a Scene-view handle that snaps to hexes):
+   - **Lance spawn:** repositions an existing lance spawner and its facing. Use spawners from one encounter layer per layout.
+   - **Patrol:** route of two or more points (`Circuit`, `PingPong`, or `OneWay`).
+   - **Zone:** trigger area for modules (tick **Visible** to display it in game).
+4. Add **Scenario modules** if every mission using this layout needs them. **Add module** pulls the module list from the UCU install set in the **Build** tab and shows typed fields with tooltips (`*` = required). Spawn, patrol, and zone parameters offer dropdowns of this layout's items; defaults are omitted on save. Click **Edit as JSON** to view or edit raw MissionControl JSON.
+5. Click **Save** to write `missionLayouts/<id>.json` beside your scene. To create a variant, change the ID and save again.
 
-Each save that changes a file first copies the old one to `missionLayouts/backups~/<id>.<date and time>.json`, and the last ten of each layout are kept. To go back to one, copy it over `missionLayouts/<id>.json`, then press **New** in the window and pick the layout again. Unity, Map Check and Build Mod ignore that folder.
+Every save that modifies a layout backs up the previous file to `missionLayouts/backups~/<id>.<timestamp>.json` (keeping the last ten). To restore one, copy it over `missionLayouts/<id>.json`, then press **New** and reselect the layout.
 
-Map Check lists a layout's mistakes: a spawner the map no longer has, spawners from two encounter layers, a reference to a missing item, two items with one id. When the install's MissionControl has modules, it also names a module that is not installed, a parameter the module does not have, a required parameter with no value, and two modules with one id. The game refuses all of these. With no install set, or a MissionControl without modules, it cannot check modules, so read the game's MissionControl log the first time you use one. Build Mod copies the layouts to `mcData/missionLayouts` in the mod folder.
+Map Check validates spawner references, single-layer rules, duplicate IDs, and (when MissionControl modules are found in your UCU install) unknown modules or missing required parameters. Click **Reload modules** after adding or editing scenario modules in your install.
 
-The module list comes from the folders MissionControl reads: `scenarioModules` in its own mod folder, and `mcData/scenarioModules` in each mod folder. If its `settings.json` sets `CustomData.SearchType` to *Deep*, the list also takes `mcData` folders deeper in `Mods`. The list is read once. Press **Reload modules** after you add or change one.
+To test layout edits without rebuilding the map, save the layout, click **Send to game**, and restart UCU. That copies the JSON directly into the installed map (or map package) under `<UCU>\Mods`.
 
-To try a change without building the map again, save the layout, press **Send to game** and restart the game. It copies the layout into the map's mod in the UCU install set in the Map Kit window's *Build* tab. The map must already be installed there, for example by **Test Map in UCU** or in a [map package](../README.md#map-package).
+For module specifications and schema details, read `scenarioModules/README.md` in your MissionControl mod folder. An AI assistant using the [MCP server](mcp.md) can also list, validate, save, and send layouts while Unity is closed.
 
-The modules and the file format are described in `scenarioModules/README.md` in the MissionControl mod folder.
+### Creating a contract for a layout
 
-An AI assistant connected through the kit's [MCP server](mcp.md) can list, check, save and send layouts too, with Unity closed.
+Choose **UCU Map Kit → New Contract…** to build a `ContractOverride` with a `MissionControl` block:
 
-### A contract that uses a layout
+1. Click **New**, enter an **Id**, and pick the target **Encounter layer**.
+2. Pick a retail contract under **Start from** (*Best fitting* chooses the retail contract whose objectives and lances best match your layer).
+3. Enter a **Name** and descriptions (leave blank to inherit the base contract's text).
+4. Pick a **Mission layout** and add any contract-specific **Scenario modules**.
+5. Click **Preview** to inspect the output without writing, or **Save** to write `contracts/<id>.json` beside the scene.
 
-**UCU Map Kit → New Contract…** makes a contract for one of your map's encounter layers. It names a layout and adds modules, which is MissionControl's `MissionControl` block in the contract file. In the window:
-
-1. Press **New**, set the **Id**, and pick the **Encounter layer** the contract plays.
-2. **Start from** is the retail contract whose objectives, lances and text it begins with. *Best fitting* takes the one of the layer's type that names the fewest objects your layer lacks. The kit's other contracts start from the same one. The list comes from your retail install, and without one the contract starts from the layer's own objectives.
-3. Give it a **Name** and descriptions. Left empty, they are the base contract's.
-4. Pick a **Mission layout** of this map, and add **Scenario modules** as in a layout. Their pickers offer that layout's spawns, patrols and zones.
-5. **Save** writes `contracts/<id>.json` beside the scene. **Preview** lists what the contract will hold and writes nothing.
-
-Export and Build Mod write each one as `<map id>_<id>.json`. Build Mod lists it in `mod.json` like the kit's other contracts, and binds it to your map in the same way. A layer with a contract of its own gets no other contract from the kit. Map Check gives an error for a contract whose layer, layout or modules are wrong, and Build Mod stops on it.
+Build Mod packs each saved contract as `<map id>_<id>.json` and binds it to your map tag. A layer with a custom contract does not receive an auto-generated default contract.
 
 ### Walked paths
 
-A patrol's yellow lines join its points directly, but a lance goes around cliffs, buildings and deep water. Turn on **Walked paths** in the window's toolbar to see the way a 'Mech lance would walk instead. A leg it cannot walk is a dotted red line, and the window names its two points. The walk stays inside the play area of the layout's encounter layer, and a leg ends where the lance counts as arrived, 40 m from the point.
-
-It uses the game's own grid, slope limit and ground costs, read from the open scene, so you don't need to export first. It's still an estimate: it doesn't know about other units, and vehicles can't climb everything a 'Mech can. Turn it off and on again after you change the ground, the buildings or a spawn's lance.
+Patrol lines connect waypoints straight across the map, but 'Mechs route around cliffs, buildings, and deep water. Toggle **Walked paths** in the Mission Layouts toolbar to preview the actual path a 'Mech lance walks using the game's own grid, slope limits, and terrain costs (no export needed). Unreachable legs draw in dotted red. Turn **Walked paths** off and back on after changing terrain, buildings, or spawns. Vehicles may not climb every slope a 'Mech can.
 
 ### Markers inside objects
 
-Map Check also warns when a lance spawn, a unit spawn point, a patrol point or the centre of a zone or region *is inside* a prop or building, in the scene or in a saved layout. It looks at what is drawn, so a prop without a collider counts. For a layout it works out where each unit of a moved lance will stand.
-
-Not reported: objects less than 2 m above the ground, objects that start 15 m or more above it, bridges (`isBridge`), water (the Water layer), a retail city's ground plates and light bake boxes (`GroundPlateSlotParent`, `GIProxies`), objects longer than 300 m, objects inside an encounter layer, and a scene marker raised to the top of what it stands on, such as a turret on its mount. Only the marker's own point is tested, so a unit can still overlap a wall beside it.
-
-A zone's centre is often inside a building on purpose, for example when the zone surrounds a base. Leave such a warning.
+Map Check warns when a lance spawn, unit spawn point, patrol point, or zone/region centre sits inside a rendered prop or building (even without a collider). It ignores objects shorter than 2 m, objects starting 15 m or higher off the ground, bridges (`isBridge`), water, urban ground plates and GI proxies, objects longer than 300 m, encounter-layer objects, and elevated mounts like turrets. A zone centred on a base building is often intentional — leave that warning alone.
 
 ## Map features for the AI
 
-A map feature marks something that the AI should know about: a fuel tank, a pool of slag, a bridge, a console or a good firing position. Build Mod writes the markers to `combatAiFeatures/<map id>.json` in the mod folder, and the UCP-CombatAI mod reads that file. Players without that mod can play the map as usual.
+Map features tell **UCP-CombatAI** about tactical objects and areas (fuel tanks, hazards, bridges, consoles, firing positions). Build Mod writes them to `combatAiFeatures/<map id>.json`; players without UCP-CombatAI play the map normally.
 
-A marker only informs the AI. It hurts nobody and repairs nothing by itself: a burning field also needs its fire, and a tank that should explode needs **Explode** ticked in the *Explode Building Settings* of its `ObstructionGameLogic`.
+Markers only inform the AI — they do not create fire, damage, or explosions by themselves. An explosive prop still needs **Explode** enabled on its `ObstructionGameLogic`.
 
-1. Select the building, or the region or other object of an encounter layer, and choose **UCU Map Kit → Add Map Feature**. For a spot on open ground, select nothing: a new marker appears in the middle of the Scene view, and you move it where you want it. On any object, **Add Component → UCU Map Kit → Map Feature** does the same.
-2. Pick the **Type**. The fields below it change to match.
-3. Set the **Radius**. The circle in the Scene view shows it.
-4. Fill in the values. Each field's tooltip says what it means. The **Id** can stay empty; the marker then uses the object's name.
-5. Run **Map Check**, save the scene and run **Build Mod**.
+1. Select a building or encounter-layer object and choose **UCU Map Kit → Add Map Feature** (or select nothing to place a marker on open ground).
+2. Pick the **Type** and set **Radius** (drawn as a circle in the Scene view).
+3. Fill in the values (tooltips explain each field; leave **Id** blank to use the object's name).
+4. Run **Map Check**, save, and run **Build Mod**.
 
-| Type | What the AI does with it | Goes on |
+| Type | AI behaviour | Attach to |
 |---|---|---|
-| **Explosive prop** | Keeps its own units away from it, and shoots it when enemies stand close | The building |
-| **Hazard or buff area** | Avoids the area, or prefers it when **Damage Saved**, **Importance** or a negative **Heat** makes it worth standing in | Anything |
-| **Barrier or bridge** | Shoots it down under enemies, or when its **Importance** says so, but not with its own units on it | The building |
-| **Console** | Moves a unit to it and uses it | Anything |
-| **Hint point** | Prefers to stand there, with the **Roles** you list | Anything |
+| **Explosive prop** | Keeps own units clear and shoots it when enemies are nearby | Building |
+| **Hazard or buff area** | Avoids or seeks the area based on **Damage Saved**, **Importance**, and **Heat** | Anything |
+| **Barrier or bridge** | Shoots it down under enemies (never under allies) | Building |
+| **Console** | Moves a unit to use it (requires a mod handling its **Id**; **Use Cost = Nothing** + **Damage Saved > 0** tells the AI it is a repair bay) | Anything |
+| **Hint point** | Prefers standing here for the listed **Roles** | Anything |
 
-- An explosive prop whose building explodes takes its radius and values from the building. The AI knows such a building without a marker too, so add one only to set **Avoid**, **Importance** or **Hidden Until Detected**.
-- With **Avoid** the AI rarely ends a move inside the radius. It is no ban: a unit stops there now and then, and it may walk through.
-- A console does nothing in the game unless a mod handles its **Id**. With **Use Cost** at *Nothing* and **Damage Saved** above 0 the AI takes it for a repair bay: badly damaged units go there and wait. The repair itself also needs a mod.
-- A marker on a building stops counting when the building is destroyed. A marker on an object of an encounter layer, such as a region, counts only in that layer's contracts. Any other marker counts in every contract on the map.
-
-Map Check names each marker that is wrong and says how to fix it: an explosive prop or barrier that is not on a building the game can destroy, a marker whose values are all 0, two markers with one Id, or a building copied with its GUID. Build Mod stops on these errors.
+Notes:
+- Buildings with **Explode** enabled are already known to the AI; only add an **Explosive prop** marker to override **Avoid**, **Importance**, or **Hidden Until Detected**.
+- **Avoid** strongly discourages ending a move inside the radius but allows passing through.
+- Markers on a building stop applying when the building is destroyed; markers on an encounter-layer object apply only to that layer's contracts.
 
 ## Foliage
 
-**UCU Map Kit → Foliage…** scatters grass and shrubs over the play area and merges them into a few meshes.
+Choose **UCU Map Kit → Foliage…** to scatter grass and shrubs across the play area and merge them into combined meshes.
 
-1. Open the **Plants** list and add plant prefabs from your project. Extracting a retail map brings that biome's plants. **Weight** sets how often a plant comes up, and the heights are in metres.
-2. Press **Rebuild**, look at the result, adjust and rebuild. Each rebuild replaces the last one. It can't be undone with Ctrl+Z, but the same seed and settings give the same plants again.
-3. Save the scene straight away. Rebuild and Remove change the mesh file at once, so a scene closed without saving has no foliage until the next Rebuild.
+1. Add plant prefabs from extracted biomes to the **Plants** list and set **Weight** and height range (metres).
+2. Click **Rebuild** to generate. Each rebuild replaces the last and cannot be undone with Ctrl+Z, though the same seed and settings reproduce the exact scatter.
+3. Save the scene right away (`Rebuild` and `Remove` update the mesh file immediately).
 
-Plants keep **clearance** metres away from lance spawns, regions, dropships and buildings. They stay off water, roads, impassable ground and slopes over **maxSlope**.
+Plants stay clear of spawns, regions, dropships, buildings, water, roads, impassable cells, and slopes steeper than **maxSlope**. Foliage is visual only — paint **Forest** with **Paint Terrain Type** where woods should grant cover.
 
-Plants are scenery. Where woods should give cover, paint **Forest** with **Paint Terrain Type**.
-
-If you keep your map in git, leave `<map id>_foliage.asset` out: it can be large, and **Rebuild** makes it again from `<map id>_foliage.json` in a project that has the same plants. Rebuild before you build the mod.
+If you track your map in git, ignore `<map id>_foliage.asset` and commit `<map id>_foliage.json`; press **Rebuild** before **Build Mod** to regenerate the mesh file.
 
 ## Buildings that give cover
 
-A building blocks sight and fire only if the game knows its height, and Export works that out from the building's colliders. Baked into the map like this, the cover works in every contract that uses the map, with no code.
+A building blocks line of sight and weapon fire only if Export can measure its height from colliders:
 
-A building needs:
+- Add an `ObstructionGameLogic` with a building def on the building's root object (placed retail buildings already have one).
+- Put colliders on solid parts, on any layer except *Ignore Raycast*.
+- Include a renderer on or under the object.
+- Leave colliders off parts units should shoot through (fences, open gates).
 
-- an `ObstructionGameLogic` with a building def, on the building's top object. Placed retail buildings have one;
-- a collider on each solid part, on any layer except *Ignore Raycast*;
-- a renderer at or under the same object, because Export only looks where the building is drawn.
+Map Check flags objects at least 8 m tall and 4 m wide with two warnings:
 
-Leave colliders off parts units should shoot through, such as a fence or an open gate.
-
-Map Check warns about two mistakes on anything at least 8 m tall and 4 m wide:
-
-| Warning | What is wrong |
+| Warning | Meaning |
 |---|---|
-| *is … m tall but gives no cover* | It has an `ObstructionGameLogic`, but nowhere do its colliders fill half of a 4 m export square. A building thinner than 4 m isn't checked. |
-| *has … tall part(s) that are not a building to the game* | It is drawn, but has no `ObstructionGameLogic`. A long thin wall counts too, up to 300 m. |
+| *is … m tall but gives no cover* | Has `ObstructionGameLogic`, but no collider fills half of a 4 m export square. |
+| *has … tall part(s) that are not a building to the game* | Rendered geometry with no `ObstructionGameLogic` (includes walls up to 300 m long). |
 
-The check skips the kit's and the game's scenery containers (`GAME/Parent_*` other than `Parent_Structures`), and the districts and plots of urban maps.
+Scenery containers (`GAME/Parent_*` other than `Parent_Structures`) and urban districts/plots are skipped automatically.
