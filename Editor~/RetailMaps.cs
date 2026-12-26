@@ -161,8 +161,9 @@ namespace UCU.MapKit
             {
                 var p = Process.Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
                     // Not the project folder: Unity 7 writes a global.json there that pins an SDK (10.0.303 on a23), and `dotnet --version` run in the project fails on a machine
-                    // that has another SDK (MIDWAY, mapkit-urp-p3m) although dotnet runs the extraction tool fine.
-                    WorkingDirectory = Path.GetTempPath() });
+                    // that has another SDK (MIDWAY, mapkit-urp-p3m) although dotnet runs the extraction tool fine. Not the temp folder either: `py -c` imports
+                    // from the folder it runs in, so a stray inspect.py there fails the check. The doctor uses the Windows folder too.
+                    WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows) });
                 output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
                 p.WaitForExit();
                 return p.ExitCode == 0;

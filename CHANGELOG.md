@@ -122,6 +122,8 @@ developed.
   upgraded at its next extraction.
 - **Extract Retail Maps…** no longer stops at its tools check on a machine whose .NET SDK differs from the one Unity 7
   pins in the project's `global.json`.
+- **Extract Retail Maps…** no longer reports missing Python packages when the temp folder holds a script with the name of
+  a Python module, such as `inspect.py`.
 
 ## 0.1.0 (2026-11-25): the Unity 6 kit
 
