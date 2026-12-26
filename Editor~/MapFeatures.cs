@@ -32,9 +32,9 @@ namespace UCU.MapKit
             switch (type)
             {
                 case MapFeatureType.VolatileProp:
-                    return new[] { nameof(MapFeature.radius), nameof(MapFeature.damage), nameof(MapFeature.heat), nameof(MapFeature.stability), nameof(MapFeature.importance), nameof(MapFeature.neverEnter) };
+                    return new[] { nameof(MapFeature.radius), nameof(MapFeature.damage), nameof(MapFeature.heat), nameof(MapFeature.stability), nameof(MapFeature.importance), nameof(MapFeature.avoid) };
                 case MapFeatureType.HazardOrBuffZone:
-                    return new[] { nameof(MapFeature.radius), nameof(MapFeature.damage), nameof(MapFeature.heat), nameof(MapFeature.stability), nameof(MapFeature.damageSaved), nameof(MapFeature.importance), nameof(MapFeature.neverEnter), nameof(MapFeature.neededTags) };
+                    return new[] { nameof(MapFeature.radius), nameof(MapFeature.damage), nameof(MapFeature.heat), nameof(MapFeature.stability), nameof(MapFeature.damageSaved), nameof(MapFeature.importance), nameof(MapFeature.avoid), nameof(MapFeature.neededTags) };
                 case MapFeatureType.DestructibleBarrier:
                     return new[] { nameof(MapFeature.radius), nameof(MapFeature.damage), nameof(MapFeature.importance) };
                 case MapFeatureType.InteractableNode:
@@ -83,7 +83,7 @@ namespace UCU.MapKit
             Number(nameof(MapFeature.stability), "BlastOrZoneStability", boom?.stabilityDamage ?? m.stability);
             Number(nameof(MapFeature.damageSaved), "DamageAvoidedBonus", m.damageSaved);
             Number(nameof(MapFeature.importance), "ObjectiveUtility01", m.importance);
-            if (m.neverEnter && used.Contains(nameof(MapFeature.neverEnter))) o["HardVetoInsideRadius"] = true;
+            if (m.avoid && used.Contains(nameof(MapFeature.avoid))) o["HardVetoInsideRadius"] = true;
             if (m.type == MapFeatureType.InteractableNode)
             {
                 o["EconomyCost"] = m.useCost.ToString();
@@ -217,7 +217,7 @@ namespace UCU.MapKit
             var boom = MapFeatures.Explosion(m);
             if (boom != null) EditorGUILayout.HelpBox($"From the building's Explode Building Settings: radius {boom.radius} m, damage {boom.damage}, heat {boom.heatDamage}, stability {boom.stabilityDamage}.", MessageType.Info);
             foreach (var name in MapFeatures.FieldsOf(m.type))
-                if (boom == null || name == nameof(MapFeature.importance) || name == nameof(MapFeature.neverEnter)) Field(name);
+                if (boom == null || name == nameof(MapFeature.importance) || name == nameof(MapFeature.avoid)) Field(name);
             Field(nameof(MapFeature.hiddenUntilDetected));
             serializedObject.ApplyModifiedProperties();
 

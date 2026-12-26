@@ -75,7 +75,8 @@ A marker only informs the AI. It hurts nobody and repairs nothing by itself: a b
 | **Console** | Moves a unit to it and uses it | Anything |
 | **Hint point** | Prefers to stand there, with the **Roles** you list | Anything |
 
-- An explosive prop whose building explodes takes its radius and values from the building. The AI knows such a building without a marker too, so add one only to set **Never Enter**, **Importance** or **Hidden Until Detected**.
+- An explosive prop whose building explodes takes its radius and values from the building. The AI knows such a building without a marker too, so add one only to set **Avoid**, **Importance** or **Hidden Until Detected**.
+- With **Avoid** the AI rarely ends a move inside the radius. It is no ban: a unit stops there now and then, and it may walk through.
 - A console does nothing in the game unless a mod handles its **Id**. With **Use Cost** at *Nothing* and **Damage Saved** above 0 the AI takes it for a repair bay: badly damaged units go there and wait. The repair itself also needs a mod.
 - A marker on a building stops counting when the building is destroyed. A marker on an object of an encounter layer, such as a region, counts only in that layer's contracts. Any other marker counts in every contract on the map.
 

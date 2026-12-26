@@ -52,8 +52,8 @@ namespace UCU.MapKit
         [Range(0f, 1f), Tooltip("How much this matters to the mission, from 0 (not at all) to 1. It draws the AI to an area, a console or a hint point, and to shooting a prop or a barrier.")]
         public float importance;
 
-        [Tooltip("The AI never ends a move inside the radius.")]
-        public bool neverEnter;
+        [Tooltip("The AI rarely ends a move inside the radius. It may still walk through.")]
+        public bool avoid;
 
         [Tooltip("What a unit gives up to use the console.")]
         public MapFeatureCost useCost = MapFeatureCost.None;
