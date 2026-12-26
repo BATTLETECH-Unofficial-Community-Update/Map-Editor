@@ -131,17 +131,23 @@ namespace UCU.MapKit
             return biome != null ? biome : throw new InvalidOperationException($"No Biome asset for [{skin}] in this project: set up the art of a map with this biome first.");
         }
 
-        // A biome's 8 terrain layers are named envTxrTerr_<biome in snake case>_layer<0-7>_... (retail art naming).
+        // A biome's 8 terrain layers are named envTxrTerr_<biome in snake case>_layer<0-7>_... (retail art naming;
+        // HBS's enum uses plural highlands/lowlands/badlands while retail textures use singular highland/lowland).
         internal static TerrainLayer[] FindTerrainLayers(Biome.BIOMESKIN skin)
         {
-            var key = "envTxrTerr_" + string.Concat(skin.ToString().Select((c, i) => char.IsUpper(c) && i > 0 ? "_" + char.ToLowerInvariant(c) : c.ToString())) + "_layer";
+            var snake = string.Concat(skin.ToString().Select((c, i) => char.IsUpper(c) && i > 0 ? "_" + char.ToLowerInvariant(c) : c.ToString()));
+            var keys = new[]
+            {
+                "envTxrTerr_" + snake + "_layer",
+                "envTxrTerr_" + snake.Replace("highlands_", "highland_").Replace("lowlands_", "lowland_").Replace("badlands_", "badland_") + "_layer",
+            }.Distinct().ToArray();
             var all = AssetDatabase.FindAssets("t:TerrainLayer").Select(g => AssetDatabase.LoadAssetAtPath<TerrainLayer>(AssetDatabase.GUIDToAssetPath(g))).ToArray();
             var layers = new TerrainLayer[8];
             for (int i = 0; i < 8; i++)
-                layers[i] = all.Where(l => l != null && l.diffuseTexture != null && l.diffuseTexture.name.StartsWith(key + i + "_", StringComparison.Ordinal))
+                layers[i] = all.Where(l => l != null && l.diffuseTexture != null && keys.Any(k => l.diffuseTexture.name.StartsWith(k + i + "_", StringComparison.Ordinal)))
                     .OrderBy(l => l.name, StringComparer.Ordinal).FirstOrDefault();
             if (layers.Any(l => l == null))
-                throw new InvalidOperationException($"Biome [{skin}] has {layers.Count(l => l != null)} of its 8 terrain layers ({key}0..7) in this project.");
+                throw new InvalidOperationException($"Biome [{skin}] has {layers.Count(l => l != null)} of its 8 terrain layers ({keys[0]}0..7) in this project.");
             return layers;
         }
 
