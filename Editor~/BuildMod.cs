@@ -26,6 +26,7 @@ namespace UCU.MapKit
         public string biome;
         public string[] tags;
         public int weight;
+        public string sharedBundle;
         public MapKitLayerRow[] layers;
     }
 
@@ -115,8 +116,10 @@ namespace UCU.MapKit
                 // A scene an interrupted Build Mod left stripped is put back before Map Check reads it: the stripped scene has no SplatMapInfo and
                 // fails Map Check (mapkit-urp-p3m, MIDWAY, 2026-12-03: a legacy backup with no .path was only restored at step 4, after Map Check).
                 var legacyBackup = Path.Combine(Path.GetDirectoryName(Application.dataPath), "MapKitOutput", r.map + ".scene-backup");
-                if (File.Exists(legacyBackup) && !File.Exists(legacyBackup + ".path")) { Restore(legacyBackup, scenePath); scene = SceneManager.GetActiveScene(); }
-                else if (RestoreInterruptedBuilds() > 0) scene = SceneManager.GetActiveScene();
+                bool reloaded = false;
+                if (File.Exists(legacyBackup) && !File.Exists(legacyBackup + ".path")) { Restore(legacyBackup, scenePath); reloaded = true; }
+                if (RestoreInterruptedBuilds() > 0) reloaded = true;
+                if (reloaded) scene = SceneManager.GetActiveScene();
 
                 step = "2/6 Check and export";
                 // Map Check (UCU Map Kit/Map Check) first: its errors stop the build, its warnings are listed and pass.
@@ -154,14 +157,19 @@ namespace UCU.MapKit
                 var bundleDir = Path.Combine(r.outputDir, "bundle");
                 Directory.CreateDirectory(bundleDir);
                 var bundleFile = r.map.ToLowerInvariant();
-                int stripped = BuildBundleWithoutDesignMasks(scenePath, r.map, bundleDir);
+                int stripped = BuildBundleWithoutDesignMasks(scenePath, r.map, bundleDir, out var hydrationManifest);
                 if (!File.Exists(Path.Combine(bundleDir, bundleFile)))
                     throw new InvalidOperationException("BuildPipeline.BuildAssetBundles built no bundle; the Console lines above it say why.");
                 var moods = Moods.MapMoods(scenePath);
                 var moodBundle = Moods.BundleName(r.map);
                 if (moods.Length > 0 && !File.Exists(Path.Combine(bundleDir, moodBundle)))
                     throw new InvalidOperationException($"BuildPipeline.BuildAssetBundles built no mood bundle {moodBundle}; the Console lines above it say why.");
-                Done(r, step, $"bundle/{bundleFile} ({stripped} SplatMapInfo removed from the bundled scene)" + (moods.Length > 0 ? $"; bundle/{moodBundle} ({moods.Length} moods)" : ""));
+                if (hydrationManifest != null && hydrationManifest.HasEntries)
+                    File.WriteAllText(Path.Combine(r.outputDir, MapHydrationBuild.ManifestFile), JsonUtility.ToJson(hydrationManifest, true));
+                var hydrationNote = hydrationManifest != null && hydrationManifest.HasEntries
+                    ? $"; hydrated {hydrationManifest.shaders.Length} shaders, {hydrationManifest.textures.Length} textures, {hydrationManifest.meshes.Length} meshes"
+                    : "";
+                Done(r, step, $"bundle/{bundleFile} ({stripped} SplatMapInfo removed from the bundled scene{hydrationNote})" + (moods.Length > 0 ? $"; bundle/{moodBundle} ({moods.Length} moods)" : ""));
 
                 step = "5/6 " + MapFile;
                 File.WriteAllText(Path.Combine(r.outputDir, MapFile), JsonUtility.ToJson(rows, true));
@@ -222,52 +230,169 @@ namespace UCU.MapKit
         // When the Editor dies during the build (killed, crashed), finally never runs and the stripped scene stays on disk
         // (mapkit-urp-p3m, MIDWAY, 2026-12-02). The backup and a .path file beside it then restore the scene on the next
         // Editor load, and before the next Build Mod takes a new backup, so a second run never backs up the stripped scene.
-        static int BuildBundleWithoutDesignMasks(string scenePath, string map, string bundleDir)
+        static readonly HashSet<string> NonBundleableExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ".cs", ".dll", ".asmdef", ".asmref", ".hlsl", ".cginc", ".glslinc",
+            ".shadergraph", ".shadersubgraph", ".compute", ".meta", ".rsp", ".md",
+        };
+
+        // Shared scene backup/strip/hydrate/restore driver used by both single-map Build Mod and multi-map MapPackage so
+        // crash recovery, KitShaderVariantStripper keyword discovery, and MapHydrationBuild stay on one code path.
+        static int RunWithStrippedScenes(
+            string buildId, string[] maps, string[] scenePaths, string bundleDir,
+            Func<MapHydrationBuild.HydrationScope, MapKitHydrationFile, AssetBundleBuild[]> prepareBuilds)
         {
             RestoreInterruptedBuilds();
-            var full = Path.Combine(Path.GetDirectoryName(Application.dataPath), scenePath);
-            var backup = Path.Combine(Path.GetDirectoryName(Application.dataPath), "MapKitOutput", map + ".scene-backup");
-            // A backup still here names no scene (left by a kit before the .path file): by its name it is this map's, and it holds
-            // the intact scene, so it is put back, never replaced by the stripped copy on disk.
-            if (File.Exists(backup)) Restore(backup, scenePath);
-            // .path first, then the backup under a temporary name moved into place: a kill at any point leaves either no backup or
-            // a complete one that names its scene.
-            File.WriteAllText(backup + ".path", scenePath);
-            File.Delete(backup + ".tmp"); File.Copy(full, backup + ".tmp"); // delete, then copy: never write through a hard link
-            File.Move(backup + ".tmp", backup);
+            var root = Path.GetDirectoryName(Application.dataPath);
+            var activeBefore = SceneManager.GetActiveScene().path;
+            var backups = new List<(string scenePath, string full, string backup)>();
             int removed = 0;
+
             try
             {
-                var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
-                foreach (var splat in UnityEngine.Object.FindObjectsByType<SplatMapInfo>(FindObjectsInactive.Include))
+                for (int i = 0; i < maps.Length; i++)
                 {
-                    UnityEngine.Object.DestroyImmediate(splat);
-                    removed++;
+                    var sp = scenePaths[i];
+                    var full = Path.Combine(root, sp.Replace('/', Path.DirectorySeparatorChar));
+                    var backup = Path.Combine(root, "MapKitOutput", maps[i] + ".scene-backup");
+                    // A backup still here with no .path (legacy kit) holds the intact scene; restore it before taking a new backup.
+                    if (File.Exists(backup)) Restore(backup, sp);
+                    // .path first, then the backup under a temporary name moved into place: a kill at any point leaves either no backup or
+                    // a complete one that names its scene.
+                    File.WriteAllText(backup + ".path", sp);
+                    File.Delete(backup + ".tmp"); File.Copy(full, backup + ".tmp"); // delete, then copy: never write through a hard link
+                    File.Move(backup + ".tmp", backup);
+                    backups.Add((sp, full, backup));
+
+                    var scene = EditorSceneManager.OpenScene(sp, OpenSceneMode.Single);
+                    foreach (var splat in UnityEngine.Object.FindObjectsByType<SplatMapInfo>(FindObjectsInactive.Include))
+                    {
+                        UnityEngine.Object.DestroyImmediate(splat);
+                        removed++;
+                    }
+                    // The game has no MapFeature script, so a marker left in the scene would load as a missing one.
+                    foreach (var feature in UnityEngine.Object.FindObjectsByType<MapFeature>(FindObjectsInactive.Include))
+                        UnityEngine.Object.DestroyImmediate(feature);
+                    EditorSceneManager.SaveScene(scene);
                 }
-                // The game has no MapFeature script, so a marker left in the scene would load as a missing one.
-                foreach (var feature in UnityEngine.Object.FindObjectsByType<MapFeature>(FindObjectsInactive.Include))
-                    UnityEngine.Object.DestroyImmediate(feature);
-                EditorSceneManager.SaveScene(scene);
-                var builds = BundleBuilds(scenePath, map);
-                // The game's VFX shaders are trimmed to the material keywords this bundle's own materials enable (KitShaderVariantStripper).
-                var mats = AssetDatabase.GetDependencies(builds.SelectMany(b => b.assetNames).ToArray(), true)
+
+                // Collect every root asset (scenes + their moods) and record VFX material keywords BEFORE shader stubbing.
+                var allRoots = new List<string>(scenePaths);
+                for (int i = 0; i < maps.Length; i++)
+                    allRoots.AddRange(Moods.MapMoods(scenePaths[i]));
+                var matsBeforeStrip = AssetDatabase.GetDependencies(allRoots.ToArray(), true)
                     .Where(p => p.EndsWith(".mat", StringComparison.OrdinalIgnoreCase)).Select(AssetDatabase.LoadAssetAtPath<Material>);
-                KitShaderVariantStripper.BundleMaterialKeywords = KitShaderVariantStripper.MaterialOnlyKeywordsIn(mats);
-                Debug.Log($"[KitVariants] {map}: bundle materials enable [{string.Join(", ", KitShaderVariantStripper.BundleMaterialKeywords.OrderBy(k => k))}] of the material-only VFX keywords");
-                // LZ4 chunk-based compression: Unity streams 128 KiB chunks on demand through AssetBundle.LoadFromFile(Async)
-                // (same format as UCU's own shaders bundle), shrinking a ~500 MiB map bundle by ~42% on disk with no loader change.
-                if (BuildPipeline.BuildAssetBundles(bundleDir, builds, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64) == null)
-                    throw new InvalidOperationException("BuildPipeline.BuildAssetBundles returned no manifest; the Console lines above it say why.");
+                KitShaderVariantStripper.BundleMaterialKeywords = KitShaderVariantStripper.MaterialOnlyKeywordsIn(matsBeforeStrip);
+                Debug.Log($"[KitVariants] {buildId}: bundle materials enable [{string.Join(", ", KitShaderVariantStripper.BundleMaterialKeywords.OrderBy(k => k))}] of the material-only VFX keywords");
+
+                // Options 3, 4a, 4b: replace unmodified retail shaders, textures, and static meshes with tiny stubs before
+                // BuildAssetBundles; the scope restores every modified referrer byte-for-byte on exit before scene backups restore.
+                using (var scope = MapHydrationBuild.Prepare(allRoots.ToArray(), buildId, out var hydrationManifest))
+                {
+                    var builds = prepareBuilds(scope, hydrationManifest);
+                    Directory.CreateDirectory(bundleDir);
+                    // LZ4 chunk-based compression: Unity streams 128 KiB chunks on demand through AssetBundle.LoadFromFile(Async)
+                    // (same format as UCU's own shaders bundle), shrinking a ~500 MiB map bundle by ~42% on disk with no loader change.
+                    if (BuildPipeline.BuildAssetBundles(bundleDir, builds, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64) == null)
+                        throw new InvalidOperationException($"BuildPipeline.BuildAssetBundles returned no manifest for {buildId}; the Console lines above it say why.");
+                }
             }
             finally
             {
                 KitShaderVariantStripper.BundleMaterialKeywords = null;
-                File.Delete(full); File.Copy(backup, full);
-                File.Delete(backup); File.Delete(backup + ".path");
-                AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceSynchronousImport);
-                EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+                foreach (var b in backups)
+                {
+                    if (File.Exists(b.backup))
+                    {
+                        RestoreFileAtomic(b.backup, b.full);
+                        File.Delete(b.backup); File.Delete(b.backup + ".path");
+                        AssetDatabase.ImportAsset(b.scenePath, ImportAssetOptions.ForceSynchronousImport);
+                    }
+                }
+                if (!string.IsNullOrEmpty(activeBefore) && File.Exists(Path.Combine(root, activeBefore.Replace('/', Path.DirectorySeparatorChar))))
+                    EditorSceneManager.OpenScene(activeBefore, OpenSceneMode.Single);
             }
             return removed;
+        }
+
+        static int BuildBundleWithoutDesignMasks(string scenePath, string map, string bundleDir, out MapKitHydrationFile hydrationManifest)
+        {
+            MapKitHydrationFile captured = null;
+            int removed = RunWithStrippedScenes(map, new[] { map }, new[] { scenePath }, bundleDir, (scope, manifest) =>
+            {
+                captured = manifest;
+                return BundleBuilds(scenePath, map);
+            });
+            hydrationManifest = captured;
+            return removed;
+        }
+
+        /// <summary>Option 2: builds all scenes of a multi-map MapPackage in one BuildAssetBundles call so non-scene assets
+        /// shared by two or more maps land once in a dedicated <c>&lt;pack&gt;_shared</c> bundle (with Options 1, 3, 4a, 4b applied).</summary>
+        internal static void BuildPackBundles(
+            string packName, string[] maps, string[] scenePaths, string bundleDir,
+            out string sharedBundleName, out Dictionary<string, MapKitHydrationFile> hydrationByMap, out Dictionary<string, string> moodBundleByMap)
+        {
+            string sharedOut = null;
+            var perMapHydration = new Dictionary<string, MapKitHydrationFile>(StringComparer.OrdinalIgnoreCase);
+            var perMapMood = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+            RunWithStrippedScenes(packName, maps, scenePaths, bundleDir, (scope, packManifest) =>
+            {
+                var builds = new List<AssetBundleBuild>();
+                var depCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var sceneSet = new HashSet<string>(scenePaths, StringComparer.OrdinalIgnoreCase);
+                var moodAssetSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                for (int i = 0; i < maps.Length; i++)
+                {
+                    builds.Add(new AssetBundleBuild { assetBundleName = maps[i].ToLowerInvariant(), assetNames = new[] { scenePaths[i] } });
+                    var mapMoods = Moods.MapMoods(scenePaths[i]);
+                    var mood = Moods.Bundle(scenePaths[i], maps[i]);
+                    if (mood != null)
+                    {
+                        builds.Add(mood.Value);
+                        perMapMood[maps[i]] = mood.Value.assetBundleName;
+                        foreach (var ma in mapMoods) moodAssetSet.Add(ma);
+                    }
+
+                    var mapRoots = new string[1 + mapMoods.Length];
+                    mapRoots[0] = scenePaths[i];
+                    Array.Copy(mapMoods, 0, mapRoots, 1, mapMoods.Length);
+
+                    if (scope != null && packManifest != null && packManifest.HasEntries)
+                    {
+                        var filtered = scope.FilterForRoots(packManifest, mapRoots);
+                        if (filtered != null && filtered.HasEntries)
+                            perMapHydration[maps[i]] = filtered;
+                    }
+
+                    var mapDeps = new HashSet<string>(AssetDatabase.GetDependencies(mapRoots, true), StringComparer.OrdinalIgnoreCase);
+                    foreach (var dep in mapDeps)
+                    {
+                        if (sceneSet.Contains(dep) || moodAssetSet.Contains(dep)) continue;
+                        if (dep.StartsWith(MapHydrationBuild.StubRoot + "/", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (NonBundleableExtensions.Contains(Path.GetExtension(dep))) continue;
+                        if (!dep.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase) &&
+                            !dep.StartsWith("Packages/com.ucu.mapkit/", StringComparison.OrdinalIgnoreCase)) continue;
+                        depCounts[dep] = depCounts.TryGetValue(dep, out int c) ? c + 1 : 1;
+                    }
+                }
+
+                var sharedAssets = depCounts.Where(kv => kv.Value >= 2).Select(kv => kv.Key).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+                if (sharedAssets.Length > 0)
+                {
+                    sharedOut = packName.ToLowerInvariant() + "_shared";
+                    builds.Insert(0, new AssetBundleBuild { assetBundleName = sharedOut, assetNames = sharedAssets });
+                }
+
+                Debug.Log($"UCU Map Kit: MapPackage {packName}: building {maps.Length} map bundle(s)" + (sharedOut != null ? $" with shared bundle {sharedOut} ({sharedAssets.Length} shared assets)" : "") + ".");
+                return builds.ToArray();
+            });
+
+            sharedBundleName = sharedOut;
+            hydrationByMap = perMapHydration;
+            moodBundleByMap = perMapMood;
         }
 
         [InitializeOnLoadMethod]
@@ -283,10 +408,10 @@ namespace UCU.MapKit
         /// <summary>Puts back every scene a Build Mod left stripped because the Editor died before its finally ran.</summary>
         public static int RestoreInterruptedBuilds()
         {
+            int n = MapHydrationBuild.RestoreInterrupted();
             var root = Path.GetDirectoryName(Application.dataPath);
             var dir = Path.Combine(root, "MapKitOutput");
-            if (!Directory.Exists(dir)) return 0;
-            int n = 0;
+            if (!Directory.Exists(dir)) return n;
             foreach (var backup in Directory.GetFiles(dir, "*.scene-backup"))
             {
                 var pathFile = backup + ".path";
@@ -297,10 +422,18 @@ namespace UCU.MapKit
             return n;
         }
 
+        static void RestoreFileAtomic(string backup, string dst)
+        {
+            var tmp = dst + ".restore.tmp";
+            File.Copy(backup, tmp, true);
+            if (File.Exists(dst)) File.Replace(tmp, dst, null);
+            else File.Move(tmp, dst);
+        }
+
         static void Restore(string backup, string scenePath)
         {
             var full = Path.Combine(Path.GetDirectoryName(Application.dataPath), scenePath);
-            File.Delete(full); File.Copy(backup, full);
+            RestoreFileAtomic(backup, full);
             File.Delete(backup); File.Delete(backup + ".path");
             AssetDatabase.ImportAsset(scenePath, ImportAssetOptions.ForceSynchronousImport);
             // The Editor may have reopened the stripped scene at launch; reload it so a later save cannot write the stripped copy back.

@@ -126,7 +126,10 @@ namespace MapKitLoader
             var settings = bundle.LoadAsset<MoodSettings>(mood.name);
             Log("MOOD_ASSET " + mood.name + " from " + mood.bundle + " -> " + (settings == null ? "null" : "ok"));
             if (settings != null)
+            {
+                Hydration.HydrateMood(mood.mapDir, settings);
                 loaded[mood.name] = settings;
+            }
             return settings;
         }
 

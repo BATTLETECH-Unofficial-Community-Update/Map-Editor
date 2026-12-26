@@ -23,6 +23,7 @@ namespace MapKitLoader
         public string biome;
         public string[] tags;
         public int weight = 1;
+        public string sharedBundle;
         public MapKitLayer[] layers;
     }
 
@@ -40,12 +41,14 @@ namespace MapKitLoader
         public const string FileName = "mapkit-map.json";
         public const string ModName = "MapKitLoader";
         static string logPath;
+        internal static string ownDir;
         internal static string modsDir;
         internal static Version version;
 
         public static void Init(string directory, string settingsJSON)
         {
             var own = Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            ownDir = own;
             logPath = Path.Combine(own, "MapKitLoader.log");
             modsDir = Path.GetDirectoryName(own);
             try { File.WriteAllText(logPath, ""); } catch { }
@@ -124,6 +127,7 @@ namespace MapKitLoader
 
         internal static void InstallAll(MetadataDatabase mdd)
         {
+            Hydration.ClearMaps();
             string[] dirs;
             try { dirs = Directory.GetDirectories(modsDir); }
             catch (Exception e) { Log("SCAN_ERROR " + modsDir + " " + e.Message); return; }
@@ -216,6 +220,7 @@ namespace MapKitLoader
                 Log("MAPKIT_ROW EncounterLayer id=" + map.id + "." + layer.guid + " name=" + layer.name + " friendly=\"" +
                     layer.friendlyName + "\" contractType=" + layer.contractType + "/" + layer.contractTypeId);
             }
+            Hydration.RegisterMap(map.id, Path.GetDirectoryName(file), map.sharedBundle);
 
             var readback = mdd.GetReleasedMapByName(map.id, false);
             if (readback == null)

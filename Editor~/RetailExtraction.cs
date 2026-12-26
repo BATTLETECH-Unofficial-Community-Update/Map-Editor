@@ -423,6 +423,7 @@ namespace UCU.MapKit
                 AssetDatabase.ForceReserializeAssets(paths.Skip(i).Take(2000).ToArray(), ForceReserializeAssetsOptions.ReserializeAssets);
                 EditorUtility.UnloadUnusedAssetsImmediate();
             }
+            MapHydrationBuild.RecordRetailHashes(paths);
             return $"version 9 meshes re-saved: {paths.Length}";
         }
 

@@ -16,7 +16,7 @@
 # `format == DXT5` (TerrainMaterialSetup.UpdateTerrainTextures) logs an Error. Every texture meta the copy writes, or `pin` finds,
 # gets a Standalone platform override with overridden: 1 and that retail format, as UCU's tracked metas do. The pixels are still
 # Unity's encode of the PNG, not retail's payload byte for byte.
-import os, re, sys, shutil, collections, csv
+import os, re, sys, shutil, collections, csv, hashlib
 
 
 def lp(p):  # extended-length path: a plain path past 259 characters fails to open on Windows with LongPathsEnabled = 0 (its default)
@@ -241,7 +241,7 @@ def copy(src, closure, dst):
     (tools/map-kit/assetripper-patches): an asset whose GUID the project already has is the same asset and is not copied
     again; an asset whose path is taken by a different GUID (AssetRipper's numbered names, e.g. MonoBehaviour_3, name
     different objects in different exports) is written beside it with its GUID in the name. References are by GUID."""
-    n = b = skipped = same = moved = pinned = ugui = 0; differ = []; mats = []; gaps = collections.Counter(); ugui_left = collections.Counter()
+    n = b = skipped = same = moved = pinned = ugui = 0; differ = []; mats = []; retail_hashes = []; gaps = collections.Counter(); ugui_left = collections.Counter()
     have = project_guids(dst)
     by_name, remap, _ = shader_map()  # MAM GUID -> UCU GUID; the export's own ShaderAsset names add to it below
     for line in open(closure, encoding='utf-8').read().splitlines():
@@ -260,7 +260,13 @@ def copy(src, closure, dst):
         if g in have:
             same += 1
             with open(s, 'rb') as x, open(have[g], 'rb') as y:
-                if x.read() != y.read(): differ.append(rel)
+                xb = x.read()
+                if xb != y.read():
+                    differ.append(rel)
+                else:
+                    rel_same = 'Assets/' + os.path.relpath(have[g], dst).replace('\\', '/')
+                    if rel_same.startswith(('Assets/Texture2D/', 'Assets/Texture2DArray/', 'Assets/Cubemap/', 'Assets/Resources/textures/', 'Assets/Mesh/')):
+                        retail_hashes.append((rel_same, hashlib.sha256(xb).hexdigest()))
             continue
         d = lp(os.path.join(dst, to))
         if os.path.exists(d + '.meta'):
@@ -269,6 +275,12 @@ def copy(src, closure, dst):
         shutil.copyfile(s, d); shutil.copyfile(s + '.meta', d + '.meta'); have[g] = d
         r, l = rewrite_ugui(d); ugui += r; ugui_left.update(l)
         if pin_texture_meta(d + '.meta'): pinned += 1
+        rel_asset = 'Assets/' + os.path.relpath(d, dst).replace('\\', '/')
+        if rel_asset.startswith(('Assets/Texture2D/', 'Assets/Texture2DArray/', 'Assets/Cubemap/', 'Assets/Resources/textures/', 'Assets/Mesh/')):
+            with open(d, 'rb') as ah:
+                retail_hashes.append((rel_asset, hashlib.sha256(ah.read()).hexdigest()))
+            with open(d + '.meta', 'rb') as mh:
+                retail_hashes.append((rel_asset + '.meta', hashlib.sha256(mh.read()).hexdigest()))
         if d.endswith('.mat'): mats.append(d)
         n += 1; b += os.path.getsize(s) + os.path.getsize(s + '.meta')
     print(f"already in the project (same GUID)={same}, of which different bytes={len(differ)} {differ[:5]}; "
@@ -289,6 +301,20 @@ def copy(src, closure, dst):
     changed, refs, left = rewrite_materials(mats, remap)
     print(f"materials written={len(mats)} pointed at UCU's shaders={changed} (references={refs}); shaders with no kit shader={dict(gaps)}; "
           f"material references still on a retail shader GUID={sum(left.values())}")
+    if retail_hashes:
+        hpath = lp(os.path.join(dst, 'MapKitLibrary', 'retail-hashes.tsv'))
+        os.makedirs(os.path.dirname(hpath), exist_ok=True)
+        existing = {}
+        if os.path.exists(hpath):
+            with open(hpath, encoding='utf-8') as rh:
+                for l in rh.read().splitlines():
+                    c = l.split('\t')
+                    if len(c) >= 2: existing[c[0]] = c[1]
+        for k, v in retail_hashes: existing[k] = v
+        tmp = hpath + '.tmp'
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as w:
+            for k in sorted(existing): w.write(f"{k}\t{existing[k]}\n")
+        os.replace(tmp, hpath)
 
 
 MESH_HEAD = re.compile(rb'--- !u!43 &\d+\r?\nMesh:\r?\n  serializedVersion: (\d+)')

@@ -39,6 +39,9 @@ static class Program
         ("BattleTech.UI.LancePreviewPanel", "lanceDropdown", "field"),
         ("BattleTech.UI.Briefing", "startButton", "field"),
         ("BattleTech.UI.Briefing", "GenerateCloseEvent", "method"),
+        ("BattleTech.Rendering.TerrainMaterialSetup", "OnEnable", "method"),
+        ("BattleTech.LevelLoadRequestListener", "OnRequestLevelLoad", "method"),
+        ("BattleTech.LevelLoadRequestListener", "request", "field"),
     };
 
     static int Main(string[] args)
