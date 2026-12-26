@@ -1258,6 +1258,9 @@ void ps_e49725a0805958a7_impl(
   r2.xyzw = _MainTex.Sample(sampler_MainTex, r1.xy).xyzw;
   o0.w = r1.w;
   o0.xyz = r0.www ? r2.xyz : r0.xyz;
+  // UCU #159: a NaN or Inf texel becomes a miss. The blurs after this pass would spread it over a 24x38 pixel block (0 * NaN is NaN).
+  // Tested on the bits, because Metal's fast math may drop isnan and x != x.
+  if (any((asuint(o0.xyzw) & 0x7fffffff) >= 0x7f800000)) o0.xyzw = float4(0,0,0,0);
   return;
 }
 

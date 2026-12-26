@@ -1,8 +1,8 @@
-# UCU Map Kit: files synced by BTUCU-Internal tools/map-kit-dev/sync-map-editor.ps1 from commit ac9edbcde9103aa9ff80059720fa6b31cea08fe3 (fix(coop): Shift-click waypoints before a melee and an open melee choice no longer desync (public issue 154))
-# Target player release: UCU 3.1.12-2B (built from that commit)
+# UCU Map Kit: files synced by BTUCU-Internal tools/map-kit-dev/sync-map-editor.ps1 from commit e7940d3fa604d6e24ee19469b331fc4d743ff582 (chore: version 3.2.4-3B)
+# Target player release: UCU 3.2.4-3B (built from that commit)
 # Edit these in UCU, not here: the next sync overwrites them. path	bytes	sha256
 setup/ProjectSettings~/TagManager.asset	1075	51176dc0b3f4c1e2795dfbfd52b2a6580c330ae02ff16599cccb337fc73dd547
-setup/shader-set.tsv	14005	c2fb959518c9dfe4e3aae2522a3a3e65805081a3aab4d015a6de66ffc8028522
+setup/shader-set.tsv	14005	c2ac5b3b3743e193380cb18ca13d9cec21bf620afca2c748e69426f46810b2bb
 setup/URP~/DefaultVolumeProfile.asset	28607	88b794e07b04370830847c25cd53b9ee3c58b9b35a76e3041373b191e5a60c9f
 setup/URP~/DefaultVolumeProfile.asset.meta	189	0b43e4b94d5f88ae6214f647c9bf7a55c3d8ae051fe9e6f2c59ad4f51eafe18a
 setup/URP~/UCU_DeferredPlus_Renderer.asset	13684	456d02dc9db6541c8a4c808d018a14f15d856dab5da13b5e92bca5f3db610779
@@ -13,7 +13,7 @@ setup/URP~/UCU_URP_Asset.asset	5616	7527f772337782f94080384bd77e323b67ba1e4ca81a
 setup/URP~/UCU_URP_Asset.asset.meta	189	be94eb8f3b8c01dff2bfd133593353a04eb95144cb143ffa4f9ad7fda4df12d5
 setup/URP~/UniversalRenderPipelineGlobalSettings.asset	34174	b2fa575d6623f0798ee69d15a1edc004cb1cfd8c4fcb5567cf8b9c90f86ed559
 setup/URP~/UniversalRenderPipelineGlobalSettings.asset.meta	189	a9c4d4e870bd3ac4de5b688822d7f52901c378a7048e2d341c6e31d6d7fa024b
-setup/urp-script-guids.tsv	1793	c2e75cc49bf3df2880dc36ee25d839409b7bb768f80032b1421e1633210b4338
+setup/urp-script-guids.tsv	1858	45d197255b5db719e4a0cc91fd4d3fc057c15ada0150b0d0bb9bee93ff6490bc
 Shaders/Resources/hbs-shaders/bloom.shader	40881	c1f351dfa22f01e72c1364726ecb052dd471e8e8fd244313274ad25e2eccbb1d
 Shaders/Resources/hbs-shaders/bloom.shader.meta	230	726cceb71bc5ce5dca64fe1d558ba5a9393d685b782f4cac7999ea4cd24c2b26
 Shaders/Resources/hbs-shaders/bt-deferredreflections.shader	534044	fd7673dbe8531c79c6f7ae0c91da3cf7dc7836ddf9c33c6b050a8f0cfb4b5538
@@ -122,7 +122,7 @@ Shaders/Resources/hbs-shaders/postfx/postfx-lutgen.shader	9518	cf9c7daa3c7cebcf9
 Shaders/Resources/hbs-shaders/postfx/postfx-lutgen.shader.meta	230	9b5412a17939e60a2fec4a49ef92b64c2ecd9e1a6a20ccbae986b9003a357c0f
 Shaders/Resources/hbs-shaders/postfx/postfx-motionblur.shader	42397	7995f89f7d7b1d71cae84c7e2cb8422cdcdba0b456e98c28ec7c532920a75858
 Shaders/Resources/hbs-shaders/postfx/postfx-motionblur.shader.meta	230	9d01f72b222e950c053b5c5da4eb96cc6b76517a00d3178689aa6dc8d881f634
-Shaders/Resources/hbs-shaders/postfx/postfx-screenspacereflection.shader	49628	6daf1a56880ebbd4a52dc93409963254a8c4b6f745f500ca68b333954abe6a92
+Shaders/Resources/hbs-shaders/postfx/postfx-screenspacereflection.shader	49925	7b1f9078f7477b85073de7a927dab3ea96c2d597b33b9fcd0f585049f09dd6dd
 Shaders/Resources/hbs-shaders/postfx/postfx-screenspacereflection.shader.meta	230	8a62d8f3f3dad10966c032f4364985f20a01ff3a5b81f66b70f3dacc181f4113
 Shaders/Resources/hbs-shaders/postfx/postfx-screenspaceshadow.shader	16688	f4fceceaf098d71504610a4650287d495284b94e677fa2cd3cf1a02093db15e2
 Shaders/Resources/hbs-shaders/postfx/postfx-screenspaceshadow.shader.meta	230	961b0388707caeebecb5e31baf39bfdf0f068f6c3e695ab9e8f0d114fba18753
