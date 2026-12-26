@@ -16,7 +16,7 @@ public sealed class Setting
 
 public sealed class KitConfig
 {
-    /// <summary>The Unity Editor and UCU release the kit targets (Sam, 2026-12-23: the kit moves to 7000.0.0b2 and UCU 3.1.12-2B).</summary>
+    /// <summary>The Unity Editor and minimum UCU release the kit targets.</summary>
     public const string TargetUnity = "7000.0.0b2";
     public const string TargetUcu = "3.1.12-2B";
     public const string PackageName = "com.ucu.mapkit";

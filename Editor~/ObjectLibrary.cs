@@ -1,4 +1,4 @@
-// UCU Map Kit: Build Object Library (plan .hermes/plans/2026-11-19-map-kit.md -> KS steps 2-4). An extracted retail map's
+// UCU Map Kit: Build Object Library. An extracted retail map's
 // static-batched renderers draw a range of a combined mesh ("Combined Mesh (root: scene) n") whose vertices retail baked to
 // world space: the renderer's m_StaticBatchInfo names its sub-meshes and its MeshFilter names the combined mesh, so the object
 // can't be moved or reused. This step cuts each renderer's vertex and index range out of the combined mesh, moves the vertices

@@ -1,9 +1,8 @@
 // UCU Map Kit: strips dead shader variants when Build Mod builds a map bundle, under Unity 7000.0.0b2 + URP 17.7 Deferred+.
 // This is UCU's Project/Assets/Editor/RetailShaderVariantStripper.cs (the URP branch) pointed at the kit's shader folders and
 // narrowed to the kit's own shaders: the same dead-keyword list, the per-pragma and retail-material tables, the DeferredPlus
-// collapsing and the refusal to empty a pass. The rules and their per-row basis are UCU's (.hermes/reports/d3-visual-fix-38/
-// stripper-rows.md, d3-visual-fix-45/stripper/stripper-rows.md); the kit ships the same URP rewrites of the retail shaders, so
-// the same keywords are dead here. It needs no data file: the tables are in this file.
+// collapsing and the refusal to empty a pass. The rules match UCU's URP stripper; the kit ships the same URP rewrites of
+// the retail shaders, so the same keywords are dead here. It needs no data file: the tables are in this file.
 using System;
 using System.Collections.Generic;
 using UnityEditor;
@@ -50,8 +49,7 @@ namespace UCU.MapKit
 
         // Proven dead for UCU Unity 7 Standalone Windows URP (the kit copies the same pipeline assets: UCU_URP_Asset.asset,
         // UCU_DeferredPlus_Renderer.asset, UCU_Portrait_Forward_Renderer.asset). A keyword stays here only if no live pass that
-        // declares it reads it in the project's own text, no C# or material enables it. Basis per row: UCU's
-        // .hermes/reports/d3-visual-fix-38/stripper-rows.md.
+        // declares it reads it and no C# or material enables it.
         static readonly HashSet<string> DeadKeywords = new HashSet<string>(StringComparer.Ordinal)
         {
             // BiRP-only lighting/shadow/pipeline keywords (never set by URP 17.7.0)
@@ -85,8 +83,7 @@ namespace UCU.MapKit
         };
 
         // Declared #pragma multi_compile* keywords that no program of the pass reads AND that no C# or material enables.
-        // Key is "ShaderName" (all passes) or "ShaderName|PassName" (specific pass). Basis per row: UCU's
-        // .hermes/reports/d3-visual-fix-38/stripper-rows.md and d3-visual-fix-45/stripper/stripper-rows.md.
+        // Key is "ShaderName" (all passes) or "ShaderName|PassName" (specific pass).
         static readonly Dictionary<string, HashSet<string>> DeadPragmaKeywordsByShaderPass =
             new Dictionary<string, HashSet<string>>(StringComparer.Ordinal)
             {
@@ -142,9 +139,8 @@ namespace UCU.MapKit
                 ["Urban/Urban Ground Plate"] = new HashSet<string>(StringComparer.Ordinal) { KwAlphaTestOn },
             };
 
-        // Per-bundle trim of the game's VFX shaders (mapkit-urp-p3m). The kit embeds them in each map bundle, as the DLC bundles do, and
-        // their 13-keyword ladder is about 115k compiles. Six of those keywords are material-only: no C# sets them, only .mat files
-        // enable them (.hermes/reports/mapkit-urp-p3/shader-question.md, keyword census). Build Mod sets BundleMaterialKeywords to the
+        // Per-bundle trim of the game's VFX shaders. Their 13-keyword ladder produces ~115k compiles if unstripped.
+        // Six of those keywords are material-only: no C# sets them, only .mat files enable them. Build Mod sets BundleMaterialKeywords to the
         // union of these six that the bundle's own materials enable; a variant needing one outside that union cannot be drawn by the
         // bundle and is stripped. null (any build that is not Build Mod) trims nothing.
         static readonly HashSet<string> MaterialOnlyVfxKeywords = new HashSet<string>(StringComparer.Ordinal)

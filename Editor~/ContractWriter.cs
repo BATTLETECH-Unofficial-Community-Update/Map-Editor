@@ -1,4 +1,4 @@
-// UCU Map Kit: the contract-JSON writer (map-kit X6; spec .hermes/reports/map-kit-x6-probe-20261123/final.md). HBS's own
+// UCU Map Kit: the contract-JSON writer. HBS's own
 // contract export is stripped (ContractOverride.ExportContractFromEditor has an empty body), so the kit builds HBS's object
 // model (ContractOverride and its ChunkOverride, LanceOverride, DialogueOverride, ObjectiveOverride lists) and serializes it
 // with HBS's own ContractOverride.ToJSON. The schema is retail's.
@@ -10,7 +10,7 @@
 //   from the lance and point fields the modder sets; a dialogueList entry with the scene's lines for each dialogue the kit's
 //   Add Dialogue made or filled (listed in <scene>_contract-dialogues.json beside the scene); and the objectiveList dialogue
 //   GUIDs of every objective that plays one of those dialogues.
-// - Bound to its map (KFIX5): a requirementList entry with Scope Map that requires the map's own tag (MapTag). HBS checks every
+// - Bound to its map: a requirementList entry with Scope Map that requires the map's own tag (MapTag). HBS checks every
 //   requirement of a contract against each candidate map, and a Map-scoped one against that map's MDD tag set
 //   (SimGameState.DoesContractMeetRequirements and SetTagsAndStats, SimGameState.cs:3229-3262; called per map by
 //   FillMapEncounterContractData -> CreatePotentialContract, :3121, :3189). Build Mod adds the tag to the map's row

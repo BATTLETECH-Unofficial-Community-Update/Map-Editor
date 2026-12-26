@@ -1,4 +1,4 @@
-# UCU Map Kit: files synced by BTUCU-Internal tools/map-kit-dev/sync-map-editor.ps1 from commit e7940d3fa604d6e24ee19469b331fc4d743ff582 (chore: version 3.2.4-3B)
+# UCU Map Kit: files synced from UCU commit e7940d3fa604d6e24ee19469b331fc4d743ff582 (chore: version 3.2.4-3B)
 # Target player release: UCU 3.2.4-3B (built from that commit)
 # Edit these in UCU, not here: the next sync overwrites them. path	bytes	sha256
 setup/ProjectSettings~/TagManager.asset	1075	51176dc0b3f4c1e2795dfbfd52b2a6580c330ae02ff16599cccb337fc73dd547

@@ -1,4 +1,4 @@
-// UCU Map Kit: encounter scripting (map-kit X6; spec .hermes/reports/map-kit-x6-probe-20261123/final.md). Two supported types:
+// UCU Map Kit: encounter scripting. Two supported types:
 // - Add Ambush: copies a wired retail ambush (AmbushChunkGameLogic with its trigger region and points and its lance with spawn
 //   points; only the 15 DestroyBase layers carry one) from an extracted map into the active encounter layer. U9's Add Contract
 //   Layer steps are reused (ContractLayers): links into the source map are cleared and listed in Map Check, and every *Ref is
@@ -258,7 +258,7 @@ namespace UCU.MapKit
         }
 
         // A retail ambush keeps its source region, which can be wider than the distance from the modder's point to the player
-        // lance; it then fires at the drop (KFIX6 F7b: 231.66 m from Interchange, 150 m from the player spawn). The region (its
+        // lance, causing it to fire at the drop. The region (its
         // collider and points with it) is scaled about its centre so every player spawn lies a hex outside it.
         static void KeepPlayerSpawnsOutside(EncounterLayerData layer, RegionGameLogic region, string label)
         {
@@ -284,10 +284,10 @@ namespace UCU.MapKit
             Physics.SyncTransforms();
         }
 
-        // A retail ambush keeps its lance far from its trigger region, inside retail's own play area: taiga's lance object is 661 m
-        // from the region and its four points 380-520 m (map-kit KFIX7 P1). The copy moves with the region and keeps those offsets
-        // where the open map's play area holds them. Where it does not (A1 D13: two points outside, Map Check errors, Build Mod
-        // refused), the lance and its points are drawn in toward the region centre, all by one factor, the largest that puts each of
+        // A retail ambush keeps its lance far from its trigger region, inside retail's own play area (e.g. ~380-520 m
+        // from the region). The copy moves with the region and keeps those offsets
+        // where the open map's play area holds them. Where it does not (which would place points outside the play area),
+        // the lance and its points are drawn in toward the region centre, all by one factor, the largest that puts each of
         // them a hex inside the layer's play area (HBS's EncounterLayerData.IsInEncounterBounds, which Map Check reads).
         static float FitLanceInPlayArea(EncounterLayerData layer, Vector3 centre, LanceSpawnerGameLogic lance, string label)
         {

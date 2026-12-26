@@ -1,8 +1,7 @@
 # retail-null-meshes.py <BattleTech_Data> <levelN> <out.tsv>: the renderers retail itself ships with no mesh (read-only on the install).
 # Every GameObject in the level file with a MeshFilter and a renderer whose MeshFilter m_Mesh has path ID 0 (LOD slots, decals,
 # destruction cells, distant terrain): one row per object, hierarchy path and GameObject path ID. The picker writes it at stage time
-# (step 1/6) so the open counts can tell retail's null meshes from lost ones (kr-open-counts.cs, kr-collect.py: lost = nullMesh - retail).
-# From KFIX3's scan_retail.py (.hermes/reports/map-kit-kfix3-20261123/), which matched all 4,945 kit null meshes of KR2 to retail ones.
+# (step 1/6) so extraction checks can distinguish retail's own null meshes from lost ones.
 import os, sys, collections
 import UnityPy
 

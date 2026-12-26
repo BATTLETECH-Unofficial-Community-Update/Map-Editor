@@ -1,4 +1,4 @@
-// UCU Map Kit: "New Mood…" (plan .hermes/plans/2026-11-19-map-kit.md -> X3; probe .hermes/reports/map-kit-x3-probe-20261123/final.md).
+// UCU Map Kit: "New Mood…".
 // A new mood is a copy of a MoodSettings (retail's own, which Extract Retail Maps brings for the map's biome; or one made here), kept
 // beside the map scene in <map folder>/Moods/<name>.asset. The modder edits its fog,
 // light and sky in the asset's own inspector. Its tags put it in one biome's pool: the target biome's required mood tags (the game

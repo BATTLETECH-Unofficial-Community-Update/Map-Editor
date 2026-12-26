@@ -1,4 +1,4 @@
-// UCU Map Kit: "Roads…" (plan .hermes/plans/2026-11-19-map-kit.md -> X4; probe .hermes/reports/map-kit-x4-probe-20261123/final.md).
+// UCU Map Kit: "Roads…".
 // A road is drawn as a Unity spline (SplineContainer, com.unity.splines) under GAME/RoadManager. Bake writes what the game reads of
 // a retail road: a mesh strip on the ground (layer 11 Obstruction, with a MeshCollider) and the road band in SplatMapInfo.roadMask,
 // which Export turns into Road cells (MapMetaDataExporter.CalculateAverageTerrainValues: 10 of a cell's 25 samples), and paints the
@@ -207,7 +207,7 @@ namespace UCU.MapKit
                 if (other == road) r.texelsSet = set;
             }
             // The mask is recorded here, after the objects are made: a GameObject created between a texture's record and its change
-            // leaves Redo restoring the old pixels (measured, X4 hera/probe-redo*.out).
+            // leaves Redo restoring the old pixels.
             Undo.RegisterCompleteObjectUndo(mask, UndoBake);
             mask.SetPixels32(px);
             mask.Apply(false);
@@ -310,7 +310,7 @@ namespace UCU.MapKit
         // What shows a retail road is the terrain's own splat: the biome's dirt-road layer is painted under it (deathValley: weight
         // 0.90 on the road, 0.09 12 m beside it). The road material's _TERRAIN_BLEND program takes the terrain's albedo until the
         // mesh is 1.5 m above the ground (bt-standardroad.shader, deferred pass), and retail's mesh sits 0.18-0.33 m above it, so the
-        // mesh adds little colour of its own (KFIX6, hera/l4-roadheight.out, l5-roadsplat.out). Paints that layer at full weight under
+        // mesh adds little colour of its own. Paints that layer at full weight under
         // the mesh. Returns the texels painted.
         static int PaintRoadLayer(Terrain terrain, GameObject meshObject, int layer)
         {

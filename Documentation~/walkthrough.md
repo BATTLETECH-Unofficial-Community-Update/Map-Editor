@@ -37,7 +37,7 @@ Review the [prerequisites](../README.md#prerequisites), then run the kit's read-
 powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\doctor.ps1" -Ucu "<UCU>" -Retail "<retail>" -Project "<project>"
 ```
 
-Use a short project path such as `C:\mk\mapKit_myMap`; it does not need to exist yet. The most common things people miss:
+Use a short project path such as `C:\MapKit\my_map`; it does not need to exist yet. The most common things people miss:
 - Unity Hub installed, signed in, and licensed ([Managing licenses](https://docs.unity.com/en-us/hub/manage-license)), with **Unity Editor `7000.0.0b2`** installed.
 - Both the **.NET 10 SDK** and the **.NET 8 runtime** (`ilspycmd` requires .NET 8 even when .NET 10 is installed), plus `dotnet tool install -g ilspycmd --version 9.0.0.7889`.
 - **Python 3** with `pip install UnityPy==1.25.0 numpy imagecodecs OpenEXR Pillow` (needed for retail extraction in step 1.6).

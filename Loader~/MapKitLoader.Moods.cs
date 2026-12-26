@@ -1,4 +1,4 @@
-// UCU Map Kit: new moods (plan .hermes/plans/2026-11-19-map-kit.md -> X3; probe .hermes/reports/map-kit-x3-probe-20261123/final.md).
+// UCU Map Kit: custom moods.
 // A kit map's mod folder may carry mapkit-moods.json (written by Build Mod) and a mood AssetBundle. Two hooks:
 // - the MetadataDatabase.Init postfix writes each mood's Mood, TagSet and Tag rows through HBS's own GetOrCreateMood, from the
 //   registry's name, friendly name and tags (a stand-in MoodSettings, so no bundle loads at database init);
@@ -112,7 +112,7 @@ namespace MapKitLoader
                 Log("MOOD_BUNDLE " + mood.bundle + " already loaded");
             else
             {
-                // LoadFromFile on a missing file logs two Unity ERRORs (KFIX6 F6); a mod shipped without its moods bundle is a plain line.
+                // LoadFromFile on a missing file logs two Unity ERRORs; a mod shipped without its moods bundle logs one plain line instead.
                 if (!File.Exists(path))
                 {
                     Log("MOOD_BUNDLE " + mood.bundle + " missing: " + path + " (mood " + mood.name + " not loaded; the game's own lookup runs)");

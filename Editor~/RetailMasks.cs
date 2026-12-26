@@ -1,6 +1,6 @@
-// UCU Map Kit: "Rebuild Terrain-Type Masks from Retail" (plan .hermes/plans/2026-11-19-map-kit.md -> KE1). HBS stripped the
-// design-time SplatMapInfo from the shipped map scenes and shipped only the exporter's result, the TerrainData.bin cells
-// (gbrain lessons/retail-map-scenes-lack-splatmapinfo), so an extracted map can't be exported until it has masks again.
+// UCU Map Kit: "Rebuild Terrain-Type Masks from Retail". HBS stripped the
+// design-time SplatMapInfo from the shipped map scenes and shipped only the exporter's result, the TerrainData.bin cells,
+// so an extracted map can't be exported until it has masks again.
 // This step reads the map's own shipped TerrainData.bin and writes the seven masks back from its cells.
 //
 // Why it is lossless at cell resolution: MapMetaDataExporter.CalculateAverageTerrainValues gives cell c (4 m) the flag F when at
@@ -128,7 +128,7 @@ namespace UCU.MapKit
         }
 
         // Same importer settings as the template's masks (TemplateGenerator.CreateMask): RGB24 source, readable, uncompressed, point,
-        // no mips, so SplatMapInfo.LoadSplatData reads black as 0 (gbrain lessons/r8-texture-grayscale-not-zero).
+        // no mips, so SplatMapInfo.LoadSplatData reads black as 0.
         static Texture2D WriteMask(string path, int w, int h, Color32[] px)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGB24, false);

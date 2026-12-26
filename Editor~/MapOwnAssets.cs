@@ -1,4 +1,4 @@
-// UCU Map Kit: a saved copy of a map gets its own terrain (work item map-kit, SAVEAS; .hermes/reports/map-kit-saveas-20261123/final.md).
+// UCU Map Kit: a saved copy of a map gets its own terrain and mask assets.
 // Unity's File > Save As writes a new scene whose Terrain, TerrainCollider and SplatMapInfo still point at the source map's
 // assets. The kit writes two of them in place: sculpting writes the TerrainData (its heightmap and alphamap sub-assets), and the
 // terrain-type paint tool and Roads write the seven mask PNGs (TerrainTypePaint.WritePending). So after a Save As, working on the

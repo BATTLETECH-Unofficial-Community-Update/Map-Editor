@@ -22,10 +22,10 @@ public static class MapKitSetup
     {
         PlayerSettings.colorSpace = ColorSpace.Linear;
         PlayerSettings.allowUnsafeCode = true; // firstpass SVGImporter.Native uses unsafe (UCU: allowUnsafeCode 1)
-        // The Unity 7 game project's own setting (BattleTech-Unity7 ProjectSettings apiCompatibilityLevel: 3 = NET_Unity_4_8):
+        // Matches UCU's Unity 7 project setting (apiCompatibilityLevel: 3 = NET_Unity_4_8):
         // the decompiled game code compiles against it.
         PlayerSettings.SetApiCompatibilityLevel(UnityEditor.Build.NamedBuildTarget.Standalone, ApiCompatibilityLevel.NET_Unity_4_8);
-        // URP (BattleTech-Unity7 Assets/URP/Editor/UcuUrpSetup.cs SetupPipelineAssets): the game's pipeline asset on
+        // URP setup: assign the game's pipeline asset on
         // GraphicsSettings and on every quality level; standalone static batching off, because Surface Cache GI forbids it; and raw
         // mesh buffers, which Surface Cache GI needs.
         foreach (BuildTarget t in new[] { BuildTarget.StandaloneWindows64, BuildTarget.StandaloneOSX, BuildTarget.StandaloneLinux64 })

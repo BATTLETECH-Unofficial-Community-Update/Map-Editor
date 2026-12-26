@@ -114,7 +114,7 @@ namespace UCU.MapKit
                 Done(r, step, r.map);
 
                 // A scene an interrupted Build Mod left stripped is put back before Map Check reads it: the stripped scene has no SplatMapInfo and
-                // fails Map Check (mapkit-urp-p3m, MIDWAY, 2026-12-03: a legacy backup with no .path was only restored at step 4, after Map Check).
+                // fails Map Check.
                 var legacyBackup = Path.Combine(Path.GetDirectoryName(Application.dataPath), "MapKitOutput", r.map + ".scene-backup");
                 bool reloaded = false;
                 if (File.Exists(legacyBackup) && !File.Exists(legacyBackup + ".path")) { Restore(legacyBackup, scenePath); reloaded = true; }
@@ -222,13 +222,12 @@ namespace UCU.MapKit
         }
 
         // The bundle leaves out the SplatMapInfo design masks. They are editor-only
-        // design data (read by MapMetaDataExporter and TerrainRayCastHitTester, editor paths), no retail scene carries
-        // them, and seven blank 2048 RGB24 masks were 88 MB of a 236 MB bundle (.hermes/reports/map-kit-bundle-size-
-        // 20261122/report.md). The map data was exported at step 2 from the scene with its masks, so it is unchanged.
+        // design data (read by MapMetaDataExporter and TerrainRayCastHitTester), no retail scene carries
+        // them, and seven blank 2048 RGB24 masks add ~88 MB to an uncompressed bundle. The map data was exported at step 2 from the scene with its masks, so it is unchanged.
         // The scene file is copied aside, the component is removed and saved only for the build, and the original bytes
         // are put back in finally: the bundled scene keeps its path and name, and the modder's scene is untouched.
-        // When the Editor dies during the build (killed, crashed), finally never runs and the stripped scene stays on disk
-        // (mapkit-urp-p3m, MIDWAY, 2026-12-02). The backup and a .path file beside it then restore the scene on the next
+        // When the Editor dies during the build (killed, crashed), finally never runs and the stripped scene stays on disk.
+        // The backup and a .path file beside it then restore the scene on the next
         // Editor load, and before the next Build Mod takes a new backup, so a second run never backs up the stripped scene.
         static readonly HashSet<string> NonBundleableExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -396,8 +395,8 @@ namespace UCU.MapKit
         }
 
         [InitializeOnLoadMethod]
-        // An update callback, not delayCall: a backgrounded or minimized Editor (a23, agent runs, a modder with the window behind another) never pumps delayCall,
-        // so the restore never ran after a kill (mapkit-urp-p3m, MIDWAY, 2026-12-03: delayCall 0 of 10 s, update callback 20 ms). It runs on the first update tick.
+        // An update callback, not delayCall: a backgrounded or minimized Editor never pumps delayCall,
+        // so the restore would not run after a crash until focused. It runs on the first update tick.
         static void RestoreOnLoad()
         {
             EditorApplication.CallbackFunction once = null;

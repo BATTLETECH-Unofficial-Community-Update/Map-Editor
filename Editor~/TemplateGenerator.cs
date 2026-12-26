@@ -38,12 +38,12 @@ namespace UCU.MapKit
 
     public static partial class TemplateGenerator
     {
-        // Retail map values recorded by the K1 inventory (.hermes/reports/map-kit-k1-20261120/inventory.md).
+        // Standard retail map terrain resolutions.
         const int HeightmapResolution = 1025;
         const int AlphamapResolution = 2048;
         const int BaseMapResolution = 2048;
         const int DetailResolution = 2048;
-        // Vertical layout of the terrain, derived from retail (KT, .hermes/reports/map-kit-kt-20261122/final.md). Measured on
+        // Vertical layout of the terrain, derived from retail. Measured on
         // the 78 shipped terrain maps (`TerrainData.bin` cell heights; the 7 urban maps have all-zero cells, a flat 33x33
         // plane at 0, and are left out) and on 10 maps' TerrainData assets and scenes (7 terrain, 3 urban; the two sources'
         // lowest ground and median agree to 0.1 m):

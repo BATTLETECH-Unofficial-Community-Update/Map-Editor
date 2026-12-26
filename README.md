@@ -87,7 +87,7 @@ With Unity installed, licensed in Unity Hub, and closed, run:
 powershell -NoProfile -ExecutionPolicy Bypass -File "<kit folder>\setup\new-project.ps1" -Project "<new project folder>" -Ucu "<UCU install>" -Retail "<retail BATTLETECH install>"
 ```
 
-Keep the project path short (for example `C:\mk\mapKit_myMap`) to avoid Windows path-length limits. Pass `-Unity "<path to Unity.exe>"` if Unity is outside the default Unity Hub folder, or `-Name "<name>"` to override the project name.
+Keep the project path short (for example `C:\MapKit\my_map`) to avoid Windows path-length limits. Pass `-Unity "<path to Unity.exe>"` if Unity is outside the default Unity Hub folder, or `-Name "<name>"` to override the project name.
 
 When it prints `SETUP OK`, open the project in Unity Hub (the first import takes several minutes; the Console should show no red errors), then extract at least one retail map for the biome you want.
 
@@ -204,7 +204,7 @@ At mission load, **`MapKitLoader 0.7.0`** automatically:
 - Streams raw GPU-ready retail textures and static meshes straight from the player's local `BattleTech_Data` serialized files and `.resS` streams using a small header index cached once per UCU release (~70 ms warm load).
 - Frees all hydrated runtime textures and meshes when the mission unloads.
 
-On a full retail-derived map (`mk67_dam`, Desert Dam), this shrinks the built mod from **508.5 MiB** down to **39.1 MiB** (92% smaller) with no visual loss.
+On a full retail-derived map (Desert Dam), this shrinks the built mod from **508.5 MiB** down to **39.1 MiB** (92% smaller) with no visual loss.
 
 ### Release zip (distributing to players)
 

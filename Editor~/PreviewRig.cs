@@ -1,7 +1,6 @@
 // UCU Map Kit: Game-view preview. Runs the game's own render setup on the open map, as UCU's Unity 7 (URP) player runs it:
 // the player's camera (Resources/Internal/GameCamera) with HBS's camera components, the map's own MoodController and
-// TerrainMaterialSetup. Call list: .hermes/reports/map-kit-p1-20261120/setup-calls.md §4.2 (steps 1, 3, 4, 5, 8, 10-12, 15);
-// steps 13 (HBS vegetation) and 14 (TerrainTextures) are not run in edit mode.
+// TerrainMaterialSetup (HBS vegetation and TerrainTextures are skipped in edit mode).
 // Under URP the built-in camera events HBS's components use (OnPreCull, OnPreRender, OnRenderImage) are never raised. The player
 // drives them from UCU's own code, compiled into the game (and into this project's decompile): BTUrpCameraBridge hooks
 // RenderPipelineManager (exposure, bloom, colour grading, sky globals through SkyScattering.ApplyUrpGlobals, the renderer per
@@ -247,7 +246,7 @@ namespace UCU.MapKit
             // ApplyMood's DynamicGI.UpdateEnvironment reads BT-Sky as the camera hooks last set it up, which happens only when a camera
             // renders: applied once, the ambient came from the previous sky (the first preview of an Editor session: one that never
             // rendered, SH all 0; a mood switch: the previous mood's). So: apply, render the preview camera once with the new mood,
-            // apply again (mapkit-urp P2 X7-X9).
+            // apply again.
             Apply();
             var warm = RenderTexture.GetTemporary(64, 64, 24);
             var target = camera.targetTexture;

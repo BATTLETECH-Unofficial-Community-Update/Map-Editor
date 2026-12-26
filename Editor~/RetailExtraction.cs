@@ -22,7 +22,7 @@
 //   6/7 Split static batches  Unity imports what step 5 copied and re-saves the listed meshes in the current format, opens the map and runs Build Object Library on it
 //                          (ObjectLibrary.Run): every static-batched renderer gets its own mesh (and the Objects palette its
 //                          prefabs), and the scene is saved with no renderer left carrying m_StaticBatchInfo, through the Editor
-//                          API (no scene-file rewrite, Sam 2026-11-29). Unity 7's Surface Cache GI refuses static batching, and a
+//                          API (no scene-file rewrite). Unity 7's Surface Cache GI refuses static batching, and a
 //                          split map is what the library workflow starts from anyway.
 //   7/7 Delete the export  the staged input and the export (12 to 24 GB), then the next map
 // Unity's auto refresh and script reload are held for the whole run (step 6 imports explicitly; the reload waits for the end).
@@ -139,7 +139,7 @@ namespace UCU.MapKit
     public static class RetailExtraction
     {
         public const double GateRatio = 2.0;
-        public const long ProjectGrowthBytes = 3L * 1000 * 1000 * 1000; // per map; KR1g added 1.0 GB (taiga) and 1.9 GB (terracePlaza)
+        public const long ProjectGrowthBytes = 3L * 1000 * 1000 * 1000; // typical per-map growth (1-2 GB)
 
         public static ExtractionRun Current { get; private set; }
         public static event Action<ExtractionRun> Ended;
@@ -412,7 +412,7 @@ namespace UCU.MapKit
 
         /// <summary>Step 6, first: import what step 5 copied and re-save the Mesh files step 5 listed (AssetRipper writes serializedVersion 9;
         /// Unity upgrades it in memory and warns "below the supported minimum (10)" on every load and Search index). Only the format
-        /// changes: vertex and index bytes, names, bounds and metas stay (UCU lessons/mesh-v9-resave, 41,936 meshes). Step 5 wrote the true
+        /// changes: vertex and index bytes, names, bounds and metas stay. Step 5 wrote the true
         /// bone-name hashes into the text first, since a save keeps whatever Unity read.</summary>
         static string ResaveMeshes(string list)
         {

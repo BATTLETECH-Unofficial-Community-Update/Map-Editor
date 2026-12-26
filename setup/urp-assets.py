@@ -5,7 +5,7 @@ scripts the GUIDs the renderer asset refers to.
 
 Run it with Unity closed, after decompile.ps1 and before the project-settings batch run (MapKitSetup.ApplySettings
 assigns the pipeline asset, so it must already be in the project). The data it reads is synced into the kit from
-UCU's Unity 7 game project (BattleTech-Unity7, unity7-srp):
+UCU's Unity 7 URP configuration:
 
   setup/URP~/*.asset (+ .meta)   UCU_URP_Asset, UCU_DeferredPlus_Renderer, UCU_Portrait_Forward_Renderer,
                                  DefaultVolumeProfile and UniversalRenderPipelineGlobalSettings, GUIDs kept.

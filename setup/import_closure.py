@@ -1,17 +1,16 @@
-# Map-kit D2-b: copy one scene's GUID closure (assets with their metas) from an AssetRipper export into a project, and
-# bind the export's script GUIDs to the decompiled UCU code. Run with the Editor closed. (Moved from the D2-b run folder in
-# KR1g, which added a second map to a project with it.)
+# Copy one scene's GUID closure (assets with their metas) from an AssetRipper export into a project, and
+# bind the export's script GUIDs to the decompiled UCU code. Run with the Editor closed.
 #   import_closure.py copy <export Assets> <closure.tsv> <project Assets>     (ShaderAssets are not copied: the materials it writes are pointed at UCU's shaders)
 #   import_closure.py bind <export Assets> <project Assets> <report.tsv>
 #   import_closure.py bind shaders <project Assets> [<closure.tsv> ...]       (the shader binding again over maps already imported; no closure = every material)
 #   import_closure.py pin  <closure.tsv> <project Assets>                     (the texture pin again over a map already imported)
 #   import_closure.py meshes <project Assets> <list out>                      (version 9 Mesh files: true bone hashes written, list for step 6's re-save)
 # Shader binding: retail materials name their shader by the GUID Mapkit Asset Manager gave it, which is the MD5 of
-# the shader's file and path ID in the retail data (SHD0). The kit ships UCU's recovered shaders (Shaders/Resources/hbs-shaders,
-# setup/install_shaders.py), whose GUIDs are UCU's own. setup/shader-map.tsv pairs the two by shader name, and every material the copy
+# the shader's file and path ID in the retail data. The kit ships UCU's recovered shaders (Shaders/Resources/hbs-shaders),
+# whose GUIDs are UCU's own. setup/shader-map.tsv pairs the two by shader name, and every material the copy
 # writes (or `bind shaders` finds) gets `m_Shader` pointed at UCU's GUID with `type: 3` (a .shader behind `type: 2` is the error shader).
 # Shaders the kit does not ship stay as they were and are listed as gaps.
-# Texture pin (KR2, TEX1): AssetRipper writes each texture's retail format as the top-level `textureFormat:` of the TextureImporter
+# Texture pin: AssetRipper writes each texture's retail format as the top-level `textureFormat:` of the TextureImporter
 # but no platform override, so Unity re-encodes the PNG with its default (BC7 at compression 2) and HBS code that tests
 # `format == DXT5` (TerrainMaterialSetup.UpdateTerrainTextures) logs an Error. Every texture meta the copy writes, or `pin` finds,
 # gets a Standalone platform override with overridden: 1 and that retail format, as UCU's tracked metas do. The pixels are still
@@ -47,11 +46,10 @@ def project_guids(dst):
     return out
 
 
-# uGUI references (KFIX4): Unity 2018 kept every UnityEngine.UI component in one DLL, so a retail reference is
+# uGUI references: Unity 2018 kept every UnityEngine.UI component in one DLL, so a retail reference is
 # {fileID: <per-class>, guid: f5f67c52..., type: 3}. The kit project has com.unity.ugui, whose scripts each have their own GUID
 # and fileID 11500000. The copy rewrites each such reference by its fileID, so a scene binds in the kit project and in a mod
-# bundle alike. Table: UCU's Project/Assets/Editor/AssetGuidFixupTool.cs ComponentRemap (every f5f67c52 row, lines 79-109),
-# target GUIDs checked against the com.unity.ugui 2.6.0 metas.
+# bundle alike (target GUIDs from com.unity.ugui).
 UGUI_2018 = 'f5f67c52d1564df4a8936ccd202a3bd8'
 UGUI_SCRIPTS = {
     -765806418: 'fe87c0e1cc204ed48ad3b37840f39efc',  # Image
@@ -126,9 +124,8 @@ def shader_map():
     return by_name, by_mam, names
 
 
-# Built-in shaders (unity_builtin_extra, by fileID) that UCU's Unity 7 player replaces with a URP shim it ships
-# (BattleTech-Unity7 tools/shader-recovery/g8-bundle-u7/U7ShaderBundleBuild.cs, ShaderOrigin.BuiltinUrpShim). The kit carries the
-# shims from the UCU sync (Shaders/Resources/urp-shaders/BundleShims); a material on the built-in is magenta under URP.
+# Built-in shaders (unity_builtin_extra, by fileID) that UCU's Unity 7 player replaces with URP shims. The kit carries
+# the shims from UCU (Shaders/Resources/urp-shaders/BundleShims); a material on the built-in is magenta under URP.
 BUILTIN_SHIMS = {6: 'legacy-vertexlit-urp.shader',  # Legacy Shaders/VertexLit (the envMatRock_* materials; UCU 3.0.0-3A)
                  46: 'standard-urp-shim.shader',  # Standard (the Region_Occupy markers' Player material)
                  200: 'legacy-particles-additive-urp.shader',  # Legacy Shaders/Particles/Additive
@@ -326,8 +323,7 @@ def meshes(dst, out):
     """Lists the project's Mesh files still at serializedVersion 9 (AssetRipper's format; Unity upgrades them in memory and warns on every
     load and Search index) for step 6 to re-save, and first writes each one's true bone-name hashes into its text. The rip prints the top
     nibble of a 32-bit hash as signed, so m_BoneNameHashes holds characters below '0' ('-', '.', '/', ')', '*' ...): (ord(c) - 48) & 15
-    is the true digit. Unity reads such a digit as 0 and any save keeps the 0, so the text must be right before the re-save
-    (UCU lessons/mesh-v9-resave, tools/transplant/mesh-repair/repair_bones.py)."""
+    is the true digit. Unity reads such a digit as 0 and any save keeps the 0, so the text must be right before the re-save."""
     found = []; fixed = 0; versions = collections.Counter()
     for d, _, fs in os.walk(dst):
         for f in fs:
