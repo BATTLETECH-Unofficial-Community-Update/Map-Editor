@@ -58,7 +58,7 @@ The UCU team that publishes MapKit does not have experience in 3D level design o
 |---|---|
 | [Your first map, step by step](Documentation~/walkthrough.md) | You are new to the kit or to Unity. It walks you from an empty project to a contract played on your own map, in two guides: make a new map, or clone a retail map. |
 | [Map Atlas](Documentation~/atlas.html) | You want to pick a retail map to clone or study. It lists every map the game ships, filterable by biome, kind, content pack and contract type, with each map's playable area and the contracts it supports. Download it and open it in a browser. |
-| [Mission layouts, foliage and building cover](Documentation~/mission-layouts.md) | You want presets of spawns, patrols and trigger zones for missions on your map, ground plants, or buildings of your own that give cover. |
+| [Mission layouts, foliage and building cover](Documentation~/mission-layouts.md) | You want presets of spawns, patrols and trigger zones for missions on your map, markers that tell the AI about the map, ground plants, or buildings of your own that give cover. |
 | [The Map Kit for AI assistants](Documentation~/mcp.md) | You want Claude Desktop, Claude Code or another MCP client to check your setup, layouts and contracts, read the logs for your map, start UCU on it, and, with the optional Editor bridge, edit and build the open map for you. |
 | This README | Prerequisites, setup, the menu items and the editing tools, building the mod and testing it in UCU. |
 | [DEVELOPING.md](DEVELOPING.md) | You work on the kit itself. |
@@ -224,9 +224,10 @@ don't do any of them by hand. Nothing is written to your UCU or retail install.
    every quality level, standalone static batching off, raw mesh buffers, and the Windows graphics APIs Direct3D 12 then
    Direct3D 11. It also stores your retail folder for **Extract Retail Maps…**, and sets the project's name and company
    (`productName`, `companyName`, and `ProjectSettings/ProjectName.txt`, which is the name Unity Hub shows).
-7. **The kit** is copied into `Packages/com.ucu.mapkit`, and its Editor code (`Editor~`) into `Assets/MapKit/Editor`
-   (`setup/install_editor_code.py`): Unity 7 compiles no script of a package without an assembly definition, and the kit's
-   code, which uses the game code in `Assembly-CSharp`, cannot have one. That folder is a copy: do not edit it there.
+7. **The kit** is copied into `Packages/com.ucu.mapkit`, its Editor code (`Editor~`) into `Assets/MapKit/Editor`,
+   and its components (`Runtime~`) into `Assets/MapKit/Runtime` (`setup/install_editor_code.py`): Unity 7 compiles no script
+   of a package without an assembly definition, and the kit's code, which uses the game code in `Assembly-CSharp`, cannot
+   have one. Those folders are copies: do not edit them there.
 8. **`MapKitLoader`**, the loader mod every kit map needs ([Test in UCU](#test-in-ucu)). It builds the kit's `Loader~`
    source with the .NET SDK against your UCU install into `MapKitOutput/_loader/MapKitLoader` in your project.
 9. **First compile.** Setup checks that Unity exits cleanly with no compile error.
@@ -414,6 +415,7 @@ The shortcuts can be changed in **Edit → Shortcuts…** under `UCU Map Kit`.
 | **Add Dialogue** | Fills the mission start, success or failure dialogue with your lines, or adds a dialogue played when the selected objective succeeds or fails. |
 | **Mission Layouts…** | Presets of lance spawns, patrol routes and trigger zones for one map, with Scene-view handles. Each is a file beside the scene that contracts pick by id; MissionControl runs them. Scenario modules are a form, filled from the modules your UCU install has, or JSON text. **Walked paths** shows the way a lance would walk each patrol and flags legs it cannot walk; **Send to game** puts a saved layout into the installed map without Build Mod. [Mission layouts](Documentation~/mission-layouts.md#mission-layouts). |
 | **New Contract…** | A contract for one encounter layer: its name and descriptions, the retail contract it starts from, a mission layout and scenario modules. Build Mod writes and packs it with the map. [A contract that uses a layout](Documentation~/mission-layouts.md#a-contract-that-uses-a-layout). |
+| **Add Map Feature** | Marks an explosive prop, a hazard or buff area, a barrier or bridge, a console or a hint point for the AI, with its radius drawn in the Scene view. Build Mod writes the markers for the UCP-CombatAI mod. [Map features for the AI](Documentation~/mission-layouts.md#map-features-for-the-ai). |
 | **Foliage…** | Scatters plants over the play area, clear of spawns, buildings, roads and water, and merges them into a few meshes. The same seed gives the same plants. [Foliage](Documentation~/mission-layouts.md#foliage). |
 | **Test map in UCU** | The Map Kit window's *Build* tab (**UCU Map Kit → Test Map Settings** opens it): [Build Mod](#build-mod), [Release zip](#release-zip-what-you-give-players), [Map package](#map-package) and [Test in UCU](#test-in-ucu). |
 | **AI Assistant Bridge** | **Turn On** lets an AI assistant you connected through the kit's MCP server work on the open map: describe it, run Map Check and its fixes, move lances, resize the play area, place objects, build and test. Each change is one Undo step. It is off whenever Unity starts. [The Map Kit for AI assistants](Documentation~/mcp.md). |
@@ -446,6 +448,7 @@ Nothing in your scene changes. The result is one folder, `MapKitOutput/<map id>/
 | `bundle/` | The asset bundle (named after your map id in lower case) and Unity's two small manifest files. |
 | `data/` | The map data from the export, and the icon. When the map has an ambush or dialogue, also a contract file, `<map id>_<contract type>_<contract>.json` (below). |
 | `mcData/missionLayouts/` | Only when the map has mission layouts: a copy of each. |
+| `combatAiFeatures/<map id>.json` | Only when the map has map features: what they tell the AI. |
 | `mapkit-moods.json` | Only when the map has moods of its own: their names and tags, and where their bundle is in `bundle/`. |
 
 **Contracts.** When a layer has an ambush or dialogue, Export writes a contract file for it with the game's own
@@ -489,6 +492,7 @@ mod folder (which Test Map installs) beside a package that holds the same map.
 | `mod.json` | The package's name, and the files of every map. |
 | `maps/<map id>/` | What Build Mod made for that map, without its `mod.json`. |
 | `mcData/missionLayouts/<map id>/` | The mission layouts of that map, if it has any. |
+| `combatAiFeatures/<map id>.json` | The map features of that map, if it has any. |
 
 ## Test in UCU
 

@@ -17,7 +17,7 @@ Both start with [Part 1](#part-1-set-up-once), which you do once, and both end w
 This guide only says what to do. To learn what terrain, encounter layers or moods are, read
 [How it works](../README.md#how-it-works). The README also describes the tools this guide does not walk through (roads,
 moods, ambushes, dialogue, extra contract layers): [The editing tools](../README.md#the-editing-tools). Mission layouts,
-contracts of your own and foliage are in [Mission layouts, foliage and building cover](mission-layouts.md).
+contracts of your own, map features for the AI and foliage are in [Mission layouts, foliage and building cover](mission-layouts.md).
 
 Before you start, read the requirements in [README.md](../README.md#prerequisites). Where this guide says
 `<UCU>`, it means the folder UCU is installed in (the one with `BattleTech.exe`). `<retail>` is the folder of your

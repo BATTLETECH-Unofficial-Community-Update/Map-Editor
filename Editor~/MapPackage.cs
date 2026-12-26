@@ -1,6 +1,7 @@
 // UCU Map Kit: several built maps in one mod. Takes the folders Build Mod made in <project>/MapKitOutput and writes
 // MapKitOutput/<package>/: each map in maps/<map id>/, where MapKitLoader looks for it, one mod.json that lists the files of all of
 // them, and their mission layouts in mcData/missionLayouts/<map id>/, because MissionControl reads only the mod's own mcData folder.
+// Their map features go to combatAiFeatures/<map id>.json for the same reason: UCP-CombatAI reads only the mod's own folder.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -46,6 +47,13 @@ namespace UCU.MapKit
                     Directory.CreateDirectory(shared);
                     Directory.Move(layouts, Path.Combine(shared, map));
                     Directory.Delete(Path.Combine(folder, "mcData"), true);
+                }
+                var features = Path.Combine(folder, MapFeatures.FolderName);
+                if (Directory.Exists(features))
+                {
+                    Directory.CreateDirectory(Path.Combine(target, MapFeatures.FolderName));
+                    File.Move(Path.Combine(features, map + ".json"), Path.Combine(target, MapFeatures.FolderName, map + ".json"));
+                    Directory.Delete(features);
                 }
                 foreach (var e in built[map]["Manifest"]) entries.Add(new ModManifestEntry((string)e["Type"], (string)e["Id"], $"{MapsFolder}/{map}/{(string)e["Path"]}"));
             }

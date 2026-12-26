@@ -1,8 +1,9 @@
 // UCU Map Kit: "Build Mod…". Turns the open map scene into a mod folder under <project>/MapKitOutput/<map>/: the map data
 // (Export Map Data), a Skirmish icon, the scene AssetBundle, mapkit-map.json (the rows the shared MapKitLoader mod writes
 // into the game's map database), the map's moods with mapkit-moods.json when it has any (Moods.cs), the map's contracts
-// (data/<map>_<contract>.json, ContractWriter.cs), its mission layouts (MissionLayout.cs) and mod.json. Writes
-// nothing to the scene. Each step is named in the Console; the first failure stops the build and names its step.
+// (data/<map>_<contract>.json, ContractWriter.cs), its mission layouts (MissionLayout.cs), its map features
+// (combatAiFeatures/<map>.json, MapFeatures.cs) and mod.json. Writes nothing to the scene. Each step is named in the Console;
+// the first failure stops the build and names its step.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -190,7 +191,8 @@ namespace UCU.MapKit
                 foreach (var addOn in AddOnSteps) addOn(r.outputDir, mod);
                 File.WriteAllText(Path.Combine(r.outputDir, "mod.json"), JsonUtility.ToJson(mod, true));
                 int layouts = MissionLayouts.CopyTo(SceneManager.GetActiveScene(), r.outputDir);
-                Done(r, step, $"{mod.Manifest.Length} manifest entries" + (layouts > 0 ? $"; {layouts} mission layouts" : ""));
+                int features = MapFeatures.WriteTo(SceneManager.GetActiveScene(), r.outputDir);
+                Done(r, step, $"{mod.Manifest.Length} manifest entries" + (layouts > 0 ? $"; {layouts} mission layouts" : "") + (features > 0 ? $"; {features} map features" : ""));
 
                 r.files = Directory.GetFiles(r.outputDir, "*", SearchOption.AllDirectories)
                     .Select(p => p.Substring(r.outputDir.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToList();
@@ -242,6 +244,9 @@ namespace UCU.MapKit
                     UnityEngine.Object.DestroyImmediate(splat);
                     removed++;
                 }
+                // The game has no MapFeature script, so a marker left in the scene would load as a missing one.
+                foreach (var feature in UnityEngine.Object.FindObjectsByType<MapFeature>(FindObjectsInactive.Include))
+                    UnityEngine.Object.DestroyImmediate(feature);
                 EditorSceneManager.SaveScene(scene);
                 var builds = BundleBuilds(scenePath, map);
                 // The game's VFX shaders are trimmed to the material keywords this bundle's own materials enable (KitShaderVariantStripper).

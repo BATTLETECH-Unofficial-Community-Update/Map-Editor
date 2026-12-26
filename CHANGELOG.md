@@ -67,6 +67,9 @@ developed.
 - **Mission Layouts…**: presets of lance spawns, patrol routes and trigger zones for one map, edited in the Scene view and
   stored as files beside the scene. Contracts pick one by id, and MissionControl runs it. Map Check validates them and
   Build Mod packs them.
+- **Add Map Feature**: a marker for an explosive prop, a hazard or buff area, a barrier or bridge, a console or a hint point,
+  with its radius drawn in the Scene view. Build Mod writes the markers to `combatAiFeatures/<map id>.json`, which the
+  UCP-CombatAI mod reads, so its AI knows about them. Map Check names a marker that is wrong. A map without markers builds as before.
 - **Walked paths** in Mission Layouts: the way a 'Mech lance would walk each patrol, with the legs it cannot walk in red.
 - **Send to game** in Mission Layouts: copies the saved layout into the installed map's mod, with no new build.
 - **Turret rings** in Encounter mode: how far each turret sees and how far its sensors reach.

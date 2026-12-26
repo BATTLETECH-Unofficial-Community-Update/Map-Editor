@@ -1,6 +1,6 @@
 # Mission layouts, foliage and building cover
 
-These three tools help one map serve many missions: layouts say where things happen, foliage dresses the ground, and the cover check makes sure buildings count on every contract.
+These tools help one map serve many missions: layouts say where things happen, map features tell the AI about the map, foliage dresses the ground, and the cover check makes sure buildings count on every contract.
 
 ## Mission layouts
 
@@ -54,6 +54,32 @@ Map Check also warns when a lance spawn, a unit spawn point, a patrol point or t
 Not reported: objects less than 2 m above the ground, objects that start 15 m or more above it, bridges (`isBridge`), water (the Water layer), a retail city's ground plates and light bake boxes (`GroundPlateSlotParent`, `GIProxies`), objects longer than 300 m, objects inside an encounter layer, and a scene marker raised to the top of what it stands on, such as a turret on its mount. Only the marker's own point is tested, so a unit can still overlap a wall beside it.
 
 A zone's centre is often inside a building on purpose, for example when the zone surrounds a base. Leave such a warning.
+
+## Map features for the AI
+
+A map feature marks something that the AI should know about: a fuel tank, a pool of slag, a bridge, a console or a good firing position. Build Mod writes the markers to `combatAiFeatures/<map id>.json` in the mod folder, and the UCP-CombatAI mod reads that file. Players without that mod can play the map as usual.
+
+A marker only informs the AI. It hurts nobody and repairs nothing by itself: a burning field also needs its fire, and a tank that should explode needs **Explode** ticked in the *Explode Building Settings* of its `ObstructionGameLogic`.
+
+1. Select the building, or the region or other object of an encounter layer, and choose **UCU Map Kit → Add Map Feature**. For a spot on open ground, select nothing: a new marker appears in the middle of the Scene view, and you move it where you want it. On any object, **Add Component → UCU Map Kit → Map Feature** does the same.
+2. Pick the **Type**. The fields below it change to match.
+3. Set the **Radius**. The circle in the Scene view shows it.
+4. Fill in the values. Each field's tooltip says what it means. The **Id** can stay empty; the marker then uses the object's name.
+5. Run **Map Check**, save the scene and run **Build Mod**.
+
+| Type | What the AI does with it | Goes on |
+|---|---|---|
+| **Explosive prop** | Keeps its own units away from it, and shoots it when enemies stand close | The building |
+| **Hazard or buff area** | Avoids the area, or prefers it when **Damage Saved**, **Importance** or a negative **Heat** makes it worth standing in | Anything |
+| **Barrier or bridge** | Shoots it down under enemies, or when its **Importance** says so, but not with its own units on it | The building |
+| **Console** | Moves a unit to it and uses it | Anything |
+| **Hint point** | Prefers to stand there, with the **Roles** you list | Anything |
+
+- An explosive prop whose building explodes takes its radius and values from the building. The AI knows such a building without a marker too, so add one only to set **Never Enter**, **Importance** or **Hidden Until Detected**.
+- A console does nothing in the game unless a mod handles its **Id**. With **Use Cost** at *Nothing* and **Damage Saved** above 0 the AI takes it for a repair bay: badly damaged units go there and wait. The repair itself also needs a mod.
+- A marker on a building stops counting when the building is destroyed. A marker on an object of an encounter layer, such as a region, counts only in that layer's contracts. Any other marker counts in every contract on the map.
+
+Map Check names each marker that is wrong and says how to fix it: an explosive prop or barrier that is not on a building the game can destroy, a marker whose values are all 0, two markers with one Id, or a building copied with its GUID. Build Mod stops on these errors.
 
 ## Foliage
 
