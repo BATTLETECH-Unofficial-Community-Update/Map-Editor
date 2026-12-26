@@ -21,6 +21,7 @@ using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
+using UnityEngine.Rendering;
 
 namespace UCU.MapKit
 {
@@ -292,7 +293,7 @@ namespace UCU.MapKit
                     string stubName = $"Hidden/MapKitStub/{safeId}/{shIdx}";
                     string stubPath = $"{stubDir}/sh_{shIdx}.shader";
                     File.WriteAllText(Path.Combine(projectRoot, stubPath.Replace('/', Path.DirectorySeparatorChar)),
-                        $"Shader \"{stubName}\" {{ SubShader {{ Pass {{}} }} }}\n",
+                        BuildStubShaderSource(stubName, shader),
                         new UTF8Encoding(false));
                     pendingShaders.Add((oldGuid, oldFid, shader.name, stubName, stubPath));
                     shaderByGuid[oldGuid] = shader.name;
@@ -577,9 +578,58 @@ namespace UCU.MapKit
             }
         }
 
+        // Emit a tiny stub shader that declares every property of the original shader so BuildAssetBundles never strips
+        // m_TexEnvs, m_Floats, m_Ints, or m_Colors from materials while the stub shader is temporarily assigned.
+        static string BuildStubShaderSource(string stubName, Shader orig)
+        {
+            var sb = new StringBuilder(512);
+            sb.Append("Shader \"").Append(stubName).Append("\" {\n    Properties {\n");
+            int propCount = orig.GetPropertyCount();
+            for (int i = 0; i < propCount; i++)
+            {
+                var propName = orig.GetPropertyName(i);
+                if (string.IsNullOrEmpty(propName)) continue;
+                var propType = orig.GetPropertyType(i);
+                switch (propType)
+                {
+                    case UnityEngine.Rendering.ShaderPropertyType.Color:
+                        sb.Append("        ").Append(propName).Append(" (\"\", Color) = (1,1,1,1)\n");
+                        break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Vector:
+                        sb.Append("        ").Append(propName).Append(" (\"\", Vector) = (0,0,0,0)\n");
+                        break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Float:
+                    case UnityEngine.Rendering.ShaderPropertyType.Range:
+                        sb.Append("        ").Append(propName).Append(" (\"\", Float) = 0\n");
+                        break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Int:
+                        sb.Append("        ").Append(propName).Append(" (\"\", Integer) = 0\n");
+                        break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Texture:
+                        string dim;
+                        switch (orig.GetPropertyTextureDimension(i))
+                        {
+                            case TextureDimension.Tex2DArray: dim = "2DArray"; break;
+                            case TextureDimension.Cube: dim = "Cube"; break;
+                            case TextureDimension.CubeArray: dim = "CubeArray"; break;
+                            case TextureDimension.Tex3D: dim = "3D"; break;
+                            default: dim = "2D"; break;
+                        }
+                        sb.Append("        ").Append(propName).Append(" (\"\", ").Append(dim).Append(") = \"\" {}\n");
+                        break;
+                }
+            }
+            sb.Append("    }\n    SubShader { Pass {} }\n}\n");
+            return sb.ToString();
+        }
+
         static bool IsEligibleStaticMesh(Mesh mesh, string projectRoot, string assetPath)
         {
             if (mesh == null || mesh.vertexCount == 0 || mesh.subMeshCount == 0) return false;
+            if (string.IsNullOrEmpty(mesh.name) || mesh.name == "Mesh" || mesh.name == "Decal Mesh") return false;
+            int totalIndices = 0;
+            for (int s = 0; s < mesh.subMeshCount; s++) totalIndices += (int)mesh.GetIndexCount(s);
+            if (totalIndices == 0) return false;
             if (mesh.blendShapeCount > 0) return false;
             var bp = mesh.bindposes;
             if (bp != null && bp.Length > 0) return false;
@@ -675,7 +725,7 @@ namespace UCU.MapKit
                 if (stubFmt == TextureFormat.DXT5)
                     stub.LoadRawTextureData(new byte[16]); // one 4x4 DXT5 block
                 stub.Apply(false, false);
-                stubPath = $"{stubDir}/t_{idx}.asset";
+                stubPath = $"{stubDir}/{stubName}.asset";
                 AssetDatabase.CreateAsset(stub, stubPath);
                 origObj = tex2d;
                 stubObj = stub;
@@ -690,7 +740,7 @@ namespace UCU.MapKit
                 var stub = new Texture2DArray(4, 4, 1, TextureFormat.RGBA32, false, isLinear);
                 CopySampler(texArray, stub, stubName);
                 stub.Apply(false, false);
-                stubPath = $"{stubDir}/ta_{idx}.asset";
+                stubPath = $"{stubDir}/{stubName}.asset";
                 AssetDatabase.CreateAsset(stub, stubPath);
                 origObj = texArray;
                 stubObj = stub;
@@ -706,7 +756,7 @@ namespace UCU.MapKit
                 var stub = new Cubemap(4, stubGf, TextureCreationFlags.None);
                 CopySampler(cube, stub, stubName);
                 stub.Apply(false, false);
-                stubPath = $"{stubDir}/c_{idx}.asset";
+                stubPath = $"{stubDir}/{stubName}.asset";
                 AssetDatabase.CreateAsset(stub, stubPath);
                 origObj = cube;
                 stubObj = stub;
@@ -746,9 +796,11 @@ namespace UCU.MapKit
             stubName = $"__mk_{safeId}_m_{idx}";
             var m = new Mesh { name = stubName };
             m.vertices = new[] { Vector3.zero, new Vector3(0.01f, 0, 0), new Vector3(0, 0.01f, 0) };
+            m.uv = new[] { Vector2.zero, Vector2.right, Vector2.up };
             m.triangles = new[] { 0, 1, 2 };
+            m.RecalculateNormals();
             m.RecalculateBounds();
-            stubPath = $"{stubDir}/m_{idx}.asset";
+            stubPath = $"{stubDir}/{stubName}.asset";
             AssetDatabase.CreateAsset(m, stubPath);
             return m;
         }
@@ -835,7 +887,12 @@ namespace UCU.MapKit
                 }
             }
             if (failures == 0)
+            {
                 Directory.Delete(backupDir, true);
+                var parent = Path.GetDirectoryName(backupDir);
+                if (!string.IsNullOrEmpty(parent) && Directory.Exists(parent) && Directory.GetFileSystemEntries(parent).Length == 0)
+                    Directory.Delete(parent);
+            }
             if (restored > 0)
                 Debug.Log($"UCU Map Kit: Restored {restored} file(s) from hydration backup.");
             return restored;
