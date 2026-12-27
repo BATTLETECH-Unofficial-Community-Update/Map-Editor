@@ -37,6 +37,7 @@ namespace UCU.MapKit
         public const string HbsValidate = "hbs-validate";
         public const string ExportPrecondition = "export-precondition";
         public const string ObstructionNoRenderer = "obstruction-no-renderer";
+        public const string ObstructionNullLinkedSpawner = "obstruction-null-linked-spawner";
         public const string SpawnOutsidePlayArea = "spawn-outside-play-area";
         public const string SpawnOnBlockedCell = "spawn-terrain-type";
         public const string PlayAreaInEdgeBand = "play-area-edge-band";
@@ -386,6 +387,38 @@ namespace UCU.MapKit
                     message = $"{o.name} is marked as an obstruction (ObstructionGameLogic) but has no renderer, so the exporter cannot place it and it blocks nothing. Give it a mesh, or remove its ObstructionGameLogic.",
                     detail = $"ECK DIDN'T THINK THIS COULD HAPPEN - An obstruction without a renderer was found. Obstruction: [{o.name}] Guid: [{o.encounterObjectGuid}]" });
             }
+
+            // Building.AddUnitIfLinked and Building.Dehydrate dereference every element of linkedSpawners without a null check.
+            // Prefabs extracted from retail scenes can carry null ({fileID: 0}) slots that fail combat saves with NullReferenceException.
+            foreach (var o in UnityEngine.Object.FindObjectsByType<ObstructionGameLogic>(FindObjectsInactive.Include).OrderBy(o => PathOf(o.transform), StringComparer.Ordinal))
+            {
+                if (o.linkedSpawners == null || o.linkedSpawners.Length == 0)
+                    continue;
+                int nullCount = o.linkedSpawners.Count(s => s == null);
+                if (nullCount == 0)
+                    continue;
+                var target = o;
+                entries.Add(new MapCheckEntry
+                {
+                    severity = MapCheckSeverity.Error,
+                    check = ObstructionNullLinkedSpawner,
+                    target = o,
+                    message = $"{o.name} has {nullCount} empty slot(s) in ObstructionGameLogic.linkedSpawners, which crashes combat saves in Building.Dehydrate. Clear the empty slots.",
+                    detail = $"Obstruction [{o.name}] Guid [{o.encounterObjectGuid}] has {nullCount} null element(s) out of {o.linkedSpawners.Length} in linkedSpawners.",
+                    fix = () => FixNullLinkedSpawners(target),
+                    fixTip = $"Remove null entries from {o.name}'s linkedSpawners array (one Undo step)."
+                });
+            }
+        }
+
+        static void FixNullLinkedSpawners(ObstructionGameLogic o)
+        {
+            if (o == null || o.linkedSpawners == null)
+                return;
+            Undo.RecordObject(o, "Clear null linkedSpawners");
+            o.linkedSpawners = o.linkedSpawners.Where(s => s != null).ToArray();
+            PrefabUtility.RecordPrefabInstancePropertyModifications(o);
+            EditorUtility.SetDirty(o);
         }
 
         static void CheckTrees(MapScene scene, List<MapCheckEntry> entries)

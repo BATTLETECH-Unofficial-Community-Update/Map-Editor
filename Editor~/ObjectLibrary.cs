@@ -449,6 +449,15 @@ namespace UCU.MapKit
                         dst[i].GetComponent<MeshFilter>().sharedMesh = lib[b.rep];
                         ClearBatch(dst[i].GetComponent<MeshRenderer>());
                     }
+                    // Strip scene-bound references and mission flags that break when reused in another map:
+                    // Unity turns scene spawner refs into null slots in linkedSpawners, which crash Building.AddUnitIfLinked and Building.Dehydrate.
+                    foreach (var obstruction in copy.GetComponentsInChildren<ObstructionGameLogic>(true))
+                    {
+                        obstruction.linkedSpawners = Array.Empty<UnitSpawnPointGameLogic>();
+                        obstruction.placedOnBuildingGuid = string.Empty;
+                        obstruction.isObjectiveTarget = false;
+                        obstruction.overrideBuildingName = string.Empty;
+                    }
                     PrefabUtility.SaveAsPrefabAsset(copy, o.prefabPath, out bool ok);
                     if (!ok) return $"NOT FINISHED: the prefab {o.prefabPath} did not save; {newMeshes} meshes and {newPrefabs} prefabs were written, the scene is unchanged.";
                     newPrefabs++;

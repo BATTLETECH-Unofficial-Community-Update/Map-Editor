@@ -40,6 +40,7 @@ Moves the kit to Unity 7 (`7000.0.0b2`) and URP 17.7 for UCU 3.x. Replaces the d
 - **Crash recovery on interrupted Build Mod:** automatically restores stripped scenes and hydration backups when the Editor reopens or before the next build, including when Unity is backgrounded or minimized.
 - **No more "Mesh object at version 9" warnings:** retail extraction upgrades extracted meshes to Unity 7 format while preserving skinned dropship bone-name hashes.
 - **Scene/mask saving & extraction hygiene:** **File → Save Project** re-imports painted terrain masks, and extraction ignores stray scripts in `%TEMP%` and project `global.json` SDK pins.
+- **Prefab `linkedSpawners` hygiene & check:** `Build Object Library` strips scene-bound `ObstructionGameLogic` references (`linkedSpawners`, `placedOnBuildingGuid`, `isObjectiveTarget`, `overrideBuildingName`) from extracted building prefabs, and `Map Check` flags null `linkedSpawners` slots (which crash combat saves in `Building.Dehydrate`) with a one-click fix.
 
 ## 0.1.0 (2026-11-25): Unity 6 kit
 
