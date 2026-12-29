@@ -25,7 +25,7 @@ public sealed class BridgeClient(KitConfig cfg)
     const int MaxLine = 64 * 1024 * 1024;
 
     /// <summary>The tools that need the bridge (Tools/EditorTools.cs).</summary>
-    public static readonly string[] EditorTools = { "describe_map", "map_check", "map_check_fix", "list_objects", "move_lance", "set_play_area", "place_object", "build_mod", "test_map" };
+    public static readonly string[] EditorTools = { "describe_map", "map_check", "map_check_fix", "list_objects", "move_lance", "set_play_area", "place_object", "move_object", "delete_object", "set_obstruction", "edit_region", "sample_terrain", "export_recon_config", "send_data_only", "build_mod", "test_map" };
 
     public string? DiscoveryFile => cfg.ProjectDir == null ? null : Path.Combine(cfg.ProjectDir, "Library", "MapKitBridge", "bridge.json");
 

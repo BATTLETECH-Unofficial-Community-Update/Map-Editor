@@ -10,6 +10,11 @@ using UCU.MapKit.Mcp.Tools;
 if (args.Contains("--version")) { Console.WriteLine("MapKitMcp " + typeof(KitTools).Assembly.GetName().Version); return; }
 
 var cfg = KitConfig.FromArgs(args);
+if (CliRunner.IsCliInvocation(args))
+{
+    Environment.ExitCode = await CliRunner.RunAsync(args, cfg);
+    return;
+}
 var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = Array.Empty<string>(), ContentRootPath = AppContext.BaseDirectory });
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole(o => o.LogToStandardErrorThreshold = LogLevel.Trace);

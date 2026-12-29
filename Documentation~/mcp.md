@@ -97,8 +97,33 @@ All tools return structured JSON. Map inputs take a map ID (the scene filename w
 | `move_lance` | `lance`, `x`, `z`, `facing` (optional) | Moves a lance and its spawn points, snapped to hexes and ground (one Undo step). |
 | `set_play_area` | `west`, `east`, `south`, `north` (optional), `layer` (optional) | Moves play-area edges (snapped to HBS's 4 m grid, one Undo step). |
 | `place_object` | `prefab`, `x`, `z`, `yaw` (default `0`), `scale` (default `1`) | Places a palette prefab or saved group on the surface below `(x, z)` (one Undo step). |
+| `move_object` | `target`, `x`, `z`, `y` (optional), `yaw` (optional), `scale` (optional), `snap_to_ground` (default `true`) | Moves, turns, or scales an existing scene object by path or unique name (one Undo step). |
+| `delete_object` | `target` | Deletes a scene object by path or unique name (one Undo step); refuses core map objects. |
+| `set_obstruction` | `target`, `override_name`, `structure_hp`, `is_objective_target`, `building_def_id`, `fix_targetable` | Configures an `ObstructionGameLogic` and optionally adds a `Combatant`-layer (12) collider and terrain-cleared LOS points (one Undo step). |
+| `edit_region` | `region`, `x`, `z`, `radius` | Moves and/or resizes a `RegionGameLogic`, snapped to HBS's hex grid and terrain (one Undo step). |
+| `sample_terrain` | `x`, `z`, `radius` (default `0`) | Samples height, steepness, splat mask flags, and optional disk passability at `(x, z)`. |
+| `export_recon_config` | `contract_id`, `x`, `y`, `z`, `yaw`, `pitch`, `fov`, `zoom`, `night_vision`, `allow_vehicle_perspective` | Writes `<map>/recon/<contract_id>_recon.json` with auto-populated callouts from scene objectives, runtime prefab props, and mission layout zones. |
+| `send_data_only` | `save_scene_first` (default `false`) | Fast data-only update: exports encounter/terrain data, `mapkit-scene-extras.json`, facilities, map features, and mission layouts directly into `<UCU>\Mods` without rebuilding the AssetBundle. |
 | `build_mod` | `save_scene_first` (default `false`) | Runs Build Mod and returns step output and generated files. |
 | `test_map` | `save_scene_first` (default `false`) | Runs Test Map in UCU using the **Build** tab's install path and test options. |
+
+## CLI-first mode (Hera-style terminal invocation)
+
+`MapKitMcp` also runs directly as a CLI (no MCP client configuration or schema overhead) over the same offline tools and safe Unity Editor bridge:
+
+```powershell
+# List all offline + Editor tools and parameter signatures
+powershell -File "<kit folder>\Mcp~\mapkit-cli.ps1" -List
+
+# Check project config and Unity bridge connection
+powershell -File "<kit folder>\Mcp~\mapkit-cli.ps1" -Status -Project "<your kit project>" -Ucu "<UCU install>"
+
+# Invoke any offline or Editor tool directly (BOM-less JSON temp file)
+powershell -File "<kit folder>\Mcp~\mapkit-cli.ps1" -Tool sample_terrain -Json '{"x":-435,"z":425,"radius":55}' -Project "<your kit project>" -Ucu "<UCU install>"
+powershell -File "<kit folder>\Mcp~\mapkit-cli.ps1" -Tool send_data_only -Json '{"save_scene_first":true}' -Project "<your kit project>" -Ucu "<UCU install>"
+```
+
+Why CLI mode inside `MapKitMcp` instead of bundling `hera-agent-unity`: MapKit ships to community map makers on Unity `7000.0.0b2` with an opt-in, typed, Undo-backed bridge (no arbitrary `exec`) and 17 offline tools that run with Unity closed. Running CLI mode inside `MapKitMcp` gives terminal agents Hera's low-token direct-CLI workflow with zero extra Go binaries or Unity-version-pinned UPM packages while keeping full stdio MCP compatibility.
 
 ## Security
 

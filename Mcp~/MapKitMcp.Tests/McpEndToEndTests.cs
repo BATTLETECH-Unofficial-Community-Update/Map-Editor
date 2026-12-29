@@ -48,7 +48,8 @@ public class McpEndToEndTests
         string[] expected = { "doctor", "list_maps", "list_built_mods", "list_installed_mods", "list_mission_layouts", "read_mission_layout", "validate_mission_layout",
             "write_mission_layout", "send_mission_layout", "list_scenario_modules", "list_facility_maps", "validate_facility_map", "list_contract_overrides",
             "validate_contract_override", "start_game", "read_loader_log", "read_missioncontrol_log", "editor_status", "describe_map", "map_check", "map_check_fix",
-            "list_objects", "move_lance", "set_play_area", "place_object", "build_mod", "test_map" };
+            "list_objects", "move_lance", "set_play_area", "place_object", "move_object", "delete_object", "set_obstruction", "edit_region", "sample_terrain",
+            "export_recon_config", "send_data_only", "build_mod", "test_map" };
         Assert.Equal(expected.OrderBy(x => x), tools.Select(t => t.Name).OrderBy(x => x));
         Assert.True(tools.Single(t => t.Name == "list_maps").ProtocolTool.Annotations?.ReadOnlyHint);
         Assert.NotEqual(true, tools.Single(t => t.Name == "write_mission_layout").ProtocolTool.Annotations?.ReadOnlyHint);
@@ -113,6 +114,9 @@ public class McpEndToEndTests
                         {
                             "hello" => new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["unity"] = "7000.0.0b2", ["scene"] = "mapKit_test" } },
                             "move_lance" => new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["lance"] = (string?)req["args"]!["lance"], ["x"] = 120, ["z"] = -72 } },
+                            "sample_terrain" => new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["x"] = (double?)req["args"]!["x"], ["z"] = (double?)req["args"]!["z"], ["inBounds"] = true, ["height"] = 142.5, ["steepnessDeg"] = 6.2 } },
+                            "set_obstruction" => new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["name"] = (string?)req["args"]!["target"], ["structureHp"] = (int?)req["args"]!["structure_hp"], ["losPoints"] = 6 } },
+                            "send_data_only" => new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["map"] = "mapKit_test", ["failedStep"] = "2/4 Map Check", ["error"] = "1 error" } },
                             _ => new JsonObject { ["ok"] = false, ["error"] = "Unknown command " + req["command"] },
                         };
                     var bytes = Encoding.UTF8.GetBytes(reply.ToJsonString() + "\n");
@@ -165,5 +169,68 @@ public class McpEndToEndTests
         Assert.NotEqual(true, moved.IsError);
         Assert.Contains("Lance_Enemy", Text(moved));
         Assert.Equal(90, (double?)fake.Requests.Last()["args"]!["facing"]);
+    }
+
+    [Fact]
+    public async Task Cli_runner_lists_status_and_calls_offline_and_editor_tools()
+    {
+        Assert.True(CliRunner.IsCliInvocation(new[] { "list" }));
+        Assert.True(CliRunner.IsCliInvocation(new[] { "--project", "p", "call", "list_maps" }));
+        Assert.False(CliRunner.IsCliInvocation(new[] { "--project", "p", "--ucu", "u" }));
+
+        using var w = new World();
+        w.Map("mapKit_test");
+        using var fake = new FakeEditor(w.Project);
+        var cfg = w.Config();
+
+        var listOut = new StringWriter();
+        Assert.Equal(0, await CliRunner.RunAsync(new[] { "list" }, cfg, listOut, new StringWriter()));
+        var listJson = JsonNode.Parse(listOut.ToString())!;
+        Assert.True((bool?)listJson["ok"]);
+        Assert.Equal(34, (int?)listJson["count"]);
+        Assert.Contains("sample_terrain", listOut.ToString());
+        Assert.Contains("send_data_only", listOut.ToString());
+
+        var statusOut = new StringWriter();
+        Assert.Equal(0, await CliRunner.RunAsync(new[] { "status" }, cfg, statusOut, new StringWriter()));
+        Assert.Contains("\"Connected\":true", statusOut.ToString(), StringComparison.OrdinalIgnoreCase);
+
+        var mapsOut = new StringWriter();
+        Assert.Equal(0, await CliRunner.RunAsync(new[] { "call", "list_maps" }, cfg, mapsOut, new StringWriter()));
+        Assert.Contains("mapKit_test", mapsOut.ToString());
+
+        var sampleOut = new StringWriter();
+        Assert.Equal(0, await CliRunner.RunAsync(new[] { "call", "sample_terrain", "--json", "{\"x\":10,\"z\":-20,\"radius\":24}" }, cfg, sampleOut, new StringWriter()));
+        Assert.Contains("142.5", sampleOut.ToString());
+        Assert.Equal(24, (double?)fake.Requests.Last()["args"]!["radius"]);
+
+        var obsOut = new StringWriter();
+        Assert.Equal(0, await CliRunner.RunAsync(new[] { "call", "set_obstruction", "--json", "{\"target\":\"CampGen\",\"structure_hp\":45,\"fix_targetable\":true}" }, cfg, obsOut, new StringWriter()));
+        Assert.Contains("CampGen", obsOut.ToString());
+        Assert.Equal(45, (int?)fake.Requests.Last()["args"]!["structure_hp"]);
+
+        var unknownOut = new StringWriter();
+        Assert.Equal(1, await CliRunner.RunAsync(new[] { "call", "no_such_tool" }, cfg, unknownOut, new StringWriter()));
+        Assert.Contains("Unknown tool", unknownOut.ToString());
+
+        var missingOut = new StringWriter();
+        Assert.Equal(1, await CliRunner.RunAsync(new[] { "call", "move_object", "--json", "{\"target\":\"Rock\"}" }, cfg, missingOut, new StringWriter()));
+        Assert.Contains("Missing required parameter", missingOut.ToString());
+
+        var unknownParamOut = new StringWriter();
+        Assert.Equal(1, await CliRunner.RunAsync(new[] { "call", "set_obstruction", "--json", "{\"target\":\"CampGen\",\"structureHp\":45}" }, cfg, unknownParamOut, new StringWriter()));
+        Assert.Contains("Unknown parameter", unknownParamOut.ToString());
+
+        var nullParamOut = new StringWriter();
+        Assert.Equal(1, await CliRunner.RunAsync(new[] { "call", "move_object", "--json", "{\"target\":\"Rock\",\"x\":null,\"z\":0}" }, cfg, nullParamOut, new StringWriter()));
+        Assert.Contains("cannot be null", nullParamOut.ToString());
+
+        var danglingFlagOut = new StringWriter();
+        Assert.Equal(1, await CliRunner.RunAsync(new[] { "call", "list_maps", "--json" }, cfg, danglingFlagOut, new StringWriter()));
+        Assert.Contains("--json requires", danglingFlagOut.ToString());
+
+        var failedStepOut = new StringWriter();
+        Assert.Equal(1, await CliRunner.RunAsync(new[] { "call", "send_data_only" }, cfg, failedStepOut, new StringWriter()));
+        Assert.Contains("2/4 Map Check", failedStepOut.ToString());
     }
 }
