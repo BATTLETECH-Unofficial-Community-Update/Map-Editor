@@ -11,19 +11,50 @@ using UnityEngine;
 
 namespace UCU.MapKit
 {
+    public enum PatrolPathUnitMode { Mech, Vehicle, Infantry }
+
     public class PatrolPaths
     {
-        // The game's numbers for 'Mechs, the same in every weight class (the MovementCapabilitiesDef and PathingCapabilitiesDef files,
-        // the DesignMaskDef move costs, PathBlockerGradeMultiplier and Float_RouteWaypointRadius)
-        const float MaxGrade = 0.8f * 1.05f, MaxSteepness = 40f, ArrivalRadius = 40f;
-        static float MoveCost(TerrainMaskFlags type) => type switch
+        // The game's numbers for 'Mechs, vehicles, and foot infantry (MovementCapabilitiesDef / PathingCapabilitiesDef / DesignMaskDef).
+        const float ArrivalRadius = 40f;
+        readonly float maxGrade;
+        readonly float maxSteepness;
+        readonly float minMoveCost;
+        readonly PatrolPathUnitMode mode;
+
+        float MoveCost(TerrainMaskFlags type)
         {
-            TerrainMaskFlags.MapBoundary or TerrainMaskFlags.Impassable or TerrainMaskFlags.DeepWater => float.PositiveInfinity,
-            TerrainMaskFlags.Road => 0.95f,
-            TerrainMaskFlags.Forest or TerrainMaskFlags.Rough => 1.25f,
-            TerrainMaskFlags.Water => 1.5f,
-            _ => 1.05f,
-        };
+            if (type == TerrainMaskFlags.MapBoundary || type == TerrainMaskFlags.Impassable || type == TerrainMaskFlags.DeepWater)
+                return float.PositiveInfinity;
+            if (mode == PatrolPathUnitMode.Vehicle)
+            {
+                return type switch
+                {
+                    TerrainMaskFlags.Road => 0.90f,
+                    TerrainMaskFlags.Forest => float.PositiveInfinity,
+                    TerrainMaskFlags.Rough => 1.75f,
+                    TerrainMaskFlags.Water => 2.0f,
+                    _ => 1.05f,
+                };
+            }
+            if (mode == PatrolPathUnitMode.Infantry)
+            {
+                return type switch
+                {
+                    TerrainMaskFlags.Road => 0.95f,
+                    TerrainMaskFlags.Forest or TerrainMaskFlags.Rough => 1.0f,
+                    TerrainMaskFlags.Water => 1.8f,
+                    _ => 1.0f,
+                };
+            }
+            return type switch
+            {
+                TerrainMaskFlags.Road => 0.95f,
+                TerrainMaskFlags.Forest or TerrainMaskFlags.Rough => 1.25f,
+                TerrainMaskFlags.Water => 1.5f,
+                _ => 1.05f,
+            };
+        }
 
         readonly Terrain terrain;
         readonly SplatMapInfo splat;
@@ -33,9 +64,13 @@ namespace UCU.MapKit
         readonly Dictionary<(HexPoint3, HexPoint3), List<Vector3>> legs = new Dictionary<(HexPoint3, HexPoint3), List<Vector3>>();
 
         /// <summary>Reads the ground as it is now; later changes to the map need a new PatrolPaths. The layer sets the play area.</summary>
-        public PatrolPaths(Terrain terrain, EncounterLayerData layer)
+        public PatrolPaths(Terrain terrain, EncounterLayerData layer, PatrolPathUnitMode mode = PatrolPathUnitMode.Mech)
         {
             this.terrain = terrain;
+            this.mode = mode;
+            maxGrade = mode == PatrolPathUnitMode.Vehicle ? 0.45f : mode == PatrolPathUnitMode.Infantry ? 1.0f : 0.8f * 1.05f;
+            maxSteepness = mode == PatrolPathUnitMode.Vehicle ? 26f : mode == PatrolPathUnitMode.Infantry ? 50f : 40f;
+            minMoveCost = mode == PatrolPathUnitMode.Vehicle ? 0.90f : 0.95f;
             playArea = layer.GetComponentsInChildren<EncounterBoundaryRectGameLogic>(true).Select(r => r.GetRect()).ToArray();
             splat = terrain.GetComponent<SplatMapInfo>();
             if (splat == null) throw new InvalidOperationException(MapPreconditions.NoSplat);
@@ -100,11 +135,11 @@ namespace UCU.MapKit
                     var next = World(hex);
                     if (keepInside && !InPlayArea(next) || Blocked(at, next) || Blocked(next, at)) continue;
                     var cell = CellAt(IndexOf(next));
-                    if (cell.cachedSteepness > MaxSteepness) continue;
+                    if (cell.cachedSteepness > maxSteepness) continue;
                     float cost = step.cost + Vector3.Distance(at, next) * MoveCost(MapMetaData.GetPriorityTerrainMaskFlags(cell));
                     if (float.IsInfinity(cost) || best.TryGetValue(hex, out var known) && known <= cost) continue;
                     best[hex] = cost;
-                    open.Push(new Step { hex = hex, previous = step, cost = cost, estimate = cost + Mathf.Max(0f, Vector3.Distance(next, goal) - ArrivalRadius) * 0.95f });
+                    open.Push(new Step { hex = hex, previous = step, cost = cost, estimate = cost + Mathf.Max(0f, Vector3.Distance(next, goal) - ArrivalRadius) * minMoveCost });
                 }
             }
             return null;
@@ -132,7 +167,7 @@ namespace UCU.MapKit
         }
 
         bool TooSteep(Point p, int x, int z) => PathNodeGrid.CheckForBlocker(CellAt(p).cachedHeight, CellAt(new Point(p.X + x, p.Z + z)).cachedHeight,
-            MaxGrade, MapMetaDataExporter.cellSize * (x != 0 && z != 0 ? 1.414f : 1f));
+            maxGrade, MapMetaDataExporter.cellSize * (x != 0 && z != 0 ? 1.414f : 1f));
 
         bool Inside(Point p) => p.X >= 1 && p.Z >= 1 && p.X < cells.GetLength(1) - 1 && p.Z < cells.GetLength(0) - 1;
 

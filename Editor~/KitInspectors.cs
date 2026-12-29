@@ -291,4 +291,53 @@ namespace UCU.MapKit
                 if (PrefabUtility.IsPartOfPrefabInstance(o)) PrefabUtility.RecordPrefabInstancePropertyModifications(o);
         }
     }
+
+    [CustomEditor(typeof(ObstructionGameLogic), false), CanEditMultipleObjects]
+    public class ObstructionInspector : KitInspector
+    {
+        protected override string Title => "Building / obstruction";
+        protected override string Summary => "A destructible structure or prop on the map. Mark as objective target to show its HP bar and allow Tab targeting.";
+
+        protected override void Build(VisualElement root)
+        {
+            Field(root, "overrideBuildingName", "Display name", "Name shown on the combat HUD; leave blank to use the BuildingDef's name.");
+            Field(root, "overrideStructurePoints", "Structure HP", "Custom structure hit points (0 uses the BuildingDef default).");
+            Field(root, "isObjectiveTarget", "Objective target", "Shows a world HP bar and includes this building in Tab targeting.");
+            Field(root, "buildingDefId", "Building def", "The BuildingDef id controlling default HP and destruction behaviour.");
+            Field(root, "encounterTags", "Encounter tags");
+            Label statusLabel = null;
+            System.Action refreshStatus = () =>
+            {
+                if (statusLabel == null || serializedObject.isEditingMultipleObjects) return;
+                var o = (ObstructionGameLogic)target;
+                int layer = BuildingTargetability.CombatantLayer;
+                bool hasCol = o.GetComponentsInChildren<Collider>(false).Any(c => c != null && c.enabled && c.gameObject.layer == layer);
+                int losCount = o.losTargetPositionHolderList != null ? o.losTargetPositionHolderList.Count : 0;
+                statusLabel.text = $"Combatant collider (layer {layer}): {(hasCol ? "yes" : "MISSING")} · LOS points: {losCount}";
+            };
+            if (!serializedObject.isEditingMultipleObjects)
+            {
+                statusLabel = new Label { name = "kit-info-targetability", tooltip = "Targetable buildings need an enabled collider on Combatant (layer 12) above terrain height." };
+                statusLabel.style.whiteSpace = WhiteSpace.Normal;
+                statusLabel.style.marginTop = 4;
+                root.Add(statusLabel);
+                refreshStatus();
+            }
+            root.Add(new Button(() =>
+            {
+                Undo.IncrementCurrentGroup();
+                int group = Undo.GetCurrentGroup();
+                Undo.SetCurrentGroupName("Fix target collider & LOS");
+                var terrain = Terrain.activeTerrain;
+                foreach (var t in targets) BuildingTargetability.FixAll((ObstructionGameLogic)t, terrain);
+                Undo.CollapseUndoOperations(group);
+                refreshStatus();
+            })
+            {
+                text = "Fix target collider & LOS",
+                name = "kit-fix-targetable",
+                tooltip = "Disables nested duplicate BuildingRepresentations, adds/updates a Combatant-layer (12) BoxCollider, and generates terrain-cleared LOS target points.",
+            });
+        }
+    }
 }

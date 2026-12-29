@@ -86,11 +86,13 @@ namespace UCU.MapKit
             if (scene.terrain != null)
             {
                 BuildingCover.AddCheckEntries(scene.terrain, entries);
+                BuildingTargetability.AddCheckEntries(scene.terrain, scene.terrain.gameObject.scene, entries);
                 Roads.AddCheckEntries(scene.terrain, entries);
                 MissionLayouts.AddCheckEntries(scene.terrain.gameObject.scene, entries);
                 ContractDefinitions.AddCheckEntries(scene.terrain.gameObject.scene, scene.parent, entries);
                 MarkerClearance.AddCheckEntries(scene.terrain, scene.terrain.gameObject.scene, entries);
                 MapFeatures.AddCheckEntries(scene.terrain, scene.terrain.gameObject.scene, entries);
+                MapRuntimeExtensions.AddCheckEntries(scene.terrain.gameObject.scene, entries);
             }
             if (masksOk)
                 CheckTrees(scene, entries);

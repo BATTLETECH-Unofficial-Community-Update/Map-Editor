@@ -189,7 +189,12 @@ namespace UCU.MapKit
             if (files.Length == 0) return 0;
             var target = Path.Combine(modFolder, "mcData", FolderName);
             Directory.CreateDirectory(target);
-            foreach (var f in files) File.Copy(f, Path.Combine(target, Path.GetFileName(f)));
+            foreach (var f in files)
+            {
+                var dst = Path.Combine(target, Path.GetFileName(f));
+                File.Delete(dst);
+                File.Copy(f, dst);
+            }
             return files.Length;
         }
 

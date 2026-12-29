@@ -110,6 +110,7 @@ namespace MapKitLoader
         internal static void ClearMaps()
         {
             maps.Clear();
+            RuntimeZones.Clear();
             EnsureSceneHooks();
         }
 
@@ -117,6 +118,7 @@ namespace MapKitLoader
         {
             EnsureSceneHooks();
             if (string.IsNullOrEmpty(mapId) || string.IsNullOrEmpty(mapDir)) return;
+            RuntimeZones.RegisterMapDir(mapId, mapDir);
             var rec = new MapRecord
             {
                 MapId = mapId,
@@ -227,17 +229,19 @@ namespace MapKitLoader
 
         static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            if (!scene.IsValid() || !maps.ContainsKey(scene.name)) return;
+            if (!scene.IsValid() || !maps.TryGetValue(scene.name, out var rec)) return;
             loadedKitScenes.Add(scene.name);
             if (string.Equals(pendingMapId, scene.name, StringComparison.OrdinalIgnoreCase))
                 pendingMapId = null;
             HydrateSceneIfNeeded(scene.name);
+            SceneExtrasRuntime.ApplyOnSceneLoaded(scene, rec.MapDir);
         }
 
         static void OnSceneUnloaded(Scene scene)
         {
             if (!scene.IsValid()) return;
             var name = scene.name;
+            SceneExtrasRuntime.CleanupOnSceneUnloaded(name);
             hydratedScenes.Remove(name);
             loadedKitScenes.Remove(name);
             if (ownedByScene.TryGetValue(name, out var owned))

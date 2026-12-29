@@ -76,8 +76,9 @@ namespace UCU.MapKit
                 string sharedBundleName = null;
                 Dictionary<string, MapKitHydrationFile> hydrationByMap = null;
                 Dictionary<string, string> moodBundleByMap = null;
+                Dictionary<string, SceneExtrasFile> extrasByMap = null;
                 if (canDeduplicate)
-                    BuildMod.BuildPackBundles(name, mapList, scenePaths, Path.Combine(staging, "bundle"), out sharedBundleName, out hydrationByMap, out moodBundleByMap);
+                    BuildMod.BuildPackBundles(name, mapList, scenePaths, Path.Combine(staging, "bundle"), out sharedBundleName, out hydrationByMap, out moodBundleByMap, out extrasByMap);
 
                 var entries = new List<ModManifestEntry>();
                 if (!string.IsNullOrEmpty(sharedBundleName))
@@ -131,6 +132,12 @@ namespace UCU.MapKit
                         entries.Add(new ModManifestEntry("AssetBundle", map, "bundle/" + map.ToLowerInvariant()));
                         if (moodBundleByMap != null && moodBundleByMap.TryGetValue(map, out var builtMood))
                             entries.Add(new ModManifestEntry("AssetBundle", builtMood, "bundle/" + builtMood));
+
+                        // Refresh mapkit-scene-extras.json and facilities/<map>.json from the current scene.
+                        MapRuntimeExtensions.WriteDataTo(extrasByMap != null && extrasByMap.TryGetValue(map, out var ex) ? ex : null, folder);
+                        bool hasFacNow = MapRuntimeExtensions.CopyFacilitiesTo(scenePaths[i], map, folder);
+                        if (hasFacNow)
+                            entries.Add(new ModManifestEntry(MapRuntimeExtensions.FacilitiesManifestType, map + "_facilities", $"{MapsFolder}/{map}/facilities/{map}.json"));
                     }
 
                     var layouts = Path.Combine(folder, "mcData", MissionLayouts.FolderName);
@@ -151,7 +158,7 @@ namespace UCU.MapKit
                     foreach (var e in built[map]["Manifest"])
                     {
                         var type = (string)e["Type"];
-                        if (canDeduplicate && type == "AssetBundle") continue;
+                        if (canDeduplicate && (type == "AssetBundle" || type == MapRuntimeExtensions.FacilitiesManifestType)) continue;
                         entries.Add(new ModManifestEntry(type, (string)e["Id"], $"{MapsFolder}/{map}/{(string)e["Path"]}"));
                     }
                 }

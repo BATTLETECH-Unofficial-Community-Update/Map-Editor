@@ -89,6 +89,218 @@ namespace UCU.MapKit
         [MenuItem("UCU Map Kit/Build Mod…")]
         static void BuildMenu() => Build();
 
+        [MenuItem("UCU Map Kit/Send Encounter & Data to Game")]
+        static void SendDataOnlyMenu() => ExportAndSendDataOnly(TestMap.InstallFolder);
+
+        /// <summary>
+        /// Fast data-only iteration: runs Map Check and MapExport, then syncs TerrainData, LayerData, RaycastInfo,
+        /// InclineMesh, mapkit-map.json, mapkit-scene-extras.json, facilities, combatAiFeatures, and missionLayouts
+        /// directly into the already-installed map mod under &lt;UCU&gt;\Mods without rebuilding the AssetBundle.
+        /// </summary>
+        public static BuildModResult ExportAndSendDataOnly(string installFolder)
+        {
+            var r = new BuildModResult();
+            string step = null;
+            try
+            {
+                step = "1/4 Scene & install";
+                var scene = SceneManager.GetActiveScene();
+                if (!scene.IsValid() || string.IsNullOrEmpty(scene.path))
+                    throw new InvalidOperationException("The open scene has never been saved. Save the map scene first.");
+                if (scene.isDirty)
+                    throw new InvalidOperationException("The scene has unsaved changes. Save it first so the exported data matches the saved scene.");
+                if (RestoreInterruptedBuilds() > 0) scene = SceneManager.GetActiveScene();
+                r.map = scene.name;
+                if (string.IsNullOrEmpty(installFolder))
+                    throw new InvalidOperationException("Set the UCU install folder in the Map Kit window's Build tab first.");
+                var mods = Path.Combine(installFolder, "Mods");
+                bool isPackage = false;
+                string targetModDir = null;
+                string packRoot = null;
+                if (File.Exists(Path.Combine(mods, r.map, MapFile)))
+                {
+                    targetModDir = Path.Combine(mods, r.map);
+                    packRoot = targetModDir;
+                }
+                else if (Directory.Exists(mods))
+                {
+                    foreach (var m in Directory.GetDirectories(mods))
+                    {
+                        var candidate = Path.Combine(m, MapPackage.MapsFolder, r.map);
+                        if (File.Exists(Path.Combine(candidate, MapFile)))
+                        {
+                            targetModDir = candidate;
+                            packRoot = m;
+                            isPackage = true;
+                            break;
+                        }
+                    }
+                }
+                if (targetModDir == null)
+                    throw new InvalidOperationException($"{r.map} is not installed in {mods}. Run Build Mod / Test Map once first to install the AssetBundle.");
+
+                var bundleFile = r.map.ToLowerInvariant();
+                var expectedBundle = Path.Combine(packRoot, "bundle", bundleFile);
+                if (!File.Exists(expectedBundle))
+                    throw new InvalidOperationException($"Installed bundle is missing ({expectedBundle}). Run Build Mod / Test Map to build the AssetBundle first.");
+
+                var installedLoaderJson = Path.Combine(mods, LoaderMod, "mod.json");
+                var kitLoaderVer = ReleaseZip.KitLoaderVersion();
+                if (File.Exists(installedLoaderJson))
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(installedLoaderJson), "\"Version\"\\s*:\\s*\"([^\"]+)\"");
+                    if (m.Success && ReleaseZip.CompareVersions(m.Groups[1].Value, kitLoaderVer) < 0)
+                        Debug.LogWarning($"UCU Map Kit: Installed {LoaderMod} is {m.Groups[1].Value}, older than this kit's {kitLoaderVer}. Run Test Map once to update it so scene extras load.");
+                }
+                r.outputDir = targetModDir;
+                Done(r, step, isPackage ? $"{targetModDir} (package {Path.GetFileName(packRoot)})" : targetModDir);
+
+                step = "2/4 Map Check";
+                var check = MapCheck.Run();
+                var errors = check.Where(e => e.severity == MapCheckSeverity.Error).ToList();
+                if (errors.Count > 0)
+                    throw new InvalidOperationException($"Map Check found {errors.Count} error(s): {string.Join(" ", errors.Select(e => e.ToString()))}");
+                Done(r, step, $"0 errors, {check.Count} warnings");
+
+                step = "3/4 Export encounter & terrain data";
+                var export = MapExport.Export(validate: true);
+                if (export.validation.Count > 0)
+                    throw new InvalidOperationException($"{export.validation.Count} validation error(s): {string.Join("; ", export.validation)}");
+
+                var modJsonPath = Path.Combine(packRoot, "mod.json");
+                if (!File.Exists(modJsonPath))
+                    throw new InvalidOperationException($"{modJsonPath} is missing. Run Build Mod / Test Map first.");
+                var modJsonObj = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(modJsonPath));
+                var manifestArr = modJsonObj["Manifest"] as Newtonsoft.Json.Linq.JArray ?? new Newtonsoft.Json.Linq.JArray();
+                string dataPrefix = isPackage ? $"{MapPackage.MapsFolder}/{r.map}/data/" : "data/";
+                var existingDataPaths = new HashSet<string>(
+                    manifestArr.OfType<Newtonsoft.Json.Linq.JObject>()
+                        .Where(e => (string)e["Type"] == "TerrainData" || (string)e["Type"] == "LayerData" || (string)e["Type"] == ContractWriter.ManifestType)
+                        .Select(e => ((string)e["Path"] ?? "").Replace('\\', '/'))
+                        .Where(p => p.StartsWith(dataPrefix, StringComparison.OrdinalIgnoreCase)),
+                    StringComparer.OrdinalIgnoreCase);
+                var newDataPaths = new HashSet<string>(export.files.Select(f => dataPrefix + f), StringComparer.OrdinalIgnoreCase);
+                bool dataSetChanged = !existingDataPaths.SetEquals(newDataPaths);
+                if (isPackage && dataSetChanged)
+                    throw new InvalidOperationException($"Encounter layers or contracts for {r.map} changed since this MapPackage was built. Rebuild the MapPackage so mod.json stays in sync.");
+
+                var dataDir = Path.Combine(targetModDir, "data");
+                Directory.CreateDirectory(dataDir);
+                // Remove stale exported data files in standalone mods when layers/contracts were deleted.
+                if (!isPackage)
+                {
+                    foreach (var oldPath in existingDataPaths.Except(newDataPaths, StringComparer.OrdinalIgnoreCase))
+                    {
+                        var stale = Path.Combine(targetModDir, oldPath.Replace('/', Path.DirectorySeparatorChar));
+                        if (File.Exists(stale)) File.Delete(stale);
+                    }
+                }
+                foreach (var f in export.files)
+                {
+                    var dst = Path.Combine(dataDir, f);
+                    if (File.Exists(dst)) File.Delete(dst);
+                    File.Copy(Path.Combine(export.outputDir, f), dst);
+                    r.files.Add("data/" + f);
+                }
+                Done(r, step, $"{export.files.Count} exported data file(s)");
+
+                step = "4/4 Sync metadata, layouts, facilities & extras";
+                var rows = ReadRows(scene);
+                var mapFilePath = Path.Combine(targetModDir, MapFile);
+                if (File.Exists(mapFilePath))
+                {
+                    try
+                    {
+                        var prevMap = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(mapFilePath));
+                        var prevShared = (string)prevMap["sharedBundle"];
+                        if (!string.IsNullOrEmpty(prevShared)) rows.sharedBundle = prevShared;
+                    }
+                    catch (Exception) { }
+                    File.Delete(mapFilePath);
+                }
+                File.WriteAllText(mapFilePath, JsonUtility.ToJson(rows, true));
+                r.files.Add(MapFile);
+
+                // Sync mission layouts to the correct root (standalone: <mod>/mcData/missionLayouts; package: <pack>/mcData/missionLayouts/<map>), removing stale files.
+                var layoutDst = isPackage
+                    ? Path.Combine(packRoot, "mcData", MissionLayouts.FolderName, r.map)
+                    : Path.Combine(targetModDir, "mcData", MissionLayouts.FolderName);
+                var layoutSrcFiles = MissionLayouts.Files(scene);
+                if (Directory.Exists(layoutDst))
+                {
+                    var keep = new HashSet<string>(layoutSrcFiles.Select(Path.GetFileName), StringComparer.OrdinalIgnoreCase);
+                    foreach (var old in Directory.GetFiles(layoutDst, "*.json"))
+                        if (!keep.Contains(Path.GetFileName(old))) File.Delete(old);
+                }
+                int layouts = 0;
+                if (layoutSrcFiles.Length > 0)
+                {
+                    Directory.CreateDirectory(layoutDst);
+                    foreach (var f in layoutSrcFiles)
+                    {
+                        var dst = Path.Combine(layoutDst, Path.GetFileName(f));
+                        if (File.Exists(dst)) File.Delete(dst);
+                        File.Copy(f, dst);
+                        layouts++;
+                    }
+                }
+
+                // Sync combatAiFeatures to packRoot (both standalone and package), removing stale file when 0 markers remain.
+                int features = MapFeatures.WriteTo(scene, packRoot);
+                if (features == 0)
+                {
+                    var staleFeat = Path.Combine(packRoot, MapFeatures.FolderName, r.map + ".json");
+                    if (File.Exists(staleFeat)) File.Delete(staleFeat);
+                }
+
+                int extras = MapRuntimeExtensions.WriteTo(scene, targetModDir);
+                bool fac = MapRuntimeExtensions.CopyFacilitiesTo(scene, targetModDir);
+                if (extras > 0) r.files.Add(MapRuntimeExtensions.ExtrasFileName);
+                if (fac) r.files.Add($"facilities/{r.map}.json");
+
+                // Update standalone mod.json manifest if data files or facilities changed.
+                string facRelPath = isPackage ? $"{MapPackage.MapsFolder}/{r.map}/facilities/{r.map}.json" : $"facilities/{r.map}.json";
+                bool hadFacEntry = manifestArr.OfType<Newtonsoft.Json.Linq.JObject>()
+                    .Any(e => (string)e["Type"] == MapRuntimeExtensions.FacilitiesManifestType && string.Equals(((string)e["Path"] ?? "").Replace('\\', '/'), facRelPath, StringComparison.OrdinalIgnoreCase));
+                if (!isPackage && (dataSetChanged || fac != hadFacEntry))
+                {
+                    for (int i = manifestArr.Count - 1; i >= 0; i--)
+                    {
+                        var e = manifestArr[i] as Newtonsoft.Json.Linq.JObject;
+                        var t = (string)e?["Type"];
+                        if (t == "TerrainData" || t == "LayerData" || t == ContractWriter.ManifestType || t == MapRuntimeExtensions.FacilitiesManifestType)
+                            manifestArr.RemoveAt(i);
+                    }
+                    foreach (var f in export.files.Where(f => f.EndsWith("_TerrainData.bin")))
+                        manifestArr.Add(Newtonsoft.Json.Linq.JObject.FromObject(new ModManifestEntry("TerrainData", Path.GetFileNameWithoutExtension(f), "data/" + f)));
+                    foreach (var f in export.files.Where(f => f.EndsWith("_LayerData.bin")))
+                        manifestArr.Add(Newtonsoft.Json.Linq.JObject.FromObject(new ModManifestEntry("LayerData", Path.GetFileNameWithoutExtension(f), "data/" + f)));
+                    foreach (var f in export.files.Where(f => f.EndsWith(".json")))
+                        manifestArr.Add(Newtonsoft.Json.Linq.JObject.FromObject(new ModManifestEntry(ContractWriter.ManifestType, Path.GetFileNameWithoutExtension(f), "data/" + f)));
+                    if (fac)
+                        manifestArr.Add(Newtonsoft.Json.Linq.JObject.FromObject(new ModManifestEntry(MapRuntimeExtensions.FacilitiesManifestType, r.map + "_facilities", facRelPath)));
+                    modJsonObj["Manifest"] = manifestArr;
+                    File.Delete(modJsonPath);
+                    File.WriteAllText(modJsonPath, modJsonObj.ToString(Newtonsoft.Json.Formatting.Indented) + "\n");
+                    r.files.Add("mod.json");
+                }
+                else if (isPackage && fac != hadFacEntry)
+                {
+                    Debug.LogWarning($"UCU Map Kit: facilities/{r.map}.json presence changed in package {Path.GetFileName(packRoot)}. Rebuild the MapPackage to update its mod.json UcpFacilityMap entry.");
+                }
+
+                Done(r, step, $"{layouts} layouts, {features} features, {extras} extras" + (fac ? ", facilities" : "") + " (bundle untouched)");
+                Debug.Log($"UCU Map Kit: Send Encounter & Data updated {r.files.Count} file(s) in {targetModDir} without rebuilding the bundle.");
+            }
+            catch (Exception e)
+            {
+                r.failedStep = step;
+                r.error = e.Message;
+                Debug.LogError($"UCU Map Kit: Send Encounter & Data stopped at step {step}: {e.Message}");
+            }
+            return r;
+        }
+
         public static BuildModResult Build()
         {
             var r = new BuildModResult();
@@ -188,6 +400,10 @@ namespace UCU.MapKit
                 // The kit's contracts (ContractWriter.cs), under the type ModTek and retail-shaped mods use for contract files.
                 foreach (var f in export.files.Where(f => f.EndsWith(".json")))
                     entries.Add(new ModManifestEntry(ContractWriter.ManifestType, Path.GetFileNameWithoutExtension(f), "data/" + f));
+                var activeScene = SceneManager.GetActiveScene();
+                bool copiedFacilities = MapRuntimeExtensions.CopyFacilitiesTo(activeScene, r.outputDir);
+                if (copiedFacilities)
+                    entries.Add(new ModManifestEntry(MapRuntimeExtensions.FacilitiesManifestType, r.map + "_facilities", "facilities/" + r.map + ".json"));
                 var mod = new ModJson
                 {
                     Name = r.map,
@@ -198,9 +414,10 @@ namespace UCU.MapKit
                 };
                 foreach (var addOn in AddOnSteps) addOn(r.outputDir, mod);
                 File.WriteAllText(Path.Combine(r.outputDir, "mod.json"), JsonUtility.ToJson(mod, true));
-                int layouts = MissionLayouts.CopyTo(SceneManager.GetActiveScene(), r.outputDir);
-                int features = MapFeatures.WriteTo(SceneManager.GetActiveScene(), r.outputDir);
-                Done(r, step, $"{mod.Manifest.Length} manifest entries" + (layouts > 0 ? $"; {layouts} mission layouts" : "") + (features > 0 ? $"; {features} map features" : ""));
+                int layouts = MissionLayouts.CopyTo(activeScene, r.outputDir);
+                int features = MapFeatures.WriteTo(activeScene, r.outputDir);
+                int extras = MapRuntimeExtensions.WriteTo(activeScene, r.outputDir);
+                Done(r, step, $"{mod.Manifest.Length} manifest entries" + (layouts > 0 ? $"; {layouts} mission layouts" : "") + (features > 0 ? $"; {features} map features" : "") + (extras > 0 ? $"; {extras} scene extras" : "") + (copiedFacilities ? "; facilities" : ""));
 
                 r.files = Directory.GetFiles(r.outputDir, "*", SearchOption.AllDirectories)
                     .Select(p => p.Substring(r.outputDir.Length + 1).Replace('\\', '/')).OrderBy(p => p, StringComparer.Ordinal).ToList();
@@ -239,7 +456,8 @@ namespace UCU.MapKit
         // crash recovery, KitShaderVariantStripper keyword discovery, and MapHydrationBuild stay on one code path.
         static int RunWithStrippedScenes(
             string buildId, string[] maps, string[] scenePaths, string bundleDir,
-            Func<MapHydrationBuild.HydrationScope, MapKitHydrationFile, AssetBundleBuild[]> prepareBuilds)
+            Func<MapHydrationBuild.HydrationScope, MapKitHydrationFile, AssetBundleBuild[]> prepareBuilds,
+            Action<string, Scene> beforeStrip = null)
         {
             RestoreInterruptedBuilds();
             var root = Path.GetDirectoryName(Application.dataPath);
@@ -264,14 +482,16 @@ namespace UCU.MapKit
                     backups.Add((sp, full, backup));
 
                     var scene = EditorSceneManager.OpenScene(sp, OpenSceneMode.Single);
+                    beforeStrip?.Invoke(maps[i], scene);
                     foreach (var splat in UnityEngine.Object.FindObjectsByType<SplatMapInfo>(FindObjectsInactive.Include))
                     {
                         UnityEngine.Object.DestroyImmediate(splat);
                         removed++;
                     }
-                    // The game has no MapFeature script, so a marker left in the scene would load as a missing one.
+                    // The game has no MapFeature / FacilityNodeVisual / RuntimePrefabProp script, so markers left in the scene would load as missing ones.
                     foreach (var feature in UnityEngine.Object.FindObjectsByType<MapFeature>(FindObjectsInactive.Include))
                         UnityEngine.Object.DestroyImmediate(feature);
+                    MapRuntimeExtensions.StripEditorComponents();
                     EditorSceneManager.SaveScene(scene);
                 }
 
@@ -330,11 +550,13 @@ namespace UCU.MapKit
         /// shared by two or more maps land once in a dedicated <c>&lt;pack&gt;_shared</c> bundle (with Options 1, 3, 4a, 4b applied).</summary>
         internal static void BuildPackBundles(
             string packName, string[] maps, string[] scenePaths, string bundleDir,
-            out string sharedBundleName, out Dictionary<string, MapKitHydrationFile> hydrationByMap, out Dictionary<string, string> moodBundleByMap)
+            out string sharedBundleName, out Dictionary<string, MapKitHydrationFile> hydrationByMap, out Dictionary<string, string> moodBundleByMap,
+            out Dictionary<string, SceneExtrasFile> extrasByMap)
         {
             string sharedOut = null;
             var perMapHydration = new Dictionary<string, MapKitHydrationFile>(StringComparer.OrdinalIgnoreCase);
             var perMapMood = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var perMapExtras = new Dictionary<string, SceneExtrasFile>(StringComparer.OrdinalIgnoreCase);
 
             RunWithStrippedScenes(packName, maps, scenePaths, bundleDir, (scope, packManifest) =>
             {
@@ -387,11 +609,12 @@ namespace UCU.MapKit
 
                 Debug.Log($"UCU Map Kit: MapPackage {packName}: building {maps.Length} map bundle(s)" + (sharedOut != null ? $" with shared bundle {sharedOut} ({sharedAssets.Length} shared assets)" : "") + ".");
                 return builds.ToArray();
-            });
+            }, (mapId, openedScene) => perMapExtras[mapId] = MapRuntimeExtensions.Collect(openedScene));
 
             sharedBundleName = sharedOut;
             hydrationByMap = perMapHydration;
             moodBundleByMap = perMapMood;
+            extrasByMap = perMapExtras;
         }
 
         [InitializeOnLoadMethod]

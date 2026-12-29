@@ -17,12 +17,15 @@ namespace UCU.MapKit
     public class MissionLayoutWindow : EditorWindow
     {
         static readonly Color SpawnColour = new Color(0.25f, 0.75f, 1f), PatrolColour = new Color(1f, 0.85f, 0.2f), ZoneColour = new Color(1f, 0.4f, 0.3f), BlockedColour = Color.red;
+        static readonly Color LightPoolColour = new Color(1f, 0.82f, 0.32f, 0.9f), NightSightColour = new Color(0.35f, 0.65f, 1f, 0.55f);
         static readonly string[] Transits = { nameof(RouteTransitType.Circuit), nameof(RouteTransitType.PingPong), nameof(RouteTransitType.OneWay) };
 
         [SerializeField] MissionLayout layout;
         [SerializeField] string map;
         [SerializeField] string savedId = "";
         [SerializeField] bool modulesAsJson;
+        [SerializeField] PatrolPathUnitMode pathMode = PatrolPathUnitMode.Mech;
+        [SerializeField] bool showNightOverlay;
         Vector2 scroll;
         string status = "";
         PatrolPaths paths; // null while the walked paths are not shown
@@ -100,8 +103,12 @@ namespace UCU.MapKit
                 {
                     if (GUILayout.Button(new GUIContent("Save", "Writes the file named after the id. Change the id first to save a copy as another preset."), EditorStyles.toolbarButton)) Save();
                     if (GUILayout.Button(new GUIContent("Send to game", "Copies the saved layout into this map's mod in your UCU install, so you can try it without Build Mod."), EditorStyles.toolbarButton)) Send();
-                    bool show = GUILayout.Toggle(Walked, new GUIContent("Walked paths", "Shows the way a 'Mech lance would walk each patrol. Turn it off and on after changing the ground, the buildings or a spawn's lance."), EditorStyles.toolbarButton);
+                    bool show = GUILayout.Toggle(Walked, new GUIContent("Walked paths", "Shows the way a unit would walk each patrol. Turn it off and on after changing the ground, the buildings or a spawn's lance."), EditorStyles.toolbarButton);
                     if (show != Walked) ShowWalkedPaths(show);
+                    var nextMode = (PatrolPathUnitMode)EditorGUILayout.EnumPopup(pathMode, EditorStyles.toolbarPopup, GUILayout.Width(76f));
+                    if (nextMode != pathMode) { pathMode = nextMode; if (Walked) ShowWalkedPaths(true); }
+                    bool nextNight = GUILayout.Toggle(showNightOverlay, new GUIContent("Night overlay", "Draws floodlight illumination pools and night spotting radii in the Scene view."), EditorStyles.toolbarButton);
+                    if (nextNight != showNightOverlay) { showNightOverlay = nextNight; Redraw(); }
                 }
             }
             if (status.Length > 0) EditorGUILayout.HelpBox(status, MessageType.None);
@@ -169,7 +176,7 @@ namespace UCU.MapKit
                 if (terrain == null) status = MapPreconditions.NoTerrain;
                 else if (layer == null) status = "The map has no encounter layer, so there is no play area to walk in.";
                 else
-                    try { paths = new PatrolPaths(terrain, layer); }
+                    try { paths = new PatrolPaths(terrain, layer, pathMode); }
                     catch (InvalidOperationException e) { status = e.Message; }
             }
             Redraw();
@@ -200,7 +207,7 @@ namespace UCU.MapKit
             if (!Walked) return;
             var walk = paths.Walk(p);
             for (int i = 0; i < walk.Count; i++)
-                if (walk[i] == null) EditorGUILayout.HelpBox($"A 'Mech cannot walk from point {i + 1} to point {(i + 1) % p.Points.Count + 1}.", MessageType.Warning);
+                if (walk[i] == null) EditorGUILayout.HelpBox($"A {pathMode} unit cannot walk from point {i + 1} to point {(i + 1) % p.Points.Count + 1}.", MessageType.Warning);
         }
 
         void DrawZone(LayoutZone z)
@@ -291,6 +298,40 @@ namespace UCU.MapKit
                 float radius = Handles.RadiusHandle(Quaternion.identity, at, z.Radius, true);
                 if (EditorGUI.EndChangeCheck()) Edit("Radius of " + z.Id, () => z.Radius = Mathf.Max(1f, Mathf.Round(radius)));
                 Handles.DrawWireDisc(at, Vector3.up, z.Radius);
+            }
+
+            if (showNightOverlay) DrawNightOverlay();
+        }
+
+        Light[] cachedSceneLights;
+        double nextLightScanTime;
+
+        void DrawNightOverlay()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (cachedSceneLights == null || EditorApplication.timeSinceStartup >= nextLightScanTime)
+            {
+                var scene = Map;
+                cachedSceneLights = FindObjectsByType<Light>(FindObjectsInactive.Exclude)
+                    .Where(l => l != null && l.enabled && l.gameObject.scene == scene && l.type != LightType.Directional && l.range >= 8f)
+                    .ToArray();
+                nextLightScanTime = EditorApplication.timeSinceStartup + 1.0;
+            }
+            // Draw illumination pools from enabled scene Lights (floodlights / lamps) and night-vision spotting radii from patrol spawns.
+            Handles.color = LightPoolColour;
+            foreach (var light in cachedSceneLights)
+            {
+                if (light == null || !light.enabled) continue;
+                var at = OnGround(new LayoutPoint(light.transform.position));
+                float r = light.type == LightType.Spot ? Mathf.Min(light.range, 160f) : light.range;
+                Handles.DrawWireDisc(at, Vector3.up, r);
+                Handles.Label(at + Vector3.up * 4f, $"{light.gameObject.name} ({r:0}m)");
+            }
+            Handles.color = NightSightColour;
+            foreach (var s in layout.Spawns)
+            {
+                var at = OnGround(s.Position);
+                Handles.DrawWireDisc(at, Vector3.up, 180f);
             }
         }
 
