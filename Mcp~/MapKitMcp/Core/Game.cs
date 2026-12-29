@@ -32,8 +32,9 @@ public static class Game
         var exe = Path.Combine(install, Exe);
         if (!File.Exists(exe)) throw new KitException($"{install} has no {Exe}: --ucu must be the folder UCU is installed in.");
         var mods = Path.Combine(install, "Mods");
-        if (!File.Exists(Path.Combine(mods, "ModTek", "lib", "coreclr10", "0Harmony.dll")))
-            throw new KitException($"{install} has no ModTek 5 in Mods\\ModTek (lib\\coreclr10\\0Harmony.dll is missing): kit maps load through it. Turn on Mod support in UCU's launcher.");
+        if (!File.Exists(Path.Combine(mods, "ModTek", "lib", "coreclr10", "0Harmony.dll")) &&
+            !File.Exists(Path.Combine(mods, "ModTek", "lib", "0Harmony.dll")))
+            throw new KitException($"{install} has no ModTek 5 in Mods\\ModTek (0Harmony.dll is missing under Mods\\ModTek\\lib): kit maps load through it. Turn on Mod support in UCU's launcher.");
         var r = new StartResult { Map = map!, Contract = contract };
         var holders = Discovery.ModsHolding(mods, map!);
         r.InstalledIn = holders.Select(Path.GetFileName).ToList()!;

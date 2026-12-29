@@ -126,8 +126,9 @@ function Get-MapKitSetupChecks([string]$Ucu, [string]$Retail, [string]$Unity, [s
         elseif ($pv -and $pv -ne $MapKitUnityVersion) { New-MapKitCheck $g 'UCU install' 'warn' "$name, player Unity $pv; the kit is for Unity $MapKitUnityVersion and UCU $MapKitUcuRelease" "Update UCU with its launcher to $MapKitUcuRelease or later" }
         else { New-MapKitCheck $g 'UCU install' 'warn' "$name (player Unity $pv); the kit's shaders and render settings come from UCU $MapKitUcuRelease" "Setup works; a map is best tested in UCU $MapKitUcuRelease or later. Update UCU with its launcher" }
         $harmony = Join-Path $Ucu 'Mods\ModTek\lib\coreclr10\0Harmony.dll'
+        if (-not (Test-Path $harmony)) { $harmony = Join-Path $Ucu 'Mods\ModTek\lib\0Harmony.dll' }
         if (-not (Test-Path $harmony)) {
-            New-MapKitCheck $g 'ModTek 5' 'fail' "$harmony is missing" "Turn on Mod support in UCU's launcher (it installs UCU's ModTek 5 into $Ucu\Mods\ModTek). ModTek 4.x does not run on UCU 3.x"
+            New-MapKitCheck $g 'ModTek 5' 'fail' "0Harmony.dll is missing under $Ucu\Mods\ModTek\lib" "Turn on Mod support in UCU's launcher (it installs UCU's ModTek 5 into $Ucu\Mods\ModTek). ModTek 4.x does not run on UCU 3.x"
         } else {
             $mv = ''
             try { $mv = (Get-Content -Raw (Join-Path $Ucu 'Mods\ModTek\mod.json') | ConvertFrom-Json).Version } catch {}
@@ -309,8 +310,10 @@ function Invoke-MapKitLoaderBuild([string]$Kit, [string]$Ucu, [string]$Project, 
     if (Test-Path $lw) { Remove-Item -Recurse -Force $lw }
     New-Item -ItemType Directory -Force "$lw\src" | Out-Null
     Copy-Item (Join-Path $Kit 'Loader~\*') "$lw\src" -Include *.cs, *.csproj, mod.json
+    $harmony = Join-Path $Ucu 'Mods\ModTek\lib\coreclr10\0Harmony.dll'
+    if (-not (Test-Path $harmony)) { $harmony = Join-Path $Ucu 'Mods\ModTek\lib\0Harmony.dll' }
     & { $ErrorActionPreference = 'Continue'   # a native stderr line under Stop would end the script before the exit code is read
-        dotnet build "$lw\src\MapKitLoader.csproj" -c Release -nologo "-p:ManagedDir=$Ucu\Managed" "-p:HarmonyDll=$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll" -o "$lw\MapKitLoader" *> $Log }
+        dotnet build "$lw\src\MapKitLoader.csproj" -c Release -nologo "-p:ManagedDir=$Ucu\Managed" "-p:HarmonyDll=$harmony" -o "$lw\MapKitLoader" *> $Log }
     if ($LASTEXITCODE -or -not (Test-Path "$lw\MapKitLoader\MapKitLoader.dll")) { throw "Building MapKitLoader failed (dotnet exit $LASTEXITCODE); see $Log." }
     "MapKitLoader: $lw\MapKitLoader (MapKitLoader.dll sha256 $((Get-FileHash "$lw\MapKitLoader\MapKitLoader.dll").Hash))"
 }

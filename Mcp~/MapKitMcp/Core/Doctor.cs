@@ -65,6 +65,13 @@ public static class Doctor
             {
                 var missing = Directory.GetFiles(Path.Combine(cfg.KitDir!, "Editor~"), "*.cs").Select(Path.GetFileName).Where(f => !File.Exists(Path.Combine(editorCode, f!))).ToList();
                 if (missing.Count > 0) Add("kit Editor code up to date", "warning", $"The project lacks {missing.Count} of the kit's Editor files ({string.Join(", ", missing.Take(5))}{(missing.Count > 5 ? ", ..." : "")}).", "Close Unity and run py -3 \"<project>\\Packages\\com.ucu.mapkit\\setup\\install_editor_code.py\" \"<project>\".");
+                var runtimeSrc = Path.Combine(cfg.KitDir!, "Runtime~");
+                var runtimeCode = Path.Combine(p, "Assets", "MapKit", "Runtime");
+                if (Directory.Exists(runtimeSrc))
+                {
+                    var missingRuntime = Directory.GetFiles(runtimeSrc, "*.cs").Select(Path.GetFileName).Where(f => !File.Exists(Path.Combine(runtimeCode, f!))).ToList();
+                    if (missingRuntime.Count > 0) Add("kit Runtime code up to date", "warning", $"The project lacks {missingRuntime.Count} of the kit's Runtime files ({string.Join(", ", missingRuntime.Take(5))}).", "Close Unity and run setup/update-project.ps1.");
+                }
             }
             var maps = Discovery.MapScenes(p);
             Add("maps", maps.Count > 0 ? "ok" : "warning", maps.Count > 0 ? $"{maps.Count}: {string.Join(", ", maps.Take(10).Select(m => m.Id))}" : $"No map scenes under {KitFiles.MapsRoot} yet.", maps.Count > 0 ? null : "Make one: UCU Map Kit > New Map from Template, or Extract Retail Maps.");
@@ -82,8 +89,12 @@ public static class Doctor
             if (exe)
             {
                 Add("UCU Managed", Directory.Exists(Path.Combine(u, "Managed")) ? "ok" : "problem", Directory.Exists(Path.Combine(u, "Managed")) ? "Managed beside BattleTech.exe (a Unity 7 player)" : "There is no Managed folder beside BattleTech.exe: this looks like a UCU 2.x (Unity 6) or retail install, which the kit does not support.", $"Install UCU {KitConfig.TargetUcu} or later.");
-                var harmony = File.Exists(Path.Combine(u, "Mods", "ModTek", "lib", "coreclr10", "0Harmony.dll"));
-                Add("ModTek 5", harmony ? "ok" : "problem", harmony ? "Mods/ModTek/lib/coreclr10/0Harmony.dll" : "ModTek 5 is missing (Mods\\ModTek\\lib\\coreclr10\\0Harmony.dll).", harmony ? null : "Turn on Mod support in UCU's launcher, which installs it. ModTek 4.x does not run on UCU 3.x.");
+                var harmonyCore = Path.Combine(u, "Mods", "ModTek", "lib", "coreclr10", "0Harmony.dll");
+                var harmonyLib = Path.Combine(u, "Mods", "ModTek", "lib", "0Harmony.dll");
+                bool hasCore = File.Exists(harmonyCore);
+                bool harmony = hasCore || File.Exists(harmonyLib);
+                var harmonyRel = hasCore ? "Mods/ModTek/lib/coreclr10/0Harmony.dll" : "Mods/ModTek/lib/0Harmony.dll";
+                Add("ModTek 5", harmony ? "ok" : "problem", harmony ? harmonyRel : "ModTek 5 is missing (0Harmony.dll under Mods\\ModTek\\lib).", harmony ? null : "Turn on Mod support in UCU's launcher, which installs it. ModTek 4.x does not run on UCU 3.x.");
                 var mods = Path.Combine(u, "Mods");
                 var loader = Discovery.ModVersion(Path.Combine(mods, KitFiles.LoaderMod, "mod.json"));
                 if (loader == null) Add("MapKitLoader", "warning", "MapKitLoader is not installed yet.", "Test Map in UCU installs it.");

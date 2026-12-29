@@ -70,7 +70,11 @@ static class Program
         int missing = 0;
         foreach (var a in assemblies.OrderBy(a => a.Key))
         {
-            var path = a.Key == "0Harmony" ? Path.Combine(ucu, "Mods", "ModTek", "lib", "coreclr10", "0Harmony.dll") : Path.Combine(ucu, "Managed", a.Key + ".dll");
+            var path = a.Key == "0Harmony"
+                ? (File.Exists(Path.Combine(ucu, "Mods", "ModTek", "lib", "coreclr10", "0Harmony.dll"))
+                    ? Path.Combine(ucu, "Mods", "ModTek", "lib", "coreclr10", "0Harmony.dll")
+                    : Path.Combine(ucu, "Mods", "ModTek", "lib", "0Harmony.dll"))
+                : Path.Combine(ucu, "Managed", a.Key + ".dll");
             if (!File.Exists(path)) { Console.WriteLine($"MISSING assembly {a.Key} {a.Value}: no {path}"); missing++; continue; }
             var pe = new PEReader(File.OpenRead(path)); readers.Add(pe);
             var md = pe.GetMetadataReader();

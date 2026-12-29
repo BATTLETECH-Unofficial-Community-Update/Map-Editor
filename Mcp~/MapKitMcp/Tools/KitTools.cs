@@ -60,7 +60,8 @@ public sealed class KitTools(KitConfig cfg, BridgeClient bridge)
         return new InstallReport
         {
             Mods = mods,
-            ModTek5 = File.Exists(Path.Combine(mods, "ModTek", "lib", "coreclr10", "0Harmony.dll")),
+            ModTek5 = File.Exists(Path.Combine(mods, "ModTek", "lib", "coreclr10", "0Harmony.dll")) ||
+                      File.Exists(Path.Combine(mods, "ModTek", "lib", "0Harmony.dll")),
             MapKitLoader = Discovery.ModVersion(Path.Combine(mods, KitFiles.LoaderMod, "mod.json")),
             KitMapKitLoader = KitLoaderVersion,
             MissionControl = Discovery.MissionControlDir(mods) is { } mc ? Path.GetFileName(mc) : null,

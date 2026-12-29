@@ -19,7 +19,7 @@
   <Target Name="CheckInputs" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(ManagedDir)\Assembly-CSharp.dll')" Text="pass -p:ManagedDir=&lt;UCU&gt;\Managed (no Assembly-CSharp.dll in '$(ManagedDir)')" />
     <Error Condition="!Exists('$(ManagedDir)\System.Private.CoreLib.dll')" Text="'$(ManagedDir)' is not a Unity 7 (CoreCLR) UCU player's Managed folder: this MapKitLoader is built for UCU 3.0 and later" />
-    <Error Condition="!Exists('$(HarmonyDll)')" Text="pass -p:HarmonyDll=&lt;UCU&gt;\Mods\ModTek\lib\coreclr10\0Harmony.dll (not found: '$(HarmonyDll)')" />
+    <Error Condition="!Exists('$(HarmonyDll)')" Text="pass -p:HarmonyDll=&lt;UCU&gt;\Mods\ModTek\lib\0Harmony.dll (or lib\coreclr10\0Harmony.dll; not found: '$(HarmonyDll)')" />
   </Target>
   <ItemGroup>
     <None Include="mod.json" CopyToOutputDirectory="PreserveNewest" />

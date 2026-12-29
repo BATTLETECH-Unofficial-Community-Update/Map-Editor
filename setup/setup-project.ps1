@@ -31,7 +31,7 @@ $logs = Join-Path $Work 'logs'
 # Unity, UCU and ModTek 5, retail, the .NET SDK and .NET 8 runtime, ilspycmd, Python 3, disk space and path length.
 Assert-MapKitSetupChecks -Ucu $Ucu -Retail $Retail -Unity $Unity -Project $Project
 if (-not (Test-Path "$Ucu\Managed\Assembly-CSharp.dll")) { throw "Not a UCU install: $Ucu\Managed\Assembly-CSharp.dll is missing (a Unity 7 CoreCLR player keeps its managed assemblies in Managed, beside BattleTech.exe)." }
-if (-not (Test-Path "$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll")) { throw "$Ucu has no Mods\ModTek ($Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll is missing; MapKitLoader is built against it). Turn on Mod support in UCU's launcher: it installs the ModTek 5 that UCU 3.x needs into $Ucu\Mods\ModTek. ModTek 4.x does not run on UCU 3.x." }
+if (-not (Test-Path "$Ucu\Mods\ModTek\lib\coreclr10\0Harmony.dll") -and -not (Test-Path "$Ucu\Mods\ModTek\lib\0Harmony.dll")) { throw "$Ucu has no Mods\ModTek (0Harmony.dll is missing under Mods\ModTek\lib; MapKitLoader is built against it). Turn on Mod support in UCU's launcher: it installs the ModTek 5 that UCU 3.x needs into $Ucu\Mods\ModTek. ModTek 4.x does not run on UCU 3.x." }
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw "The .NET SDK (dotnet) is not on PATH: setup builds MapKitLoader with it." }
 if (-not (Test-Path "$Retail\BattleTech_Data")) { throw "Not a BATTLETECH install: $Retail\BattleTech_Data is missing." }
 if (-not (Test-Path "$Project\Packages\manifest.json")) { throw "Not a Unity project: $Project\Packages\manifest.json is missing. Create the project with Unity $MapKitUnityVersion first." }
