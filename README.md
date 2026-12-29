@@ -1,9 +1,5 @@
 # UCU Map Kit
 
-> **Status: Beta (in development). Requires UCU to build and play modded maps.**
->
-> **Built for Unity 7 (`7000.0.0b2`) with URP and UCU `3.1.12-2B` or later** (shaders synced from `3.2.4-3B`, tested on `3.2.5-3B`). Maps built with this kit do not load in UCU 2.x. See [CHANGELOG.md](CHANGELOG.md) for what changed from the discontinued Unity 6 kit.
-
 The UCU Map Kit lets you make new BATTLETECH maps and play contracts on them. It runs inside the Unity Editor: you shape terrain, place art from the game, set up lances and objectives, and click **Build Mod** to export a mod folder. Drop that folder into your UCU install and the map shows up in game.
 
 You do not need to be a 3D artist. You can start from a blank template (flat ground, sky, lighting, and encounter layers already wired up) or clone and edit an existing retail map.
@@ -44,13 +40,12 @@ The UCU team does not have experience in 3D level design or environmental art. U
 
 ## What a kit-built map can and cannot do
 
-- **Loads in UCU 3.x only**, not in retail BATTLETECH or UCU 2.x.
+- **Requires UCU** (built maps do not load in retail BATTLETECH).
 - **Adds new maps** without altering the maps that ship with the game.
 - **Uses retail art in the Editor without bloating your mod.** You extract art from your retail install to edit with full visuals (no grayboxes). During **Build Mod**, unmodified retail shaders, textures, and static meshes are temporarily replaced with tiny stubs and rehydrated automatically from the player's local `BattleTech_Data` at mission load. Only your scene, terrain, custom or edited art, and metadata ship in the mod.
 - **Supports retail contract layers.** New template maps include `SimpleBattle` (career) and `ArenaSkirmish` (Skirmish list). **Add Contract Layer…** copies other contract types from retail maps you have extracted.
 - **Map names cannot contain `"template"` or spaces.** The game skips any asset whose ID contains `"template"`, so the kit refuses those names.
 - **Editor look vs. in-game look.** Some water, foliage, and sky lighting only runs in the game, so check final lighting in UCU.
-- **Co-op on kit maps** has not been tested yet.
 
 ## Prerequisites
 
@@ -66,7 +61,7 @@ Exit code `0` (`DOCTOR OK`) means everything is ready; `1` means setup cannot ru
 |---|---|
 | **Windows** | Only Windows 64-bit is supported. |
 | **Unity Hub + Unity Editor `7000.0.0b2`** | Exact version required by UCU 3.x. Free from [unity.com](https://unity.com/download). No extra build modules needed. |
-| **UCU 3.x with Mod support enabled** | Minimum `3.1.12-2B` (tested on `3.2.5-3B`). Keep *Mod support* checked in UCU's launcher so ModTek 5 is installed (`<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll`). Do not replace it with ModTek 4.x. |
+| **UCU 3.x with Mod support enabled** | Minimum `3.1.12-2B`. Keep *Mod support* checked in UCU's launcher so ModTek 5 is installed (do not replace it with ModTek 4.x). |
 | **Retail BATTLETECH install** (Steam or GOG) | Used locally to extract retail biomes, props, and maps into your Unity project. |
 | **.NET 10 SDK, .NET 8 runtime, and `ilspycmd` `9.0.0.7889`** | Install both the .NET 10 SDK (builds `MapKitLoader` and Mapkit Asset Manager) and the .NET 8 runtime (required by `ilspycmd`). Then run `dotnet tool install -g ilspycmd --version 9.0.0.7889`. |
 | **Python 3** | Required by setup (3.12 or 3.13). Extracting retail maps also needs `pip install UnityPy==1.25.0 numpy imagecodecs OpenEXR Pillow`. |
@@ -157,7 +152,7 @@ Every tool is under the **UCU Map Kit** menu, in the **Map Kit** window, and on 
 
 | Tool | What it does |
 |---|---|
-| **Map Check** | Runs HBS's layer validation plus kit checks (lances outside play area or in the 50 m edge band, markers inside objects, buildings missing cover colliders, bad mission layouts or AI markers). Errors block Build Mod; warnings do not. Entries with **Fix** repair the issue in one Undo step. |
+| **Map Check** | Runs HBS's layer validation plus kit checks (lances outside play area or in the 50 m edge band, markers inside objects, buildings missing cover or `Combatant` target colliders, null `linkedSpawners`, bad mission layouts, facility visual bindings, or AI markers). Errors block Build Mod; warnings do not. Entries with **Fix** repair the issue in one Undo step. |
 | **Encounter mode** | Edit lances, spawn points, facing, play-area boundary, objectives, and regions in the active layer. Handles snap to hexes and ground. Turret spawns display sight (300 m) and sensor (400 m) rings. |
 | **Terrain Types & Paint Terrain Type** | Shows the 4 m cell grid (water, deep water, forest, rough, road, impassable, custom) plus the 50 m edge band and hex overlay. **Alt+Shift+T** opens the brush (**Shift+1**–**Shift+8** pick types). |
 | **Import Heightmap…** | Loads a 16-bit greyscale PNG or headerless RAW (`.raw`, `.r16`) onto the terrain with configurable base height and elevation range. |
@@ -168,11 +163,13 @@ Every tool is under the **UCU Map Kit** menu, in the **Map Kit** window, and on 
 | **Roads…** | Draw roads with Unity Splines and **Bake** them into road meshes, dirt-road terrain splats, and Road terrain cells. On a blank template, paint the ground with a non-road texture layer first so the road contrasts with the ground. |
 | **New Mood…** | Clones a retail mood into `Moods/` beside your scene so you can tune sun, sky, fog, and weather without touching retail moods. Packed into `<map id>_moods` and registered via `mapkit-moods.json`. |
 | **Add Ambush / Add Dialogue** | Copies a working retail ambush (requires an extracted map with a `DestroyBase` layer, such as Taiga River) or adds mission/objective dialogue lines. |
-| **Mission Layouts…** | Reusable spawn, patrol, and trigger-zone presets for MissionControl, with walked-path preview and **Send to game** hot-push. See [Mission layouts](Documentation~/mission-layouts.md). |
+| **Mission Layouts…** | Reusable spawn, patrol, and trigger-zone presets for MissionControl, with walked-path preview (`Mech`, `Vehicle`, and `Infantry` profiles), a night-light overlay, and **Send to game** hot-push. See [Mission layouts](Documentation~/mission-layouts.md). |
 | **New Contract…** | Builds a custom `ContractOverride` wired to one encounter layer, a mission layout, and scenario modules. |
 | **Add Map Feature** | Places AI markers (explosive props, hazards, bridges, consoles, hint points) exported for UCP-CombatAI. |
+| **Add Camp Props** | Drops ready-to-target portable camp generators, power-linked tripod floodlights (`FacilityNodeVisual`), and runtime prefab prop markers (`RuntimePrefabProp`). |
 | **Foliage…** | Seeded grass and shrub scatter merged into combined meshes, respecting clearance around spawns, buildings, roads, and water. |
-| **AI Assistant Bridge** | Optional local-only bridge (`127.0.0.1`, off on startup) so an MCP client can inspect and edit the open map. See [Using an AI assistant](Documentation~/mcp.md). |
+| **Send Encounter & Data to Game** | Exports terrain, encounter layers, contracts, layouts, facilities, and scene extras straight into an installed map mod without rebuilding the AssetBundle. |
+| **AI Assistant Bridge** | Optional local-only bridge (`127.0.0.1`, off on startup) so an MCP client or the direct CLI (`Mcp~/mapkit-cli.ps1`) can inspect and edit the open map. See [Using an AI assistant](Documentation~/mcp.md). |
 
 ## Build Mod
 
@@ -189,9 +186,11 @@ Save your scene and choose **UCU Map Kit → Build Mod…**. The kit runs six st
 |---|---|
 | `mod.json` | ModTek metadata, `MapKitUnity: 7`, `MapKitLoaderVersion`, and file manifest. |
 | `mapkit-map.json` | Map and encounter-layer entries read by `MapKitLoader`. |
-| `mapkit-hydration.json` | Manifest of stripped retail shaders, textures, and static meshes rehydrated at runtime by `MapKitLoader 0.7.0+`. |
+| `mapkit-hydration.json` | Manifest of stripped retail shaders, textures, and static meshes rehydrated at runtime by `MapKitLoader 0.8.0+`. |
+| `mapkit-scene-extras.json` | Runtime facility-visual bindings and `RuntimePrefabProp` mounts hydrated at mission load (if any). |
 | `bundle/` | LZ4-compressed scene bundle (and `<map id>_moods` if the map has custom moods). |
 | `data/` | Exported terrain/layer binaries, Skirmish icon, and any generated `ContractOverride` JSON files. |
+| `facilities/<map id>.json` | Facility power/comms graph registered as `UcpFacilityMap` (if any). |
 | `mcData/missionLayouts/` | Mission layouts (if any). |
 | `combatAiFeatures/<map id>.json` | AI map features (if any). |
 
@@ -199,10 +198,11 @@ Save your scene and choose **UCU Map Kit → Build Mod…**. The kit runs six st
 
 In the Editor you work with full retail textures, meshes, and shaders (never grayboxes). During **Build Mod**, the kit checks each retail texture and static mesh against `Assets/MapKitLibrary/retail-hashes.tsv` (recorded during extraction). Only **unmodified** retail assets are stripped; anything you created or edited stays inside your bundle. (In projects extracted before `retail-hashes.tsv` existed, the kit fails closed: it still strips kit shaders and keeps textures/meshes bundled safely until you re-extract.)
 
-At mission load, **`MapKitLoader 0.7.0`** automatically:
+At mission load, **`MapKitLoader 0.8.0`** automatically:
 - Rebinds stripped shader stubs to UCU's shipped `shaders` bundle.
 - Streams raw GPU-ready retail textures and static meshes straight from the player's local `BattleTech_Data` serialized files and `.resS` streams using a small header index cached once per UCU release (~70 ms warm load).
-- Frees all hydrated runtime textures and meshes when the mission unloads.
+- Hydrates `mapkit-scene-extras.json` (facility-linked lights/visuals and read-only `DataManager` prop prefabs) and exposes mission-layout zones through `MapKitLoader.RuntimeZones`.
+- Frees all hydrated runtime textures, meshes, and spawned props when the mission unloads.
 
 On a full retail-derived map (Desert Dam), this shrinks the built mod from **508.5 MiB** down to **39.1 MiB** (92% smaller) with no visual loss.
 
@@ -214,17 +214,17 @@ Players need your map mod **and** `MapKitLoader`. In the **Map Kit** window's **
 
 To ship several maps in one mod, run **Build Mod** on each map, then tick them under **Map package** in the **Build** tab and press **Build package**.
 
-When all selected scenes exist in your project, the kit rebuilds them together in one pass so assets shared by two or more maps live once in `bundle/<package>_shared`, writes per-map `mapkit-hydration.json` manifests, and configures `MapKitLoader 0.7.0` to load and ref-count the shared bundle automatically. Remove any individual single-map copies from `<UCU>/Mods` when installing a package that contains them.
+When all selected scenes exist in your project, the kit rebuilds them together in one pass so assets shared by two or more maps live once in `bundle/<package>_shared`, writes per-map `mapkit-hydration.json` and `mapkit-scene-extras.json` manifests, and configures `MapKitLoader 0.8.0` to load and ref-count the shared bundle automatically. Remove any individual single-map copies from `<UCU>/Mods` when installing a package that contains them.
 
 ## Test in UCU
 
-Set your **UCU install folder** in the **Map Kit** window's **Build** tab and press **Test Map in UCU**. It builds the mod, copies it and `MapKitLoader` (0.7.0) into `<UCU>/Mods`, and launches UCU with `-ucuMap <map id>` so the game skips the intro and first-run notices (for that test session only) and loads straight into Skirmish on your map.
+Set your **UCU install folder** in the **Map Kit** window's **Build** tab and press **Test Map in UCU**. It builds the mod, copies it and `MapKitLoader` (`0.8.0`) into `<UCU>/Mods`, and launches UCU with `-ucuMap <map id>` so the game skips the intro and first-run notices (for that test session only) and loads straight into Skirmish on your map.
 
 Under **What the test starts**, you can override the Skirmish layer, mood, and player/enemy lances. After you quit UCU, **After the game** summarizes `MapKitLoader.log` and MissionControl's `output.log` and gives buttons to open both.
 
 To install or launch by hand:
 
-1. Copy `MapKitOutput/_loader/MapKitLoader/` (or rebuild `Loader~` with `dotnet build -c Release "-p:ManagedDir=<UCU>\Managed" "-p:HarmonyDll=<UCU>\Mods\ModTek\lib\coreclr10\0Harmony.dll" -o "<out>\MapKitLoader"`) into `<UCU>\Mods\MapKitLoader\`.
+1. Copy `MapKitOutput/_loader/MapKitLoader/` (or rebuild `Loader~` with `dotnet build -c Release "-p:ManagedDir=<UCU>\Managed" "-p:HarmonyDll=<UCU>\Mods\ModTek\lib\0Harmony.dll" -o "<out>\MapKitLoader"`) into `<UCU>\Mods\MapKitLoader\`.
 2. Copy `MapKitOutput/<map id>/` into `<UCU>\Mods\`.
 3. Launch UCU and pick the map in **Skirmish**, or pass `-ucuMap <map id>` (plus optional `-ucuContract`, `-ucuMood`, `-ucuPlayerLance`, `-ucuEnemyLance`).
 
@@ -240,15 +240,13 @@ py -3 "<project>\Packages\com.ucu.mapkit\setup\import_closure.py" bind shaders "
 
 Under the template's `DefaultMood`, the sky light is strongly blue, which tints grey rocks blue in the Editor preview. Check final colours in UCU under the mood the map will actually use.
 
-## Known limits
+## Authoring notes
 
-- Windows and UCU 3.x only (minimum UCU `3.1.12-2B`; not retail BATTLETECH or UCU 2.x).
-- `MapKitLoader 0.7.0` is required for hydrated maps and shared pack bundles (older loaders ignore `mapkit-hydration.json` and `sharedBundle`).
-- Contract types beyond `SimpleBattle` and `ArenaSkirmish` must be copied from extracted retail maps via **Add Contract Layer…**.
+- `MapKitLoader 0.8.0` is required for hydrated maps, shared pack bundles, and `mapkit-scene-extras.json` (older loaders ignore those files).
+- Contract types beyond `SimpleBattle` and `ArenaSkirmish` come from extracted retail maps via **Add Contract Layer…**.
 - Re-baking a moved road does not restore the old terrain texture under its previous path (use Undo before moving).
 - **New Mood…** starts from a mood already in the project; extract a map of a biome to get that biome's retail moods.
 - Cloning a custom kit map (as opposed to a retail map) is not supported by **Save As**'s retail mask tools.
-- Co-op play on custom kit maps has not been tested yet.
 
 ## Rights and licensing
 
