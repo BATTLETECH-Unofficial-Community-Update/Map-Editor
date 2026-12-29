@@ -401,9 +401,6 @@ namespace UCU.MapKit
                 foreach (var f in export.files.Where(f => f.EndsWith(".json")))
                     entries.Add(new ModManifestEntry(ContractWriter.ManifestType, Path.GetFileNameWithoutExtension(f), "data/" + f));
                 var activeScene = SceneManager.GetActiveScene();
-                bool copiedFacilities = MapRuntimeExtensions.CopyFacilitiesTo(activeScene, r.outputDir);
-                if (copiedFacilities)
-                    entries.Add(new ModManifestEntry(MapRuntimeExtensions.FacilitiesManifestType, r.map + "_facilities", "facilities/" + r.map + ".json"));
                 var mod = new ModJson
                 {
                     Name = r.map,
@@ -413,6 +410,19 @@ namespace UCU.MapKit
                     MapKitLoaderVersion = ReleaseZip.KitLoaderVersion(),
                 };
                 foreach (var addOn in AddOnSteps) addOn(r.outputDir, mod);
+                // Fallback when no add-on (such as UCP-Maps' MapKitFacilities) already copied and registered facilities/<map>.json.
+                string facPath = "facilities/" + r.map + ".json";
+                bool alreadyRegisteredFac = mod.Manifest != null && mod.Manifest.Any(e =>
+                    e != null && string.Equals(e.Type, MapRuntimeExtensions.FacilitiesManifestType, StringComparison.OrdinalIgnoreCase) &&
+                    string.Equals((e.Path ?? "").Replace('\\', '/'), facPath, StringComparison.OrdinalIgnoreCase));
+                bool copiedFacilities = alreadyRegisteredFac;
+                if (!alreadyRegisteredFac && MapRuntimeExtensions.CopyFacilitiesTo(activeScene, r.outputDir))
+                {
+                    copiedFacilities = true;
+                    var updated = (mod.Manifest ?? Array.Empty<ModManifestEntry>()).ToList();
+                    updated.Add(new ModManifestEntry(MapRuntimeExtensions.FacilitiesManifestType, r.map + "_facilities", facPath));
+                    mod.Manifest = updated.ToArray();
+                }
                 File.WriteAllText(Path.Combine(r.outputDir, "mod.json"), JsonUtility.ToJson(mod, true));
                 int layouts = MissionLayouts.CopyTo(activeScene, r.outputDir);
                 int features = MapFeatures.WriteTo(activeScene, r.outputDir);
